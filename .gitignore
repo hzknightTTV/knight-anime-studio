@@ -1,0 +1,18 @@
+# KNIGHT ANIME STUDIO lab — heavy/generated artifacts stay local.
+# Source of truth for reproduction = scripts/ + reports/ + BUILD.md (pinned upstream commits).
+toolchain/
+env-seethrough/
+.pythons/
+forge-src/
+seethrough-src/
+langcore-src/
+outputs/
+inputs/*.png
+*.safetensors
+*.gguf
+*.k2d
+*.psd
+*.zip
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,197 @@
+"""Dual-scale See-through decomposition harness (Forge-compatible outputs).
+
+Replicates forge-src/colab dual-scale flow on local ROCm/CUDA:
+  full-body LayerDiff -> face-anchored 2x head crop LayerDiff ->
+  Marigold depth (both) -> further_extr part extraction (both).
+Measures wall time + peak VRAM/RAM per phase; writes metrics.json.
+
+Usage (env-seethrough python, PYTHONPATH set internally):
+  python scripts/run_decompose.py --input inputs/knight_operator.png \
+    --out-full outputs/knight/full --out-head outputs/knight/head \
+    --resolution 1024 --steps 18 --depth-resolution 512 --depth-steps 1 \
+    --group-offload --tblr-split
+"""
+import argparse
+import gc
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+LAB = Path(os.environ.get("KNIGHT_LAB_ROOT", Path(__file__).resolve().parent.parent))
+for p in (LAB / "seethrough-src" / "common", LAB / "seethrough-src" / "inference", LAB / "seethrough-src"):
+    sys.path.insert(0, str(p))
+os.environ.setdefault("HF_HOME", r"G:\LocalLLM\huggingface-cache")
+os.environ.setdefault("HF_XET_HIGH_PERFORMANCE", "1")
+os.environ.setdefault("PYTORCH_HIP_ALLOC_CONF", "expandable_segments:True")
+os.environ.setdefault("PYTHONUNBUFFERED", "1")
+
+import cv2
+import numpy as np
+import torch
+from PIL import Image
+
+from utils.inference_utils import apply_layerdiff, apply_marigold, further_extr
+
+try:
+    from utils.inference_utils import release_pipelines
+except ImportError:  # unpatched upstream has no release helper
+    def release_pipelines():
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+from utils.torch_utils import seed_everything
+
+torch.backends.cudnn.benchmark = False  # ROCm/MIOpen: heuristic kernels, avoid exhaustive autotune crashes
+
+REPO_LD = "layerdifforg/seethroughv0.0.2_layerdiff3d"
+REPO_DP = "24yearsold/seethroughv0.0.1_marigold"
+
+
+def vram_snapshot() -> dict:
+    if not torch.cuda.is_available():
+        return {}
+    return {
+        "peak_allocated_gb": round(torch.cuda.max_memory_allocated() / 1e9, 3),
+        "peak_reserved_gb": round(torch.cuda.max_memory_reserved() / 1e9, 3),
+        "current_allocated_gb": round(torch.cuda.memory_allocated() / 1e9, 3),
+    }
+
+
+def timed(name: str, fn):
+    torch.cuda.reset_peak_memory_stats()
+    t0 = time.perf_counter()
+    fn()
+    torch.cuda.synchronize()
+    dt = time.perf_counter() - t0
+    snap = vram_snapshot()
+    print(f"[{name}] {dt:.1f}s vram={snap}", flush=True)
+    return dt, snap
+
+
+def head_crop(white_rgb: Image.Image, full_dir: Path, cid: str):
+    face_m = (np.asarray(Image.open(full_dir / "face.png").convert("RGBA"))[:, :, 3] > 30)
+    face_m[:24, :] = False; face_m[-24:, :] = False; face_m[:, :24] = False; face_m[:, -24:] = False
+    n_cc, lbl, st, _ = cv2.connectedComponentsWithStats(face_m.astype(np.uint8), 8)
+    if n_cc > 1:
+        best = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+        face_m = (lbl == best)
+    fys, fxs = np.where(face_m)
+    fcx, fcy = 0.5 * (fxs.min() + fxs.max()), 0.5 * (fys.min() + fys.max())
+    fw, fh = max(1, int(fxs.max() - fxs.min())), max(1, int(fys.max() - fys.min()))
+    span = int(max(fw, fh) * 2.55)
+    span = max(360, min(560, span))
+    W, H = white_rgb.size
+    bx0 = max(0, min(W - span, int(round(fcx - span * 0.50))))
+    by0 = max(0, min(H - span, int(round(fcy - span * 0.52))))
+    return white_rgb.crop((bx0, by0, bx0 + span, by0 + span)), [bx0, by0, span]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--input", required=True)
+    ap.add_argument("--char-id", required=True)
+    ap.add_argument("--out-full", required=True, help="parent dir; <id> subdir created inside")
+    ap.add_argument("--out-head", default="")
+    ap.add_argument("--resolution", type=int, default=1024)
+    ap.add_argument("--steps", type=int, default=18)
+    ap.add_argument("--head-steps", type=int, default=0, help="0 = steps-4")
+    ap.add_argument("--depth-resolution", type=int, default=512)
+    ap.add_argument("--depth-steps", type=int, default=1)
+    ap.add_argument("--group-offload", action="store_true")
+    ap.add_argument("--tblr-split", action="store_true")
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--skip-head", action="store_true")
+    ap.add_argument("--metrics-out", default="")
+    args = ap.parse_args()
+
+    head_steps = args.head_steps or max(4, args.steps - 4)
+    src = Path(args.input)
+    cid = args.char_id
+    out_full = Path(args.out_full)
+    work = LAB / "outputs" / "_harness" / cid
+    (work / "inputs").mkdir(parents=True, exist_ok=True)
+
+    im = Image.open(src).convert("RGBA").resize((1024, 1024), Image.Resampling.LANCZOS)
+    white = Image.new("RGBA", (1024, 1024), (255, 255, 255, 255))
+    white.alpha_composite(im)
+    src_rgb = work / "inputs" / f"{cid}.png"
+    white.convert("RGB").save(src_rgb)
+
+    metrics = {"char": cid, "input": str(src), "resolution": args.resolution,
+               "steps": args.steps, "head_steps": head_steps,
+               "depth_resolution": args.depth_resolution, "depth_steps": args.depth_steps,
+               "group_offload": args.group_offload, "seed": args.seed, "phases": {}}
+    print(f"[harness] {cid} res={args.resolution} steps={args.steps} head_steps={head_steps} "
+          f"group_offload={args.group_offload} cuda={torch.cuda.is_available()} "
+          f"device={torch.cuda.get_device_name(0) if torch.cuda.is_available() else '-'}", flush=True)
+
+    full_dir = out_full / cid
+    def _full():
+        seed_everything(args.seed)
+        with torch.inference_mode():
+            apply_layerdiff(str(src_rgb), REPO_LD, save_dir=str(out_full), seed=args.seed,
+                            resolution=args.resolution, disable_progressbar=False,
+                            num_inference_steps=args.steps, group_offload=args.group_offload)
+    dt, snap = timed("1/4 full LayerDiff", _full)
+    metrics["phases"]["full_layerdiff"] = {"sec": round(dt, 1), **snap}
+
+    head_rgb_path = None
+    out_head = Path(args.out_head) if args.out_head else None
+    if not args.skip_head and out_head:
+        crop, box = head_crop(white.convert("RGB"), full_dir, cid)
+        work_head_in = work / "head_inputs"
+        work_head_in.mkdir(parents=True, exist_ok=True)
+        head_rgb_path = work_head_in / f"{cid}.png"
+        crop.resize((1024, 1024), Image.Resampling.LANCZOS).save(head_rgb_path)
+        metrics["head_crop_box"] = box
+        print(f"[head_crop] box={box}", flush=True)
+
+        def _head():
+            seed_everything(args.seed)
+            with torch.inference_mode():
+                apply_layerdiff(str(head_rgb_path), REPO_LD, save_dir=str(out_head), seed=args.seed,
+                                resolution=args.resolution, disable_progressbar=False,
+                                num_inference_steps=head_steps, group_offload=args.group_offload)
+        dt, snap = timed("2/4 head LayerDiff", _head)
+        metrics["phases"]["head_layerdiff"] = {"sec": round(dt, 1), **snap}
+    release_pipelines()
+
+    def _depth_extract():
+        seed_everything(args.seed)
+        with torch.inference_mode():
+            apply_marigold(str(src_rgb), REPO_DP, save_dir=str(out_full), seed=args.seed,
+                           disable_progressbar=False, resolution=args.depth_resolution,
+                           num_inference_steps=args.depth_steps, group_offload=False)
+            if head_rgb_path is not None and out_head:
+                seed_everything(args.seed)
+                apply_marigold(str(head_rgb_path), REPO_DP, save_dir=str(out_head), seed=args.seed,
+                               disable_progressbar=False, resolution=args.depth_resolution,
+                               num_inference_steps=args.depth_steps, group_offload=False)
+        release_pipelines()
+        further_extr(str(full_dir), rotate=False, save_to_psd=False, tblr_split=args.tblr_split)
+        if out_head and head_rgb_path is not None:
+            further_extr(str(out_head / cid), rotate=False, save_to_psd=False, tblr_split=args.tblr_split)
+    dt, snap = timed("3-4/4 depth+extract", _depth_extract)
+    metrics["phases"]["depth_extract"] = {"sec": round(dt, 1), **snap}
+    metrics["total_sec"] = round(sum(p["sec"] for p in metrics["phases"].values()), 1)
+
+    layers = sorted(p.name for p in full_dir.glob("*.png"))
+    metrics["full_layers"] = layers
+    if out_head:
+        metrics["head_layers"] = sorted(p.name for p in (out_head / cid).glob("*.png"))
+    print("[harness] full layers:", layers, flush=True)
+    if out_head:
+        print("[harness] head layers:", metrics.get("head_layers"), flush=True)
+    print("[harness] METRICS_JSON:", json.dumps(metrics), flush=True)
+    if args.metrics_out:
+        Path(args.metrics_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.metrics_out).write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    gc.collect()
+    print("HARNESS_OK", flush=True)
+
+
+if __name__ == "__main__":
+    main()
