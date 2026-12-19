@@ -3,6 +3,32 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## V3 character + head feature glue (2026-12-19)
+
+- V3 layers retrieved from ALONSO after the SSH outage cleared (50 full + 50 head
+  layers, PSD + depth PSD + metrics; 850.3 s run preserved). The local fallback
+  decomposition was stopped once the originals were reachable.
+- `studio.py rig` V3 -> 30 layers, 8 back strands, 7 front strands. k2d-live gate
+  initially failed with `Open and closed mouth centers disagree; Rest chin
+  alignment failed; Unusable safe yaw range (-2.8, 2.8)`.
+- ROOT CAUSE 1: `curves.mouth.Y` was flat at the canvas centre because the PSD
+  assembly dropped the closed-mouth layer and `mask_centroid` of an empty mask
+  returns the image centre. `scripts/k2d_bundle.py --fix-mouth` rebuilds it from
+  the measured lip crease `mouthOpen.C0`; `studio.py rig` runs it after every build.
+- ROOT CAUSE 2: feature groups added an arbitrary z offset over the face surface,
+  so the nose drifted ~2 px against the skin under pitch. Anchors now project with
+  exactly `faceDepth3D` -> measured drift 0.00 px at every pose.
+- Permanent guard: `getTelemetry().featureGlue` + k2d-live fails when a feature
+  floats > 1 px at rest or > 2 px while turning.
+- Safe envelope now only enforces invariants that hold at rest (a rest-face quirk
+  used to veto all turning): yaw ±13.3°, pitch +8.5/-12.3° on BOTH Operator and V3.
+- k2d-live: PASS for `knight_operator_v3` and `knight_operator` (Laws 8-15,
+  runtime errors=0).
+- V3 stage: registered separately (sha e7716e7ea9), Kokoro voice + visemes
+  verified in the browser (mouth active 21/24 frames, peak 0.775).
+- Expression sheet: open-mouth crop now mapped through `head_crop_meta.json`
+  (was pasting armor over the mouth); lid variants rewritten.
+
 ## SDXL face-texture refinement (WORKS - 2026-12-19)
 
 ### Regional face refinement through ComfyUI + rig integration (2026-12-19)
@@ -150,6 +176,7 @@ ComfyUI ROCm does the same SDXL resolution in ~32s.
 | SAPI | Robotic | Fallback only |
 | Stage zoom 0.95 / offsetY 0 | Whole body visible in frame | CURRENT |
 | k2d-live gate, operator sha 0b8100d535 | Mouth-center disagreement and rest-chin failures resolved; 1 defect left: yaw envelope ±2.8° | IMPROVED |
+| k2d-live gate, operator + V3 after root fixes | Both PASS (Laws 8-15); envelope ±13.3° yaw, +8.5/-12.3° pitch; featureGlue 0.00 px | PASS |
 | Interactive stage check | Voice playback visibly opens the mouth with the caption (lip sync); pointer top-right/bottom-left moves the head, body and hair silhouette | PASS |
 | Expression sheet v2 | Armor layers composited over the face; the v1 sheet was correct | DEFECT - v2 discarded, investigate layer ordering |
 

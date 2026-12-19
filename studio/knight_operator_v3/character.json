@@ -22,11 +22,21 @@
     "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\full\\knight_operator_v3",
     "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\head\\knight_operator_v3",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\full\\knight_operator_v3.psd",
-    "total_sec": null,
-    "layers": 0
+    "total_sec": 850.3,
+    "layers": 50
   },
-  "rig": {},
-  "stage": {},
+  "rig": {
+    "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\knight_operator_v3.k2d",
+    "sha256": "e7716e7ea9",
+    "when": "2026-12-19 12:52:00",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\forge_work\\knight_operator_v3.psd",
+    "strict_verify": false,
+    "note": "mouth curve repaired from the measured lip crease (the assembly dropped the closed-mouth layer); k2d-live PASS after feature-glue runtime fix"
+  },
+  "stage": {
+    "registered": true,
+    "when": "2026-12-19 12:26:44"
+  },
   "history": [
     {
       "stage": "prep",
@@ -39,6 +49,37 @@
       "profile": "balanced",
       "device": "alonso",
       "total_sec": null
+    },
+    {
+      "stage": "retrieve",
+      "when": "2026-12-19 12:40:00",
+      "note": "ALONSO SSH restored; full/head 50 layers + full PSD + depth PSD pulled (850.3s run preserved)"
+    },
+    {
+      "stage": "repair",
+      "when": "2026-12-19 12:09:41"
+    },
+    {
+      "stage": "compare",
+      "when": "2026-12-19 12:10:03"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-19 12:10:30"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-19 12:11:26",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\knight_operator_v3.k2d",
+      "sha256": "4b79dc8459"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-19 12:12:52"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-19 12:26:44"
     }
   ]
 }

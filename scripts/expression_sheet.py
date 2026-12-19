@@ -14,6 +14,7 @@ Usage:
       --open-mouth outputs/studio/<id>/open_mouth.png --out outputs/studio/<id>/expressions
 """
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -78,58 +79,127 @@ def eye_region(ew: np.ndarray | None, el: np.ndarray | None):
 
 
 def lid_variant(face: np.ndarray, eye_layers: list, frac: float, extras: list = ()) -> Image.Image:
-    """Close the lid to `frac` of the eye height: repaint the lid zone with skin
-    sampled around the eye, then paste the squashed lash line at the bottom."""
-    ew = next((l for l in eye_layers if l is not None), None)
-    el = eye_layers[-1] if eye_layers else None
-    reg = eye_region(ew, el)
-    if reg is None:
+    """Close the lid to `frac` of the eye height.
+
+    Paints a feathered lid over the eye opening, clipped to the painted eye
+    width, keeping the eye stack only BELOW the lid line and redrawing a thin
+    lash line on it - so half/closed read as a natural blinking eye instead of a
+    flat skin patch. Skin is sampled per row from beside the eye so the lid
+    follows the face shading.
+    """
+    ew = eye_layers[0] if eye_layers else None
+    if ew is None:
         return Image.fromarray(face)
-    x0, y0, x1, y1 = reg
-    x1 = min(x1, face.shape[1] - 1); y1 = min(y1, face.shape[0] - 1)
+    eb = clean_bbox(ew[:, :, 3])
+    if eb is None:
+        return Image.fromarray(face)
+    H, W = face.shape[:2]
+    x0, y0, x1, y1 = eb
     w, h = x1 - x0 + 1, y1 - y0 + 1
+    px, py = max(2, w // 8), max(2, h // 3)
+    rx0, ry0 = max(0, x0 - px), max(0, y0 - py)
+    rx1, ry1 = min(W - 1, x1 + px), min(H - 1, y1 + py)
     base = Image.fromarray(face.copy())
-    # skin sample: opaque face pixels in a ring around the eye region
-    ring = face[max(0, y0 - h):y1 + h, max(0, x0 - w):x1 + w]
-    solid = ring[ring[:, :, 3] > 200][:, :3]
-    skin = np.median(solid, axis=0).astype(np.uint8) if len(solid) else np.array([235, 205, 190], np.uint8)
-    # repaint the lid zone: top (1-frac) of the eye region for half/closed lids
-    lid_h = int(round(h * (1.0 - frac)))
-    if lid_h > 0:
-        patch = np.zeros((lid_h, w, 4), np.uint8)
-        patch[:, :, :3] = skin
-        patch[:, :, 3] = 255
-        yy = np.arange(lid_h)[:, None]
-        frac_y = yy / max(1, lid_h)
-        patch[:, :, 3] = np.clip(255 * np.minimum(1.0, (frac_y + 0.25) * 1.6), 0, 255).astype(np.uint8)
-        base.alpha_composite(Image.fromarray(patch), (x0, y0))
-    crop = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+
+    # lid line per column: top of the eye at frac=1, bottom at frac=0, bowed
+    t = 1.0 - max(0.0, min(1.0, frac))
+    xs = np.arange(rx0, rx1 + 1)
+    u = (xs - (rx0 + rx1) / 2.0) / max(1.0, (rx1 - rx0) / 2.0)
+    lid_y = (ry0 + t * (ry1 - ry0) * (1.0 - 0.16 * u * u)).astype(np.int32)
+
+    # skin per row: median of opaque face pixels just outside the eye box
+    skin_row = {}
+    fa = face[:, :, 3]
+    for y in range(ry0, ry1 + 1):
+        cols = np.concatenate([np.arange(max(0, rx0 - 3 * w), rx0), np.arange(min(W, rx1 + 1), min(W, rx1 + 1 + 3 * w))])
+        vals = face[y, cols][fa[y, cols] > 200][:, :3] if len(cols) else np.zeros((0, 3))
+        skin_row[y] = (np.median(vals, axis=0).astype(np.uint8) if len(vals)
+                       else np.array([235, 205, 190], np.uint8))
+
+    # 1. paint the lid above the lid line (2px feather at the boundary)
+    patch = np.zeros((H, W, 4), np.uint8)
+    for i, x in enumerate(range(rx0, rx1 + 1)):
+        ly = int(lid_y[i])
+        for y in range(ry0, min(ly + 1, H)):
+            a = 255 if y < ly - 1 else int(255 * (1.0 - (y - (ly - 1)) / 3.0))
+            patch[y, x, :3] = skin_row[y]
+            patch[y, x, 3] = max(0, a)
+    base.alpha_composite(Image.fromarray(patch))
+
+    # 2. keep the eye stack only below the lid line
+    stack = np.zeros((H, W, 4), np.uint8)
     for layer in eye_layers:
-        if layer is not None:
-            crop.alpha_composite(Image.fromarray(layer).resize(
-                (face.shape[1], face.shape[0]), Image.Resampling.LANCZOS).crop((x0, y0, x1 + 1, y1 + 1)))
-    nh = max(1, int(h * frac))
-    crop = crop.resize((w, nh), Image.Resampling.LANCZOS)
-    base.alpha_composite(crop, (x0, y0 + h - nh))  # lash line sits at the bottom of the eye
+        if layer is None:
+            continue
+        im = layer if layer.shape[:2] == (H, W) else np.array(
+            Image.fromarray(layer).resize((W, H), Image.Resampling.LANCZOS))
+        tmp = Image.fromarray(stack)
+        tmp.alpha_composite(Image.fromarray(im))
+        stack = np.array(tmp)
+    yy = np.arange(H)[:, None]
+    below = yy >= lid_y[None, :]
+    below[:, :rx0] = False
+    below[:, rx1 + 1:] = False
+    stack[~below] = 0
+    base.alpha_composite(Image.fromarray(stack))
+
+    # 3. thin lash line sitting on the lid boundary
+    el = next((l for l in reversed(eye_layers) if l is not None), None)
+    if el is not None:
+        elb = clean_bbox(el[:, :, 3]) or eb
+        lx0, lx1 = max(rx0, elb[0]), min(rx1, elb[2])
+        if lx1 > lx0:
+            lash = el[elb[1]:elb[3] + 1, lx0:lx1 + 1]
+            if lash.size:
+                lh = max(2, int(h * 0.16))
+                sq = Image.fromarray(lash).resize((lx1 - lx0 + 1, lh), Image.Resampling.LANCZOS)
+                line = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                for i, x in enumerate(range(lx0, lx1 + 1)):
+                    y = int(lid_y[min(len(lid_y) - 1, x - rx0)])
+                    line.alpha_composite(sq.crop((i, 0, i + 1, lh)), (x, max(0, y - lh // 2)))
+                base.alpha_composite(line)
     for extra in extras:
         if extra is not None:
             base = over(base, extra)
     return base
 
 
-def mouth_crop_from_open(open_im: Image.Image, mouth: np.ndarray) -> Image.Image | None:
-    """Crop the open-mouth guide to the (padded) mouth bbox - never the whole image."""
+def mouth_crop_from_open(open_im: Image.Image, mouth: np.ndarray, crop_meta: list | None = None):
+    """Crop the open-mouth guide to the (padded) mouth bbox - never the whole image.
+
+    The guide is FULL-canvas; head-dir layers are the face crop resized to the
+    decomposition square. Without head_crop_meta the head-space mouth bbox would
+    be cropped straight out of the full image and land on armor/collar pixels
+    (visible defect in the v4 sheet), so map through the recorded crop box.
+    """
     mb = clean_bbox(mouth[:, :, 3])
     if mb is None:
         return None
     x0, y0, x1, y1 = mb
-    w, h = x1 - x0, y1 - y0
+    w, h = x1 - x0 + 1, y1 - y0 + 1
     pad_x, pad_y = int(w * 1.2), int(h * 2.0)
-    box = (max(0, x0 - pad_x), max(0, y0 - pad_y),
-           min(open_im.width, x1 + pad_x), min(open_im.height, y1 + pad_y))
-    if open_im.size != (mouth.shape[1], mouth.shape[0]):
-        open_im = open_im.resize((mouth.shape[1], mouth.shape[0]), Image.Resampling.LANCZOS)
-    return open_im.crop(box), box
+    hbox = (max(0, x0 - pad_x), max(0, y0 - pad_y),
+           min(mouth.shape[1], x1 + pad_x), min(mouth.shape[0], y1 + pad_y))
+    if not crop_meta:
+        if open_im.size != (mouth.shape[1], mouth.shape[0]):
+            open_im = open_im.resize((mouth.shape[1], mouth.shape[0]), Image.Resampling.LANCZOS)
+        return open_im.crop(hbox), hbox
+    # head crop box is in ORIGINAL image coordinates; head layers are the crop
+    # resized to a square. Map head-space -> full-space, crop, map the result back.
+    bx0, by0, bx1, by1 = [float(v) for v in crop_meta[:4]]
+    lw, lh = mouth.shape[1], mouth.shape[0]
+    sx, sy = (bx1 - bx0) / max(1, lw), (by1 - by0) / max(1, lh)
+    fx0, fy0 = int(round(bx0 + hbox[0] * sx)), int(round(by0 + hbox[1] * sy))
+    fx1, fy1 = int(round(bx0 + hbox[2] * sx)), int(round(by0 + hbox[3] * sy))
+    fx0, fy0 = max(0, fx0), max(0, fy0)
+    fx1, fy1 = min(open_im.width, fx1), min(open_im.height, fy1)
+    if fx1 - fx0 < 2 or fy1 - fy0 < 2:
+        return None
+    crop = open_im.crop((fx0, fy0, fx1, fy1))
+    crop = crop.resize((max(1, int(round((fx1 - fx0) / sx))), max(1, int(round((fy1 - fy0) / sy)))),
+                       Image.Resampling.LANCZOS)
+    paste = (int(round((fx0 - bx0) / sx)), int(round((fy0 - by0) / sy)))
+    return crop, paste
 
 
 def main() -> None:
@@ -161,8 +231,10 @@ def main() -> None:
         w = max(2, int(m.width * 1.35))
         variants["mouth_smile"] = over(v, np.array(m.resize((w, m.height), Image.Resampling.LANCZOS)))
     om = Path(args.open_mouth) if args.open_mouth else None
+    meta_p = d / "head_crop_meta.json"
+    crop_meta = json.loads(meta_p.read_text())["box"] if meta_p.exists() else None
     if om and om.exists() and parts["mouth"] is not None:
-        res = mouth_crop_from_open(Image.open(om).convert("RGBA"), parts["mouth"])
+        res = mouth_crop_from_open(Image.open(om).convert("RGBA"), parts["mouth"], crop_meta)
         if res:
             crop, box = res
             v = variants["eyes_open"].copy()

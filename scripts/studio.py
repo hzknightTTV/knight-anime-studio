@@ -376,6 +376,10 @@ def cmd_rig(args) -> None:
             rc = run([FORGE_EXE, "build", psd, "-o", k2d, "--orig", d / "rgba.png", "--quality", "94"])
         if rc != 0:
             sys.exit(f"[studio] rig failed rc={rc}")
+    # post-build data guard: the PSD assembly can drop the closed-mouth layer,
+    # which collapses curves.mouth to the canvas center (features anchored there
+    # fly off the face on rotation). Repair from the measured lip crease.
+    run([VENV_PY, LAB / "scripts" / "k2d_bundle.py", k2d, "--fix-mouth"])
     m["rig"] = {"k2d": str(k2d), "sha256": sha256(k2d), "when": now(),
                 "psd": str(psd), "strict_verify": verify_ok}
     record(m, "rig", k2d=str(k2d), sha256=m["rig"]["sha256"])
