@@ -46,6 +46,11 @@ fast); the structural split is where the gain is.
   a renderer silhouette/material pass, not a character layer; it also appears on V3.
 - backShellZ [-0.14,-0.26] -> [0,0] gives a partial visual improvement (kept; old bundle at
   knight_operator_v4.k2d.pre_backshell). Root cause in the stage renderer remains open.
+- The veil is present on V1, V3 and V4 (V1 largest) and ANIMATES (3 frames 1.5 s apart differ,
+  swaying like cloth) - single-frame A/Bs are therefore unreliable. Probe bundles in
+  outputs/studio/_probe (registered as V4 probe..probe4): all-synthetic-systems-off was cleanest;
+  head3d/hairClumps/limbs individually each still showed it. Next: instrument draw passes.
+  Full log: reports/HANDOFF-2026-12-19F.md.
 
 ## Render-level character QA (2026-12-19)
 
