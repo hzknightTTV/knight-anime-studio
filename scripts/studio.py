@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 LAB = Path(os.environ.get("KNIGHT_LAB_ROOT", Path(__file__).resolve().parent.parent))
@@ -28,6 +29,24 @@ ALONSO_LAB = r"C:\Users\1\knight-anime-studio"
 ALONSO_WORKER = ALONSO_LAB + r"\studio\_worker\jobs"
 # Persistent decomposition worker (warm models across characters).
 WORKER_JOBS = Path(os.environ.get("KNIGHT_DECOMPOSE_JOBS", str(OUT / "_worker" / "jobs")))
+
+# Shared stage infrastructure (sibling modules live in scripts/).
+SCRIPTS = Path(__file__).resolve().parent
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+import asset_cache as ac  # noqa: E402
+import gpu_scheduler as gs  # noqa: E402
+
+# Content-addressed cache for stage outputs (outside the character dirs).
+CACHE_ROOT = Path(os.environ.get("KNIGHT_ASSET_CACHE", str(LAB / "outputs" / ".asset-cache")))
+# Bump these when a stage changes what it writes (asset_cache's documented contract).
+DECOMPOSE_VERSION = "decompose-v1"
+RIG_VERSION = "rig-v1"
+# Measured peaks (HANDOFF-2026-12-19E section 4): full pass 10.34 GiB, head pass 6.83 GiB.
+DECOMPOSE_VRAM_GB = 10.4
+HEAD_PASS_VRAM_GB = 6.83
+# Owner policy: the local RX 6700 XT is reserved for other work unless asked for.
+RESERVED_LOCAL_NODE = "hzknight"
 
 PROFILES = {
     "fast":     {"resolution": 512,  "steps": 8,  "head_steps": 4,  "depth_resolution": 512, "depth_steps": 1},
@@ -143,33 +162,69 @@ def alonso_worker_alive(max_age: int = 150) -> bool:
     out = _ssh_script(
         f"$h='{hb}'; if (Test-Path $h) {{ [int]((Get-Date) - (Get-Item $h).LastWriteTime).TotalSeconds }} else {{ -1 }}\n",
         timeout=30)
-    try:
-        age = int([l for l in out.splitlines() if l.strip().lstrip("-").isdigit()][-1])
-    except IndexError:
+    ages = []
+    for line in out.splitlines():
+        try:
+            ages.append(int(line.strip()))
+        except ValueError:
+            continue  # banners, errors, empty lines - not a heartbeat age
+    if not ages:
         return False
-    return 0 <= age < max_age
+    return 0 <= ages[-1] < max_age
+
+ALONSO_WORKER_TASK = "KnightDecomposeWorker"
+
 
 def alonso_worker_start() -> bool:
-    """Start the persistent worker on ALONSO (RTX 2060, CUDA env) if not running."""
+    """Start the persistent worker on ALONSO (RTX 2060, CUDA env) if not running.
+
+    A Start-Process child of an SSH session is killed when the session closes
+    (measured: the worker was gone minutes after a successful start), so the
+    worker is launched through a scheduled task, which runs outside the SSH
+    job object and survives the connection. Success is only reported once the
+    worker heartbeat actually appears.
+    """
     if alonso_worker_alive():
         return True
     jobdir = ALONSO_WORKER.replace("\\", "/")
+    cmd_lines = [
+        "@echo off",
+        f"set KNIGHT_LAB_ROOT={ALONSO_LAB}",
+        "set CUDA_VISIBLE_DEVICES=1",  # RTX 2060 12GB is device 1 on ALONSO
+        "set PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True",
+        "set PYTHONUNBUFFERED=1",
+        f"cd /d {ALONSO_LAB}",
+        (f"env-cuda\\Scripts\\python.exe scripts\\run_decompose.py --serve {ALONSO_WORKER} "
+         "--idle-unload 900"),
+    ]
     script = (
         f"$dir='{jobdir}'\n"
         "New-Item -ItemType Directory -Force -Path $dir | Out-Null\n"
-        f"Set-Location '{ALONSO_LAB}'\n"
-        f"$env:KNIGHT_LAB_ROOT='{ALONSO_LAB}'\n"
-        "$env:CUDA_VISIBLE_DEVICES='1'\n"  # RTX 2060 12GB is device 1 on ALONSO
-        "$env:PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True'\n"
-        "$env:PYTHONUNBUFFERED='1'\n"
-        "Start-Process -FilePath 'env-cuda\\Scripts\\python.exe' "
-        "-ArgumentList @('scripts\\run_decompose.py','--serve',$dir,'--idle-unload','900') "
-        "-WorkingDirectory 'C:\\Users\\1\\knight-anime-studio' -WindowStyle Hidden "
-        "-RedirectStandardOutput \"$dir\\worker.out.log\" -RedirectStandardError \"$dir\\worker.err.log\"\n"
+        f"[IO.File]::WriteAllLines('$dir\\run-worker.cmd', @({','.join(repr(x) for x in cmd_lines)}))\n"
+        f"$tr='cmd.exe /c \"$dir\\run-worker.cmd\" >> \"$dir\\worker.out.log\" 2>> \"$dir\\worker.err.log\"'\n"
+        f"schtasks /Create /TN {ALONSO_WORKER_TASK} /TR $tr /SC ONCE /ST 23:59 /F | Out-Null\n"
+        f"schtasks /Run /TN {ALONSO_WORKER_TASK} | Out-Null\n"
         "Write-Output STARTED\n"
     )
     out = _ssh_script(script, timeout=90)
-    return "STARTED" in out
+    if "STARTED" not in out:
+        return False
+    time.sleep(10)  # let the worker write its first heartbeat
+    return alonso_worker_alive()
+
+
+def alonso_worker_stop() -> None:
+    """Stop the scheduled worker task and its process (heartbeat pid)."""
+    hb = ALONSO_WORKER.replace("\\", "/") + "/worker.heartbeat"
+    script = (
+        f"schtasks /End /TN {ALONSO_WORKER_TASK} 2>$null | Out-Null\n"
+        f"schtasks /Delete /TN {ALONSO_WORKER_TASK} /F 2>$null | Out-Null\n"
+        f"$h='{hb}'\n"
+        "if (Test-Path $h) { $pid2 = (Get-Content $h).Split()[0]; if ($pid2) { taskkill /F /PID $pid2 2>$null | Out-Null } }\n"
+        f"Remove-Item $h -Force -ErrorAction SilentlyContinue\n"
+        "Write-Output STOPPED\n"
+    )
+    _ssh_script(script, timeout=60)
 
 def _decompose_alonso_worker(cid: str, prof: dict, psd: bool) -> int:
     """Submit to the warm ALONSO worker, wait, pull the artifacts back."""
@@ -276,15 +331,232 @@ def _decompose_worker(cid: str, prof: dict, psd: bool) -> int:
     return 1
 
 
-def pick_device(requested: str) -> str:
+# ---------------------------------------------------------------- device policy
+def decompose_job(profile: str = "balanced") -> dict:
+    """Job spec for rank_devices(): a full decomposition needs ~10.4 GiB."""
+    return {"vram_gb": DECOMPOSE_VRAM_GB, "prefer": ["alonso"],
+            "interactive": False, "kind": "decompose", "profile": profile}
+
+
+def _candidate_policy_reject(cand: dict, job: dict) -> str | None:
+    """Owner GPU policy on top of rank_devices(): reserved local card, VRAM fit."""
+    node = str(cand.get("node") or "").lower()
+    name = str(cand.get("name") or "").lower()
+    if node == RESERVED_LOCAL_NODE and any(
+            token in name for token in ("amd", "radeon", "6700", "rocm")):
+        return "RX 6700 XT is reserved - use --device local explicitly"
+    total = cand.get("vram_total_gb")
+    required = float(job.get("vram_gb") or 0.0)
+    if total is not None and float(total) < required:
+        return f"{float(total):g} GiB card cannot host a {required:g} GiB job"
+    return None
+
+
+def choose_device(requested: str, job: dict | None = None,
+                  fleet: dict | None = None) -> dict:
+    """Resolve --device into a decision dict; never touches the GPU itself.
+
+    'auto' ranks the live fleet through gpu_scheduler and then applies the
+    owner policy: the local RX 6700 XT is never chosen for heavy work (only an
+    explicit --device local may use it), and cards whose total VRAM cannot fit
+    the job are rejected (RTX 4060 8 GB for a full decomposition).
+    """
+    requested = str(requested or "auto").strip().lower()
+    decision = {"requested": requested, "device": requested, "node": None,
+                "gpu": None, "reason": "--device given explicitly",
+                "candidates": [], "rejected": []}
     if requested != "auto":
-        return requested
-    if worker_alive():
-        return "worker"
-    gpus = alonso_gpu_free()
-    if gpus and any(free >= 9000 for _, _, free, _ in gpus):
-        return "alonso"
-    return "local"
+        return decision
+    job = dict(job or decompose_job())
+    fleet = gs.probe_fleet() if fleet is None else fleet
+    for cand in gs.rank_devices(job, fleet):
+        why = _candidate_policy_reject(cand, job)
+        if why:
+            decision["rejected"].append(dict(cand, policy=why))
+        else:
+            decision["candidates"].append(cand)
+    if not decision["candidates"]:
+        if decision["rejected"]:
+            decision["reason"] = "every GPU that fits is excluded by policy"
+        else:
+            decision["reason"] = (f"no reachable GPU with {job.get('vram_gb')} GiB "
+                                  "+ headroom free")
+        decision["device"] = None
+        return decision
+    best = decision["candidates"][0]
+    decision["node"] = str(best["node"]).lower()
+    decision["gpu"] = best
+    if decision["node"] == RESERVED_LOCAL_NODE:
+        decision["device"] = "worker" if worker_alive() else "local"
+    else:
+        decision["device"] = decision["node"]
+    decision["reason"] = (f"best ranked GPU {best['id']} ({best['name']}, "
+                          f"{best['vram_free_gb']} GiB free)")
+    return decision
+
+
+def print_device_decision(decision: dict) -> None:
+    print(f"[studio] device {decision['requested']} -> "
+          f"{decision['device'] or 'NONE'}: {decision['reason']}", flush=True)
+    for place, cand in enumerate(decision.get("candidates") or [], 1):
+        print(f"  {place}. {cand['node']} [{cand['id']}] {cand['name']}  "
+              f"free {cand['vram_free_gb']}/{cand['vram_total_gb']} GiB  "
+              f"util {cand['util_pct']}%  score {cand['score']}", flush=True)
+    for cand in decision.get("rejected") or []:
+        print(f"  x  {cand['node']} [{cand['id']}] {cand['name']}: {cand['policy']}",
+              flush=True)
+
+
+def pick_device(requested: str) -> str:
+    """Backward-compatible wrapper: resolve --device or exit on a policy veto."""
+    decision = choose_device(requested)
+    if decision["device"] is None:
+        sys.exit(f"[studio] no allowed GPU: {decision['reason']} "
+                 "(pass --device local to use the RX 6700 XT explicitly)")
+    return decision["device"]
+
+
+# ---------------------------------------------------------------- stage cache
+def decompose_cache_key(d: Path, profile: str, psd: bool) -> str:
+    """Cache key for one decomposition: input bytes + profile + PSD + code version."""
+    return ac.cache_key(
+        {"rgba.png": d / "rgba.png"},
+        {"stage": "decompose", "profile": profile, "params": PROFILES[profile],
+         "psd": bool(psd), "script": DECOMPOSE_VERSION})
+
+
+def rig_cache_key(d: Path, dec: dict, open_mouth: Path, no_hair_finish: bool) -> str:
+    """Cache key for rigging: every layer file, open-mouth, rgba + rig config."""
+    inputs = {"rgba.png": d / "rgba.png"}
+    for label, field in (("full", "out_full"), ("head", "out_head")):
+        base = Path(dec.get(field) or "")
+        if not base.is_dir():
+            continue
+        for path in sorted(base.iterdir()):
+            if path.is_file():
+                inputs[f"{label}/{path.name}"] = path
+    if open_mouth.exists():
+        inputs["open_mouth.png"] = open_mouth
+    return ac.cache_key(inputs, {"stage": "rig",
+                                 "no_hair_finish": bool(no_hair_finish),
+                                 "script": RIG_VERSION})
+
+
+def _promote(staging: Path, mapping: dict) -> None:
+    """Move staged cache entries into place, replacing stale stage outputs."""
+    try:
+        for name, target in mapping.items():
+            src = staging / name
+            if not src.exists():
+                continue
+            if target.is_dir():
+                shutil.rmtree(target)
+            elif target.exists():
+                target.unlink()
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src), str(target))
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def _cache_store(key: str, entries: dict, payload: Path,
+                 extra: dict | None = None) -> bool:
+    """Copy stage outputs into ``payload`` and store them under ``key``."""
+    missing = [name for name, src in entries.items() if not Path(src).exists()]
+    if missing:
+        print(f"[studio] cache: not stored, missing {', '.join(missing)}", flush=True)
+        return False
+    shutil.rmtree(payload, ignore_errors=True)
+    try:
+        payload.mkdir(parents=True)
+        for name, src in entries.items():
+            src = Path(src)
+            target = payload / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if src.is_dir():
+                shutil.copytree(src, target)
+            else:
+                shutil.copy2(src, target)
+        for name, value in (extra or {}).items():
+            target = payload / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(value, indent=2, sort_keys=True), encoding="utf-8")
+        try:
+            final = ac.put(CACHE_ROOT, key, payload)
+            print(f"[studio] cache: stored {key[:12]} -> {final}", flush=True)
+        except FileExistsError:
+            print(f"[studio] cache: already stored {key[:12]}", flush=True)
+        except (OSError, ValueError) as exc:
+            print(f"[studio] cache: store failed: {exc}", flush=True)
+            return False
+        return True
+    finally:
+        shutil.rmtree(payload, ignore_errors=True)
+
+
+def _is_cache_key(name: str) -> bool:
+    return 4 <= len(name) <= 64 and all(ch in "0123456789abcdef" for ch in name)
+
+
+def _entry_bytes(entry: Path) -> int:
+    try:
+        manifest = json.loads((entry / ac.MANIFEST_NAME).read_text(encoding="utf-8"))
+        return sum(int(r.get("bytes", 0)) for r in manifest.get("files", []))
+    except (OSError, ValueError, TypeError):
+        return 0
+
+
+def gc_cache(days: float) -> dict:
+    """Delete cache entries (and quarantined dirs) older than ``days`` days."""
+    root = Path(CACHE_ROOT)
+    cutoff = time.time() - float(days) * 86400.0
+    removed = {"entries": 0, "corrupt": 0, "bytes": 0}
+    if not root.is_dir():
+        return removed
+    for prefix in sorted(p for p in root.iterdir() if p.is_dir()):
+        for entry in sorted(p for p in prefix.iterdir() if p.is_dir()):
+            manifest = entry / ac.MANIFEST_NAME
+            if _is_cache_key(entry.name) and manifest.is_file():
+                try:
+                    created = json.loads(manifest.read_text(encoding="utf-8"))["created"]
+                    ts = datetime.fromisoformat(created).timestamp()
+                except (OSError, ValueError, KeyError, TypeError):
+                    try:
+                        ts = entry.stat().st_mtime
+                    except OSError:
+                        continue  # deleted by another process while scanning
+                if ts >= cutoff:
+                    continue
+                size = _entry_bytes(entry)
+                shutil.rmtree(entry, ignore_errors=True)
+                if not entry.exists():
+                    removed["entries"] += 1
+                    removed["bytes"] += size
+            elif ".corrupt-" in entry.name:
+                try:
+                    stale = entry.stat().st_mtime < cutoff
+                except OSError:
+                    continue
+                if stale:
+                    shutil.rmtree(entry, ignore_errors=True)
+                    if not entry.exists():
+                        removed["corrupt"] += 1
+    return removed
+
+
+def cmd_cache(args) -> None:
+    if args.gc_days is not None:
+        removed = gc_cache(args.gc_days)
+        print(f"[studio] cache gc: removed {removed['entries']} entries, "
+              f"{removed['corrupt']} quarantined, {removed['bytes']} bytes", flush=True)
+    if args.status or args.gc_days is None:
+        stats = ac.status(CACHE_ROOT)
+        observed = stats["hits"] + stats["misses"]
+        rate = f"{stats['hit_rate'] * 100:.1f}%" if observed else "n/a"
+        print(f"[studio] cache root: {stats['root']}")
+        print(f"  entries: {stats['entries']}  quarantined: {stats['corrupt_entries']}  "
+              f"bytes: {stats['total_bytes']}")
+        print(f"  hits: {stats['hits']}  misses: {stats['misses']}  hit rate: {rate}")
 
 
 # ---------------------------------------------------------------- commands
@@ -438,17 +710,43 @@ Write-Output "REMOTE_EXIT=$LASTEXITCODE"
 
 def cmd_decompose(args) -> None:
     m = load_manifest(args.id)
-    if not (char_dir(args.id) / "rgba.png").exists():
-        sys.exit("[studio] missing rgba.png - run prep first")
     prof = PROFILES[args.profile]
-    device = pick_device(args.device)
-    print(f"[studio] decompose {args.id} profile={args.profile} device={device}", flush=True)
-    rc = (_decompose_alonso(args.id, prof, args.psd) if device == "alonso"
-          else _decompose_worker(args.id, prof, args.psd) if device == "worker"
-          else _decompose_local(args.id, prof, args.psd))
-    if rc != 0:
-        sys.exit(f"[studio] decompose failed rc={rc}")
+    decision = choose_device(args.device, decompose_job(args.profile))
+    if getattr(args, "verbose", False) or getattr(args, "dry_run", False):
+        print_device_decision(decision)
+    if getattr(args, "dry_run", False):
+        return
+    if decision["device"] is None:
+        sys.exit(f"[studio] no allowed GPU: {decision['reason']} "
+                 "(pass --device local to use the RX 6700 XT explicitly)")
+    device = decision["device"]
     d = char_dir(args.id)
+    if not (d / "rgba.png").exists():
+        sys.exit("[studio] missing rgba.png - run prep first")
+    print(f"[studio] decompose {args.id} profile={args.profile} device={device}", flush=True)
+    cache_state = "off"
+    key = None
+    if not getattr(args, "no_cache", False):
+        key = decompose_cache_key(d, args.profile, args.psd)
+        staging = d / ".restore-decompose"
+        shutil.rmtree(staging, ignore_errors=True)  # only our own transient dir
+        if ac.get(CACHE_ROOT, key, staging):
+            _promote(staging, {"full": d / "full", "head": d / "head",
+                               "metrics.json": d / "metrics.json"})
+            cache_state = "hit"
+            print(f"[studio] cache hit {key[:12]} - skipped decomposition", flush=True)
+        else:
+            cache_state = "miss"
+    if cache_state != "hit":
+        rc = (_decompose_alonso(args.id, prof, args.psd) if device == "alonso"
+              else _decompose_worker(args.id, prof, args.psd) if device == "worker"
+              else _decompose_local(args.id, prof, args.psd))
+        if rc != 0:
+            sys.exit(f"[studio] decompose failed rc={rc}")
+        if key:
+            _cache_store(key, {"full": d / "full", "head": d / "head",
+                               "metrics.json": d / "metrics.json"},
+                         d / ".cache-payload")
     metrics = {}
     mp = d / "metrics.json"
     if mp.exists():
@@ -456,8 +754,10 @@ def cmd_decompose(args) -> None:
     m["decompose"] = {"profile": args.profile, "device": device, "when": now(),
                       "out_full": str(d / "full" / args.id), "out_head": str(d / "head" / args.id),
                       "psd": str(d / "full" / f"{args.id}.psd") if args.psd else "",
-                      "total_sec": metrics.get("total_sec"), "layers": len(metrics.get("full_layers", []))}
-    record(m, "decompose", profile=args.profile, device=device, total_sec=metrics.get("total_sec"))
+                      "total_sec": metrics.get("total_sec"), "layers": len(metrics.get("full_layers", [])),
+                      "cache": cache_state}
+    record(m, "decompose", profile=args.profile, device=device,
+           total_sec=metrics.get("total_sec"), cache=cache_state)
     save_manifest(args.id, m)
     print(f"[studio] decomposed: {m['decompose']}")
 
@@ -496,45 +796,69 @@ def cmd_rig(args) -> None:
     k2d = d / f"{args.id}.k2d"
     work = d / "forge_work"
     open_mouth = d / "open_mouth.png"
-    # never pack a stale assembly: if the PSD predates its newest input, move it aside
-    psd_guess = work / f"{args.id}.psd"
-    if psd_guess.exists():
-        inputs = [open_mouth, d / "rgba.png"]
-        if dec.get("out_full"):
-            inputs += list(Path(dec["out_full"]).glob("*.png"))
-        newest = max((p.stat().st_mtime for p in inputs if p.exists()), default=0)
-        if psd_guess.stat().st_mtime < newest:
-            stale = psd_guess.with_suffix(".psd.stale")
-            psd_guess.replace(stale)
-            print(f"[studio] stale assembly moved aside -> {stale} (rebuilding)", flush=True)
-    cmd = [FORGE_EXE, "run", d / "rgba.png", "-o", k2d,
-           "--backend", "seethrough", "--skip-prep",
-           "--seethrough-dir", dec["out_full"],
-           "--work-dir", work, "--vlm", "off"]
-    if dec.get("out_head") and Path(dec["out_head"]).exists():
-        cmd += ["--seethrough-head-dir", dec["out_head"]]
-    if open_mouth.exists():
-        cmd += ["--open-mouth", open_mouth]
-    if getattr(args, "no_hair_finish", False):
-        cmd += ["--no-hair-finish"]
-    rc = run(cmd)
-    verify_ok = rc == 0
     psd = work / f"{args.id}.psd"
-    if rc != 0:
-        # Strict visual gates need a VLM (hosted - excluded in this lab). The
-        # assembly PSD is still valid; pack it directly via the split path.
+    cache_state = "off"
+    key = None
+    verify_ok = True
+    if not getattr(args, "no_cache", False):
+        key = rig_cache_key(d, dec, open_mouth, getattr(args, "no_hair_finish", False))
+        staging = d / ".restore-rig"
+        shutil.rmtree(staging, ignore_errors=True)  # only our own transient dir
+        if ac.get(CACHE_ROOT, key, staging):
+            meta = staging / "rig.json"
+            if meta.exists():
+                try:
+                    verify_ok = bool(json.loads(meta.read_text(encoding="utf-8")).get("strict_verify"))
+                except (OSError, ValueError):
+                    pass
+            _promote(staging, {f"forge_work/{args.id}.psd": psd,
+                               f"{args.id}.k2d": k2d})
+            cache_state = "hit"
+            print(f"[studio] cache hit {key[:12]} - skipped Forge", flush=True)
+        else:
+            cache_state = "miss"
+    if cache_state != "hit":
+        # never pack a stale assembly: if the PSD predates its newest input, move it aside
         if psd.exists():
-            print(f"[studio] verify gates failed; packing assembled PSD directly: {psd}", flush=True)
-            rc = run([FORGE_EXE, "build", psd, "-o", k2d, "--orig", d / "rgba.png", "--quality", "94"])
+            inputs = [open_mouth, d / "rgba.png"]
+            if dec.get("out_full"):
+                inputs += list(Path(dec["out_full"]).glob("*.png"))
+            newest = max((p.stat().st_mtime for p in inputs if p.exists()), default=0)
+            if psd.stat().st_mtime < newest:
+                stale = psd.with_suffix(".psd.stale")
+                psd.replace(stale)
+                print(f"[studio] stale assembly moved aside -> {stale} (rebuilding)", flush=True)
+        cmd = [FORGE_EXE, "run", d / "rgba.png", "-o", k2d,
+               "--backend", "seethrough", "--skip-prep",
+               "--seethrough-dir", dec["out_full"],
+               "--work-dir", work, "--vlm", "off"]
+        if dec.get("out_head") and Path(dec["out_head"]).exists():
+            cmd += ["--seethrough-head-dir", dec["out_head"]]
+        if open_mouth.exists():
+            cmd += ["--open-mouth", open_mouth]
+        if getattr(args, "no_hair_finish", False):
+            cmd += ["--no-hair-finish"]
+        rc = run(cmd)
+        verify_ok = rc == 0
         if rc != 0:
-            sys.exit(f"[studio] rig failed rc={rc}")
-    # post-build data guard: the PSD assembly can drop the closed-mouth layer,
-    # which collapses curves.mouth to the canvas center (features anchored there
-    # fly off the face on rotation). Repair from the measured lip crease.
-    run([VENV_PY, LAB / "scripts" / "k2d_bundle.py", k2d, "--fix-mouth"])
+            # Strict visual gates need a VLM (hosted - excluded in this lab). The
+            # assembly PSD is still valid; pack it directly via the split path.
+            if psd.exists():
+                print(f"[studio] verify gates failed; packing assembled PSD directly: {psd}", flush=True)
+                rc = run([FORGE_EXE, "build", psd, "-o", k2d, "--orig", d / "rgba.png", "--quality", "94"])
+            if rc != 0:
+                sys.exit(f"[studio] rig failed rc={rc}")
+        # post-build data guard: the PSD assembly can drop the closed-mouth layer,
+        # which collapses curves.mouth to the canvas center (features anchored there
+        # fly off the face on rotation). Repair from the measured lip crease.
+        run([VENV_PY, LAB / "scripts" / "k2d_bundle.py", k2d, "--fix-mouth"])
+        if key:
+            _cache_store(key, {f"forge_work/{args.id}.psd": psd, f"{args.id}.k2d": k2d},
+                         d / ".cache-payload",
+                         extra={"rig.json": {"strict_verify": verify_ok}})
     m["rig"] = {"k2d": str(k2d), "sha256": sha256(k2d), "when": now(),
-                "psd": str(psd), "strict_verify": verify_ok}
-    record(m, "rig", k2d=str(k2d), sha256=m["rig"]["sha256"])
+                "psd": str(psd), "strict_verify": verify_ok, "cache": cache_state}
+    record(m, "rig", k2d=str(k2d), sha256=m["rig"]["sha256"], cache=cache_state)
     save_manifest(args.id, m)
     print(f"[studio] rig -> {k2d}")
 
@@ -685,12 +1009,21 @@ def main() -> None:
     p = sub.add_parser("decompose"); p.add_argument("id")
     p.add_argument("--profile", choices=list(PROFILES), default="balanced")
     p.add_argument("--device", choices=["auto", "local", "alonso", "worker"], default="auto")
-    p.add_argument("--psd", action="store_true"); p.set_defaults(fn=cmd_decompose)
+    p.add_argument("--psd", action="store_true")
+    p.add_argument("--dry-run", action="store_true",
+                   help="print the device ranking decision and exit")
+    p.add_argument("-v", "--verbose", action="store_true",
+                   help="print the device ranking decision")
+    p.add_argument("--no-cache", action="store_true",
+                   help="bypass the content-addressed stage cache")
+    p.set_defaults(fn=cmd_decompose)
     p = sub.add_parser("worker"); p.add_argument("--start", action="store_true")
     p.add_argument("--stop", action="store_true")
     p.add_argument("--idle-unload", type=int, default=240); p.set_defaults(fn=cmd_worker)
     p = sub.add_parser("rig"); p.add_argument("id")
     p.add_argument("--no-hair-finish", action="store_true")
+    p.add_argument("--no-cache", action="store_true",
+                   help="bypass the content-addressed stage cache")
     p.set_defaults(fn=cmd_rig)
     p = sub.add_parser("open-mouth"); p.add_argument("id"); p.set_defaults(fn=cmd_open_mouth)
     p = sub.add_parser("voice"); p.add_argument("id"); p.add_argument("--text", required=True)
@@ -704,6 +1037,12 @@ def main() -> None:
     p = sub.add_parser("repair"); p.add_argument("id"); p.add_argument("--dry-run", action="store_true")
     p.set_defaults(fn=cmd_repair)
     p = sub.add_parser("compare"); p.add_argument("id"); p.set_defaults(fn=cmd_compare)
+    p = sub.add_parser("cache", help="inspect or garbage-collect the stage cache")
+    p.add_argument("--status", action="store_true",
+                   help="show entries, size and hit rate (default)")
+    p.add_argument("--gc-days", type=float, default=None, metavar="N",
+                   help="delete entries and quarantined dirs older than N days")
+    p.set_defaults(fn=cmd_cache)
     p = sub.add_parser("status"); p.set_defaults(fn=cmd_status)
     args = ap.parse_args()
     args.fn(args)

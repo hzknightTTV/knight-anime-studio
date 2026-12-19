@@ -1,0 +1,27 @@
+{
+  "3": {
+    "class_type": "LoadImage",
+    "inputs": {"image": "knight_operator_v4_art.png"}
+  },
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {"ckpt_name": "Illustrious-XL-v2.0.safetensors"}
+  },
+  "2": {
+    "class_type": "KnightRegionalRefine",
+    "inputs": {
+      "image": ["3", 0],
+      "model": ["1", 0],
+      "clip": ["1", 1],
+      "vae": ["1", 2],
+      "prompt": "masterpiece, best quality, detailed face, beautiful detailed eyes, sharp anime facial features",
+      "negative": "lowres, blurry, asymmetric eyes, deformed face, extra eyes",
+      "x0": 0.25, "y0": 0.0, "x1": 0.75, "y1": 0.22,
+      "upscale": 2.0, "steps": 12, "cfg": 5.5, "denoise": 0.38, "feather": 16, "seed": 42
+    }
+  },
+  "4": {
+    "class_type": "SaveImage",
+    "inputs": {"images": ["2", 0], "filename_prefix": "knight_refine"}
+  }
+}

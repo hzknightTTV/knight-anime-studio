@@ -3,8 +3,70 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Measured decomposition speedups (2026-12-19, ALONSO RTX 2060, V4 rgba, 1024/18/14, no group offload)
+
+| Variant | Cold job | Warm job | Full | Head | Depth+extract | Peak reserved |
+|---|---|---|---|---|---|---|
+| Baseline (both groups in both passes) | 527.9 s | 524.3 s | 281.1 s | 208.0 s | 35.2 s | 11.98 GB |
+| Structure-opt (one group per pass + merge) | 775.1 s* | **302.5 s** | 174.2 s | 94.6 s | 33.7 s | 11.98 GB |
+
+*Run 1's head phase was 584 s vs 95 s warm - a one-time warm-up cost in a fresh worker
+process (the second job in the same process is fast). Warm-vs-warm: **1.73x** (524.3 -> 302.5 s).
+Layer quality vs baseline (same seed/input): all body + depth layers byte-identical
+(IoU 1.0), differences confined to head features now taken from the 2x head pass,
+reconstruction IoU 0.9990 (`scripts/compare_layers.py`).
+Cold/warm alone on the baseline: the warm worker saves only ~6 s (models load from NVMe
+fast); the structural split is where the gain is.
+
+## Worker lifetime + NATS bridge (2026-12-19)
+
+- A worker started with `Start-Process` from an SSH session is dead minutes later (measured twice: heartbeat stale, no process): OpenSSH kills the session's process tree. `alonso_worker_start` now launches it through a Windows scheduled task (`schtasks`), verified to survive the SSH connection (probe task ran after the session closed). `alonso_worker_stop` ends the task and the heartbeat pid.
+- `scripts/nats_bridge.py` (nats-py, installed into ALONSO env-cuda via base-python pip `--target`): bridges `knight.anime.decompose.jobs` -> durable `*.job.json` on ALONSO and `*.result.json` -> `knight.anime.decompose.results`. Live round-trip verified over Tailscale (job reached ALONSO, synthetic result came back to a `--wait` client) - no held SSH session and no GPU involved.
+- NATS is reachable from ALONSO (TCP 4222 to 100.100.107.71); the token lives in `C:\Users\1\.knight\nats.token` (never printed) and `C:\Users\hzknight\.config\opencode\knight-nats.token` on HZKNIGHT.
+
+## Render-level character QA (2026-12-19)
+
+- New `scripts/render_k2d.py` (composites a bundle's textures with opacity/visibility) and
+  `scripts/render_qa.py` (render vs source artwork), wired into `auto_qa.py` as render defects
+  (`missing_body_region`, `disconnected_limb`, `misplaced_feature`, `proportion_mismatch`,
+  `layer_misalignment`). V4 measured: silhouette IoU 0.859, width-profile corr 0.9995, region
+  coverage head 0.93 / torso 0.965 / arms 0.952 / legs 0.809, no detached components, features
+  OK, no misaligned layers -> PASS. Thresholds calibrated on V4 (hair-heavy anime drops thin
+  wisps legitimately). The stage's first-load white veil was transient (gone after reload; the
+  settled render is correct) - captured with the browser debug overlay for evidence.
+
+## V4 refined face reaches the bundle (2026-12-19)
+
+- Layer mapping resolved (`reports/V4-FACE-MAPPING.md`): `full/<id>/face.png` -> PSD 顔 -> k2d `輪郭ベース`; `head.png`/`full/head.png` are dead inputs for the V4 path. The n005 refinement did NOT reach the bundle.
+- Pasted n005 into `full/<id>/face.png` (backup `.pre_n005`, box [314,0,674,360], feather 16) and re-rigged: k2d sha BDD2465129 -> C1C523C0C1, k2d-live `site qa` PASS (Laws 8-15, runtime errors 0). Cost: sil_iou 0.9901 unchanged, chin_mae 2.12 -> 2.92, layer-integrity now warns `chin_notches` (bust_cups pre-existing).
+- visual_qa still fails the pre-existing mouth cavity (11 px below lips, 40 px vs 32 px lips) - open_mouth.png, not the face paste.
+
+## Auto-QA + quality routing (2026-12-19)
+
+- `scripts/auto_qa.py` (+ `auto_qa_test.py`, 23 tests): V4 dry-run -> 24 defects (2 critical mouth cavity out of lips, 4 medium layer color drift, 18 low empty slots), no halo/sliver/spill/low-sharpness/face-geometry; routes anime defects to comfyui/illustrious_xl_v2 (anime strength 10); composite raw MAE 4.55 vs source, corr 0.9944 (SSIM skipped: no skimage on system python). Repairs run only in a QA copy unless `--apply`.
+
 ## Production speed + V4 character (2026-12-19)
 
+- Incremental .k2d rebuild (`k2d_bundle.py --incremental`, `k2d_incremental_test.py` 9 tests): every rig
+  input (full/ + head/ layer PNGs, open_mouth, rgba, PSD assembly) is content-hashed into
+  `<id>.k2d.build.json` next to the bundle; unchanged inputs -> the rig is skipped and the cached sha is
+  printed (measured 0.22 s vs the ~2 min Forge rig = ~119.8 s saved per no-op run). A changed subset ->
+  exact changed-input report (measured 0.21 s); Forge exposes no incremental build flags (`build`/`run`
+  --help checked), so a full rig is required. The K2D1 format itself allows a safe surgical texture patch
+  (offsets rebuilt, result re-read and verified: 29/30 untouched V4 textures byte-identical, model JSON
+  preserved, measured 2.6 s) but source layers cannot be mapped to the assembled embedded textures
+  (3/30 bbox matches) and textures are assembly products, so auto-patch is refused - explicit
+  `--patch IDX=FILE` remains available.
+
+- `studio.py` integration: `decompose`/`rig` now use the content-addressed cache
+  (`asset_cache`) keyed by input sha256 + profile/params + stage version, and
+  `--device auto` ranks the live fleet through `gpu_scheduler` under the owner
+  policy (RX 6700 XT excluded unless `--device local`; RTX 4060 8 GB rejected for
+  the 10.4 GB full pass; ALONSO RTX 2060 chosen). New `cache --status/--gc-days`,
+  `--dry-run`/`-v` ranking printout and `--no-cache`; cache hit/miss + device are
+  recorded in the manifest history. ALONSO worker start drops `-WindowStyle` when
+  redirecting logs and only reports success after a heartbeat. 19 integration
+  tests: `pytest gpu_scheduler_test asset_cache_test studio_integration_test` -> 72 passed.
 - V4 (`knight_operator_v4`) completed: decompose 821.7 s on ALONSO (50+50 layers, PSD),
   rig 30 layers sil_iou 0.9901 / chin_mae 2.12 (best measured), k2d-live PASS,
   registered sha bdd2465129.

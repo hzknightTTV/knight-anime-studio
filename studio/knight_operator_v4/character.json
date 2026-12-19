@@ -27,10 +27,11 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v4\\knight_operator_v4.k2d",
-    "sha256": "bdd2465129",
-    "when": "2026-12-19 13:39:47",
+    "sha256": "c1c523c0c1",
+    "when": "2026-12-19 14:45:45",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v4\\forge_work\\knight_operator_v4.psd",
-    "strict_verify": false
+    "strict_verify": false,
+    "cache": "miss"
   },
   "stage": {
     "registered": true,
@@ -72,6 +73,13 @@
       "when": "2026-12-19 13:39:47",
       "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v4\\knight_operator_v4.k2d",
       "sha256": "bdd2465129"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-19 14:45:45",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v4\\knight_operator_v4.k2d",
+      "sha256": "c1c523c0c1",
+      "cache": "miss"
     }
   ]
 }
