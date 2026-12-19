@@ -1,0 +1,68 @@
+# Iteration log - what works for what
+
+Running record. Newest entries at the top of each section. Every row is an actual
+run, not a plan. Keep adding here instead of scattered chat notes.
+
+## Artwork generation (ComfyUI, RX 6700 XT - out of service since 2026-12-19)
+
+| Setting | Result | Verdict |
+|---|---|---|
+| Attention: comfy-kitchen HIP kernels | Smeared/glitched latents (comfy_99, comfy_1234) | BAD - never use |
+| Attention: PyTorch SDPA | Still smears; slow (26s/it @832x1216) | BAD |
+| Attention: split-cross | Clean, sharp; 8.3s/it cold, 2.2s/it warm | USE THIS (`comfy_client.py start --attention split`) |
+| Latent-upscale hires (denoise 0.4) | Smearing returns even on split attention | AVOID - first pass 832x1216 only |
+| Pixel-space hires (decode->lanczos->encode) | Interrupted (GPU host restart); untested | TODO when GPU returns |
+| Pose ControlNet (xinsir openpose) | First pass clean, good structure | WORKS - use at strength 0.75/end 0.8 |
+| Baked checkpoint VAE decode | gfx1031 HIP launch failure | Use `sdxl-vae-fp16-fix` always |
+
+## Matte / prep
+
+| Setting | Result | Verdict |
+|---|---|---|
+| pad-square with opaque white | Silhouette IoU 0.20 vs source; alpha lost | NEVER |
+| pad-square transparent | Silhouette IoU 0.9875 | DEFAULT |
+| rembg isnet-anime | Reliable anime matte | DEFAULT |
+| --defringe edge decontamination | 80k edge px cleaned | USE BEFORE RIG |
+| BiRefNet | Saturated logits in old setup | RETRY with prefix later |
+
+## Layers / decomposition / rig
+
+| Setting | Result | Verdict |
+|---|---|---|
+| See-through dual-scale 1024/18 + head 14, group offload, RTX 2060 | 50 layers, ~790-860s, 10.34GB peak | WORKS |
+| Layer color restore from source | back hair gray -> true colors | ALWAYS |
+| Clip to source silhouette (6px band) | 56k hallucinated px removed | ALWAYS |
+| Rig with opaque-white orig | sil_iou 0.20, chin_mae 9.5 | BAD |
+| Rig with transparent matte | sil_iou 0.9875, chin_mae 3.6 | GOOD |
+| Rig gates | orig_rest + face_rest PASS; hair_white_fringe (2.4k soft-edge px) + bust_cups fail | REMAINING - documented, needs VLM / deeper hair fix |
+| --no-hair-finish | No change to output or gates | No-op for this art |
+
+## Image models (ALONSO RTX 2060, 832x1216, 28 steps)
+
+| Model | Mean s/img | What it is good for |
+|---|---|---|
+| DreamShaper XL Lightning (6 steps) | 14.6 (warm ~10) | Fast concept passes, gothic/dark fantasy, best cathedral |
+| Illustrious XL v2.0 | 25.9 | Anime characters, faces, lineart |
+| SDXL 1.0 Base+Refiner | 28.5 | Painterly environments, ink-style gothic |
+
+All peak at 5.58GB under CPU offload - VRAM does not differentiate; time and style do.
+Extended run (CCXL, Animagine, Pony, NoobAI, RealCartoon + 5-75% denoise ladder) in
+flight on ALONSO.
+
+## Voice / stage
+
+| Setting | Result | Verdict |
+|---|---|---|
+| Kokoro af_heart + LPC visemes | Natural 4s line, lip-sync track | DEFAULT |
+| SAPI | Robotic | Fallback only |
+| Stage zoom 0.95 / offsetY 0 | Whole body visible in frame | CURRENT |
+
+## Infrastructure
+
+| Item | Result |
+|---|---|
+| NATS | Needs token (knight-nats.conf); `NATS_URL`/`NATS_TOKEN`; round-trip verified |
+| register_stage_char | Now preserves tuned zoom/offsetY/voiceId |
+| Evolution engine | Branchable DAG, recipes, rollback - works; NightCafe weight mapping is a hypothesis to benchmark |
+| AI Horde (anonymous) | Reachable but saturated (HTTP 429); 30 min cooldown |
+| Cloudflare / NVIDIA NIM / HF inference | Adapters implemented; no credentials exist in this environment |
