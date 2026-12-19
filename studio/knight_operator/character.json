@@ -9,37 +9,37 @@
   "composition": "full-body",
   "art": {
     "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png",
-    "sha256": "7e0f3dc21b",
+    "sha256": "83b8761a50",
     "seed": 42,
-    "model": "ComfyUI Illustrious-XL-v2.0 + openpose ControlNet (split attention)",
+    "model": "user-provided operator-v2 (webp->png)",
     "hires": 0,
     "composition_ok": true,
-    "source": "cand/diag_pose_split.png"
+    "source": "inputs/operator-v2.png"
   },
   "prep": {
     "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\rgba.png",
-    "sha256": "ce9b1fd196"
+    "sha256": "6dbaf3db0c"
   },
   "decompose": {
     "profile": "balanced",
     "device": "alonso",
-    "when": "2026-12-19 06:38:31",
+    "when": "2026-12-19 07:30:28",
     "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\full\\knight_operator",
     "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\head\\knight_operator",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\full\\knight_operator.psd",
-    "total_sec": 862.0,
+    "total_sec": 793.8,
     "layers": 50
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
-    "sha256": "37997fabfd",
-    "when": "2026-12-19 06:41:36",
+    "sha256": "b0b5ece173",
+    "when": "2026-12-19",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\forge_work\\knight_operator.psd",
     "strict_verify": false
   },
   "stage": {
     "registered": true,
-    "when": "2026-12-19 06:41:54"
+    "when": "2026-12-19 07:31:36"
   },
   "gen": {
     "model": "G:\\LocalLLM\\huggingface-cache\\hub\\models--OnomaAIResearch--Illustrious-XL-v2.0\\snapshots\\69459c1fe6f46db41ab31e6114f05acc0e06bcaa\\Illustrious-XL-v2.0.safetensors",
@@ -189,6 +189,37 @@
     {
       "stage": "register",
       "when": "2026-12-19 06:41:54"
+    },
+    {
+      "stage": "decompose",
+      "when": "2026-12-19 07:30:28",
+      "profile": "balanced",
+      "device": "alonso",
+      "total_sec": 793.8
+    },
+    {
+      "stage": "repair",
+      "when": "2026-12-19 07:30:49"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-19 07:31:07"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-19 07:31:22",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
+      "sha256": "b0b5ece173"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-19 07:31:36"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-19",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png",
+      "note": "operator-v2 artwork; repaired layers; 29-layer rig"
     }
   ]
 }

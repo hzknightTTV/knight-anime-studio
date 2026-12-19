@@ -395,6 +395,24 @@ def cmd_qa(args) -> None:
     sys.exit(rc)
 
 
+def cmd_repair(args) -> None:
+    m = load_manifest(args.id)
+    dec = m.get("decompose") or {}
+    if not dec.get("out_full"):
+        sys.exit("[studio] decompose first")
+    cmd = [VENV_PY, LAB / "scripts" / "repair_layers.py", "--source", char_dir(args.id) / "rgba.png",
+           "--full", dec["out_full"]]
+    if dec.get("out_head") and Path(dec["out_head"]).exists():
+        cmd += ["--head", dec["out_head"]]
+    if args.dry_run:
+        cmd.append("--dry-run")
+    rc = run(cmd)
+    if rc != 0:
+        sys.exit(f"[studio] repair failed rc={rc}")
+    record(m, "repair")
+    save_manifest(args.id, m)
+
+
 def cmd_validate(args) -> None:
     img = Path(args.image) if args.image else Path(load_manifest(args.id)["art"]["file"])
     rep = char_dir(args.id) / "composition.json"
@@ -442,6 +460,8 @@ def main() -> None:
     p = sub.add_parser("validate"); p.add_argument("id"); p.add_argument("--image", default="")
     p.add_argument("--expect", choices=["any", "full-body"], default="full-body")
     p.set_defaults(fn=cmd_validate)
+    p = sub.add_parser("repair"); p.add_argument("id"); p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(fn=cmd_repair)
     p = sub.add_parser("status"); p.set_defaults(fn=cmd_status)
     args = ap.parse_args()
     args.fn(args)
