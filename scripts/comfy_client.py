@@ -62,23 +62,33 @@ def cmd_start(args) -> int:
     log.parent.mkdir(parents=True, exist_ok=True)
     f = open(log, "ab")
     env = os.environ.copy()
-    env["MIOPEN_FIND_MODE"] = "FAST"  # gfx1031: exhaustive MIOpen search is slow/fault-prone
+    # gfx1031: keep the persistent MIOpen kernel cache (~/.miopen) across
+    # restarts; the first generation at a new shape may tune for minutes.
+    env["MIOPEN_FIND_MODE"] = "FAST"  # exhaustive search is slow/fault-prone here
     env["PYTHONUNBUFFERED"] = "1"
     flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-    # --use-pytorch-cross-attention: comfy-kitchen HIP attention kernels smear on
-    # gfx1031 (verified via cand/comfy_99.png); PyTorch SDPA is the correct path.
-    attn = {"pytorch": "--use-pytorch-cross-attention",
-            "split": "--use-split-cross-attention",
+    # Sub-quadratic attention is the default on this ROCm build; split-cross is
+    # retained as the compatibility fallback (comfy-kitchen HIP kernels smear
+    # on gfx1031 - verified via cand/comfy_99.png).
+    attn = {"subquadratic": "--use-quad-cross-attention",
             "quad": "--use-quad-cross-attention",
-            "subquadratic": "--use-sub-quadratic",
-            "": "--use-pytorch-cross-attention"}[args.attention]
+            "split": "--use-split-cross-attention",
+            "pytorch": "--use-pytorch-cross-attention",
+            "default": ""}[args.attention]
     cmd = [str(COMFY_PY), "main.py", "--listen", "127.0.0.1", "--port", "8188"]
     if attn:
         cmd.append(attn)
+    # fp16 VAE is the gfx1031 default (no bf16 hardware); fp32 is the fallback
+    # for VAEs that turn black or NaN in half precision.
+    if args.vae_precision == "fp16":
+        cmd.append("--fp16-vae")
+    elif args.vae_precision == "fp32":
+        cmd.append("--fp32-vae")
     subprocess.Popen(cmd,
                      cwd=str(COMFY), env=env, stdout=f, stderr=subprocess.STDOUT,
                      creationflags=flags, close_fds=True)
-    print(f"[comfy] starting (MIOPEN_FIND_MODE=FAST), log: {log}")
+    print(f"[comfy] starting attention={args.attention} vae={args.vae_precision} "
+          f"(MIOPEN_FIND_MODE=FAST, cache preserved), log: {log}")
     for _ in range(90):
         time.sleep(2)
         if is_up():
@@ -190,8 +200,10 @@ def cmd_import(args) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("start"); p.add_argument("--attention", default="pytorch",
-        choices=["pytorch", "split", "quad", "subquadratic"]); p.set_defaults(fn=cmd_start)
+    p = sub.add_parser("start"); p.add_argument("--attention", default="subquadratic",
+        choices=["subquadratic", "quad", "split", "pytorch", "default"])
+    p.add_argument("--vae-precision", default="fp16", choices=["fp16", "fp32"])
+    p.set_defaults(fn=cmd_start)
     p = sub.add_parser("status"); p.set_defaults(fn=cmd_status)
     p = sub.add_parser("run"); p.add_argument("--workflow", required=True)
     p.add_argument("--set", action="append", default=[]); p.add_argument("--out", default="")

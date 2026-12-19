@@ -1,8 +1,8 @@
 # Image-generation router (free-only)
 
-> Note (end of 2026-12-19 session): the RX 6700 XT was taken out of service by the owner,
-> so the `comfyui` provider reports `offline` until that host is used again. Everything
-> else in this document still applies.
+> Note (2026-12-19): the RX 6700 XT is back in service and ComfyUI on ROCm is the
+> primary image engine. `sd.cpp` Vulkan is the compatibility fallback, and a
+> `local_cuda` provider auto-enables when an NVIDIA card + CUDA runtime appear.
 
 `scripts/image_router.py` routes image jobs across every legitimate free provider
 available to the lab and picks one automatically from quality, capabilities,
@@ -14,7 +14,9 @@ paid fallback** - a provider without a verified free tier is never eligible.
 
 | id | kind | status | capabilities | notes |
 |---|---|---|---|---|
-| `comfyui` | local | available | txt2img, pose, hires, img2img | Illustrious XL v2.0 on the RX 6700 XT; pose ControlNet (`xinsir-openpose-sdxl`) + latent hires; fp16-fix VAE; PyTorch SDPA attention |
+| `comfyui` | local | available | txt2img, pose, hires, img2img | Illustrious XL v2.0 on the RX 6700 XT; pose ControlNet (`xinsir-openpose-sdxl`) + latent hires; fp16-fix VAE; sub-quadratic attention (split-cross fallback); `--fp16-vae` |
+| `sdcpp_vulkan` | local | available | txt2img, img2img, sdxl | stable-diffusion.cpp on the 6700 XT via `scripts/sdcpp.py`; Vulkan buffer-cap/flash-attention/direct-VAE workarounds applied automatically; compatibility fallback |
+| `local_cuda` | local | hardware_missing | txt2img, img2img, sdxl | Auto-discovered NVIDIA worker (the incoming RTX 2060 on HZKNIGHT). Shows `runtime_missing` when the card is present but no CUDA torch env exists, `available` once one does - no config edit needed |
 | `illustrious` | local | available | txt2img | direct diffusers fallback when the ComfyUI server is down |
 | `ai_horde` | cloud-free | quota-dependent | txt2img, img2img, controlnet | anonymous key `0000000000`; the anonymous pool can be saturated (HTTP 429) - the router records a 30 min cooldown |
 | `cloudflare` | cloud-free | credentials_missing | txt2img | Workers AI free daily neurons; needs `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` |
@@ -52,6 +54,23 @@ flags). `bench` aggregates it.
 - reliability: measured success rate from the ledger (0.6 prior when unmeasured).
 
 Weights live in the tracked config and can be changed without code edits.
+
+## Hardware profiles (HYDRA)
+
+`studio/router_config.json` carries two separate profiles - AMD ROCm and NVIDIA
+CUDA are never merged:
+
+- `amd_comfyui_gfx1031` - RX 6700 XT, ROCm 7.13, sub-quadratic attention
+  (split fallback), fp16 VAE (fp32 fallback), MIOpen cache preserved, persistent
+  ComfyUI with default graph caching.
+- `nvidia_cuda` - the incoming RTX 2060 12GB. Enabled automatically when
+  `gpu_discovery` finds both the card and a CUDA torch runtime.
+
+`scripts/gpu_discovery.py --write` refreshes `studio/hardware.json` (nvidia-smi,
+torch, WMI). Model paths are shared, not duplicated: ComfyUI reads
+`G:\LocalLLM\comfy-models` (hardlinks) and `G:\LocalLLM\models\checkpoints` via
+`comfy-src/extra_model_paths.yaml`, and the HYDRA-side tools read the same files
+through `studio/sdcpp_models.json`.
 
 ## NATS / distributed fabric
 

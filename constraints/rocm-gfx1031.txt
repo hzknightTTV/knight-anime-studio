@@ -1,0 +1,14 @@
+# KNIGHT Anime Studio - RX 6700 XT (RDNA2, gfx1031) ROCm constraints
+# Host: HZKNIGHT, Windows 10 Pro 22H2 (build 19045). Env: env-comfy (uv-created, CPython 3.12.12).
+# Verified installed 2026-12-19 - all four pins already satisfied, nothing was reinstalled.
+# Rule: never let a plain `pip install torch` / `uv pip install torch` replace these
+# with CPU or CUDA builds. For missing packages use AMD's ROCm multi-architecture
+# wheel index (the same index the environment was created from).
+torch==2.9.1+rocm7.13.0
+amd-torch-device-gfx1031==2.9.1+rocm7.13.0
+torchvision==0.24.0+rocm7.13.0
+amd-torchvision-device-gfx1031==0.24.0+rocm7.13.0
+
+# gfx1031 (RDNA2) has no bf16 matrix hardware: prefer fp16 everywhere.
+# ComfyUI: --fp16-vae by default, --fp32-vae only as the black-image fallback.
+# Apply with:  uv pip install -c constraints/rocm-gfx1031.txt <package>

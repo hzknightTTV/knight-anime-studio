@@ -1,0 +1,77 @@
+{
+  "schema": "knight_anime_studio/hardware/1",
+  "generated": "2026-12-19T10:20:42",
+  "host": "HZKNIGHT",
+  "devices": [
+    {
+      "source": "wmi",
+      "name": "AMD Radeon RX 6700 XT",
+      "driver": "32.0.21045.35002",
+      "memory_gb": 4.3,
+      "backend": "rocm",
+      "index": 0,
+      "id": "rx_6700xt",
+      "vendor": "amd",
+      "arch": "gfx1031",
+      "tier": "local_main",
+      "roles": [
+        "sdxl",
+        "comfyui",
+        "vulkan",
+        "rocm"
+      ]
+    }
+  ],
+  "runtimes": [
+    {
+      "python": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\env-seethrough\\Scripts\\python.exe",
+      "torch": "2.9.1+rocm7.13.0",
+      "hip": "7.13.99004-3309c611",
+      "cuda": null,
+      "devices": [
+        {
+          "index": 0,
+          "name": "AMD Radeon RX 6700 XT",
+          "memory_gb": 12.9,
+          "cc": [
+            10,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "python": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\env-comfy\\Scripts\\python.exe",
+      "torch": "2.9.1+rocm7.13.0",
+      "hip": "7.13.99004-3309c611",
+      "cuda": null,
+      "devices": [
+        {
+          "index": 0,
+          "name": "AMD Radeon RX 6700 XT",
+          "memory_gb": 12.9,
+          "cc": [
+            10,
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "backends": {
+    "cuda_hardware": false,
+    "cuda_runtime": false,
+    "rocm": true,
+    "vulkan": true
+  },
+  "routing": {
+    "local_cuda": {
+      "hardware": false,
+      "usable": false
+    },
+    "local_rocm": {
+      "hardware": true,
+      "usable": true
+    }
+  }
+}

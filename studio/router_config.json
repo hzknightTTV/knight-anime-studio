@@ -11,6 +11,37 @@
       "strength": 0.3
     }
   },
+  "hardware_profiles": {
+    "amd_comfyui_gfx1031": {
+      "vendor": "amd",
+      "device": "Radeon RX 6700 XT",
+      "arch": "gfx1031",
+      "backend": "rocm",
+      "torch": "2.9.1+rocm7.13.0",
+      "constraints": "constraints/rocm-gfx1031.txt",
+      "precision": "fp16",
+      "comfyui": {
+        "attention": "subquadratic",
+        "fallback_attention": "split",
+        "vae_precision": "fp16",
+        "vae_fallback": "fp32",
+        "miopen_find_mode": "FAST",
+        "miopen_cache": "preserve (~/.miopen)",
+        "persistent": true,
+        "graph_cache": "default"
+      },
+      "notes": "First generation at a new resolution may tune MIOpen kernels for minutes; the cache is never cleared."
+    },
+    "nvidia_cuda": {
+      "vendor": "nvidia",
+      "backend": "cuda",
+      "precision": "fp16",
+      "attention": "pytorch",
+      "vae_precision": "fp16",
+      "auto_enable": "gpu_discovery finds a CUDA torch runtime",
+      "notes": "Separate profile - never merge CUDA and ROCm settings. RTX 2060 12GB arrives on HZKNIGHT as local_cuda."
+    }
+  },
   "providers": {
     "comfyui": {
       "kind": "local",
@@ -34,6 +65,40 @@
         "sdxl_base": "workflows/sdxl_base_api.json",
         "sdxl_refiner": "workflows/sdxl_base_refiner_api.json",
         "sdxl_evolve": "workflows/sdxl_evolve_img2img_api.json"
+      }
+    },
+    "sdcpp_vulkan": {
+      "kind": "local",
+      "enabled": true,
+      "quality": 7.0,
+      "latency_sec": 200,
+      "capabilities": [
+        "txt2img",
+        "img2img",
+        "sdxl"
+      ],
+      "quota": {
+        "kind": "unlimited-local"
+      },
+      "models": {
+        "default": "dreamshaper_xl"
+      }
+    },
+    "local_cuda": {
+      "kind": "local",
+      "enabled": true,
+      "quality": 9.2,
+      "latency_sec": 25,
+      "capabilities": [
+        "txt2img",
+        "img2img",
+        "sdxl"
+      ],
+      "quota": {
+        "kind": "unlimited-local"
+      },
+      "models": {
+        "default": "cagliostrolab/animagine-xl-4.0"
       }
     },
     "illustrious": {

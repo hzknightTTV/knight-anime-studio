@@ -62,6 +62,39 @@ BENCH_PATH = STATE_DIR / "bench.jsonl"
 COMFY_HOST = "http://127.0.0.1:8188"
 HORDE = "https://aihorde.net/api/v2"
 HORDE_KEY = "0000000000"  # anonymous: free, slower queue
+SD_CLI = Path(r"D:\ChatGPT-Work\kn\stable-diffusion.cpp\build\bin\Release\sd-cli.exe")
+SDCPP = LAB / "scripts" / "sdcpp.py"
+HARDWARE_PATH = LAB / "studio" / "hardware.json"
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import gpu_discovery
+except Exception:  # discovery is an enhancement, never a hard dependency
+    gpu_discovery = None
+
+_HW_CACHE: dict = {}
+
+
+def hardware_state(refresh: bool = False) -> dict:
+    """Live hardware snapshot (nvidia-smi / torch / WMI). Cached per process."""
+    if _HW_CACHE and not refresh:
+        return _HW_CACHE["doc"]
+    if gpu_discovery is None:
+        return {}
+    try:
+        doc = gpu_discovery.discover()
+    except Exception:
+        doc = {}
+    _HW_CACHE["doc"] = doc
+    return doc
+
+
+def cuda_interpreter() -> str:
+    """Interpreter that can actually see a CUDA device, if any."""
+    for rt in hardware_state().get("runtimes", []):
+        if rt.get("devices") and not rt.get("hip"):
+            return rt.get("python", "")
+    return ""
 
 DEFAULT_CONFIG = {
     "schema": "knight_anime_studio/router/1",
@@ -130,6 +163,18 @@ DEFAULT_CONFIG = {
             "quota": {"kind": "unlimited-local"},
             "models": {"pose_hires": "workflows/knight_sdxl_pose_hires_api.json",
                         "txt2img_hires": "workflows/knight_sdxl_hires_api.json"},
+        },
+        "sdcpp_vulkan": {
+            "kind": "local", "enabled": True, "quality": 7.0, "latency_sec": 200,
+            "capabilities": ["txt2img", "img2img", "sdxl"],
+            "quota": {"kind": "unlimited-local"},
+            "models": {"default": "dreamshaper_xl"},
+        },
+        "local_cuda": {
+            "kind": "local", "enabled": True, "quality": 9.2, "latency_sec": 25,
+            "capabilities": ["txt2img", "img2img", "sdxl"],
+            "quota": {"kind": "unlimited-local"},
+            "models": {"default": "cagliostrolab/animagine-xl-4.0"},
         },
         "illustrious": {
             "kind": "local", "enabled": True, "quality": 8.0, "latency_sec": 240,
@@ -246,6 +291,20 @@ def provider_status(pid: str, cfg: dict, state: dict) -> dict:
         entry["status"] = "available" if comfyui_up() else "offline"
     elif pid == "illustrious":
         entry["status"] = "available" if VENV_PY.exists() else "offline"
+    elif pid == "sdcpp_vulkan":
+        hw = hardware_state()
+        vulkan = hw.get("backends", {}).get("vulkan", False)
+        entry["status"] = "available" if (SD_CLI.exists() and vulkan) else "offline"
+    elif pid == "local_cuda":
+        hw = hardware_state()
+        route = hw.get("routing", {}).get("local_cuda", {})
+        if route.get("usable"):
+            entry["status"] = "available"
+        elif route.get("hardware"):
+            entry["status"] = "runtime_missing"  # card installed, no CUDA torch env yet
+        else:
+            entry["status"] = "hardware_missing"
+        entry["hardware_present"] = bool(route.get("hardware"))
     elif pid == "ai_horde":
         if st.get("cooldown_until", 0) > time.time():
             entry["status"] = "quota_exhausted"
@@ -362,6 +421,34 @@ def gen_illustrious(prompt: str, neg: str, width: int, height: int, seed: int, o
     r = subprocess.run(cmd, capture_output=True, text=True, env=env)
     tail = (r.stdout or r.stderr or "").strip().splitlines()[-3:]
     return {"ok": r.returncode == 0 and out.exists(), "tail": tail, "model": "Illustrious-XL-v2.0"}
+
+
+def gen_sdcpp(prompt: str, neg: str, width: int, height: int, seed: int, out: Path,
+              steps: int, cfg_scale: float, model: str) -> dict:
+    """stable-diffusion.cpp on the RX 6700 XT (Vulkan workarounds handled by sdcpp.py)."""
+    cmd = [sys.executable, str(SDCPP), "generate", "--model", model or "dreamshaper_xl",
+           "--prompt", prompt, "--negative", neg, "--width", str(width),
+           "--height", str(height), "--seed", str(seed), "--out", str(out),
+           "--steps", str(min(steps, 8)), "--cfg", str(cfg_scale)]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+    tail = (r.stdout or r.stderr or "").strip().splitlines()[-3:]
+    return {"ok": r.returncode == 0 and out.exists(), "tail": tail, "model": model or "dreamshaper_xl"}
+
+
+def gen_local_cuda(prompt: str, neg: str, width: int, height: int, seed: int, out: Path,
+                   steps: int, cfg_scale: float, model: str) -> dict:
+    """PyTorch CUDA path for an NVIDIA card on this host (auto-discovered)."""
+    py = cuda_interpreter()
+    if not py:
+        return {"ok": False, "tail": ["no CUDA torch interpreter discovered"]}
+    cmd = [py, str(LAB / "scripts" / "gen_characters.py"), "--prompt", prompt,
+           "--negative", neg, "--out", str(out), "--seed", str(seed),
+           "--model", model or "cagliostrolab/animagine-xl-4.0",
+           "--steps", str(steps), "--cfg", str(cfg_scale), "--scheduler", "dpmpp_2m_karras",
+           "--width", str(width), "--height", str(height), "--decode", "gpu"]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+    tail = (r.stdout or r.stderr or "").strip().splitlines()[-3:]
+    return {"ok": r.returncode == 0 and out.exists(), "tail": tail, "model": model or "animagine_xl4"}
 
 
 def gen_ai_horde(prompt: str, neg: str, width: int, height: int, seed: int, out: Path,
@@ -489,6 +576,10 @@ def generate_on(pid: str, cfg: dict, args, out: Path) -> dict:
                             reference=args.reference, denoise=args.denoise, **common)
         elif pid == "illustrious":
             r = gen_illustrious(**common)
+        elif pid == "sdcpp_vulkan":
+            r = gen_sdcpp(model=args.model or p["models"].get("default", ""), **common)
+        elif pid == "local_cuda":
+            r = gen_local_cuda(model=args.model or p["models"].get("default", ""), **common)
         elif pid == "ai_horde":
             r = gen_ai_horde(source_image=args.reference, denoise=args.denoise,
                              controlnet=args.pose, model_allow=p["models"].get("allow", []),

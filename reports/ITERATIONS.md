@@ -5,6 +5,21 @@ run, not a plan. Keep adding here instead of scattered chat notes.
 
 ## SDXL face-texture refinement (WORKS - 2026-12-19)
 
+### Regional face refinement through ComfyUI + rig integration (2026-12-19)
+- `evolve.py --region face --region-upscale 2.0`: crop the face box (217,42,614,306),
+  upscale 2x, img2img with Illustrious XL v2.0 (28 steps, cfg 5.5, denoise 0.38),
+  feathered paste-back. Measured 135.1s, image QA PASS. Project
+  `operator_face_region` node n002. Result: heterochromia reads clearly
+  (blue left / pale right), sharper lashes and lips, identity preserved.
+- Applied to BOTH face layers (`head/face.png` AND `full/face.png` - the packed PSD
+  consumes the full one). The first re-rig produced an IDENTICAL k2d sha because only
+  the head layer had changed; after the full layer update the build changed to
+  sha=0b8100d535 (30 layers). Identical-sha warning validated again.
+- Open-mouth regenerated on the refined face: mouth=(494,123,513,132), cavity=(503,127,9,4),
+  542 dark px (Forge needs >= 80).
+- k2d-live gate after rebuild: "Open and closed mouth centers disagree" and
+  "Rest chin alignment failed" are GONE. Remaining: `Unusable safe yaw range (-2.8, 2.8)`.
+
 First recipe that produced a verified improvement on the face texture:
 SDXL 1.0 Base+Refiner img2img, **denoise 0.28, refiner share 0.3, cfg 5.5, 28 steps,
 seed 42, plain string prompts** (weighted embeddings are opt-in and currently break
@@ -42,10 +57,15 @@ the lips; always run visual_qa after repair and after rig.
 
 | Stale PSD defect | `studio.py rig` packed a forge_work PSD older than the newest layer/open-mouth input, silently shipping the previous build (identical k2d sha exposed it) | FIXED: rig now moves a stale PSD aside and rebuilds; also cavity must stay >= 80px dark (Forge detector) - dark core painted last, self-checked |
 
-## Artwork generation (ComfyUI, RX 6700 XT - out of service since 2026-12-19)
+## Artwork generation (ComfyUI, RX 6700 XT - primary engine since 2026-12-19)
 
 | Setting | Result | Verdict |
 |---|---|---|
+| Attention: sub-quadratic (default) | Clean SDXL output; startup log: "Using sub quadratic optimization for attention" | DEFAULT (owner order) |
+| Attention: split-cross | Clean; the printed fallback if sub-quadratic errors or corrupts | FALLBACK |
+| `--fp16-vae` | 4 SDXL runs, no black images | DEFAULT (fp32 fallback if invalid) |
+| Illustrious XL v2.0, 832x1216, 28 steps | 32.2s warm | PRODUCTION |
+| DreamShaper XL Lightning, 832x1216, 6 steps | 38.1s (includes first checkpoint load) | FAST |
 | Attention: comfy-kitchen HIP kernels | Smeared/glitched latents (comfy_99, comfy_1234) | BAD - never use |
 | Attention: PyTorch SDPA | Still smears; slow (26s/it @832x1216) | BAD |
 | Attention: split-cross | Clean, sharp; 8.3s/it cold, 2.2s/it warm | USE THIS (`comfy_client.py start --attention split`) |
@@ -92,6 +112,21 @@ sd.cpp Vulkan (6700 XT): 218s total / 172s sampling for 6 steps; with weights pi
 (`--params-backend vulkan0 --auto-fit off`) 186s / 150.7s sampling = 25.1s per step vs
 1.6s per step on the RTX 2060 CUDA path. Vulkan is a compatibility fallback only.
 
+## Vulkan buffer-cap A/B (2026-12-19, RX 6700 XT, sd.cpp)
+
+832x1216, DreamShaper XL Lightning, 6 steps, dpm++2m, cfg 2.0, seed 42, weights pinned
+(`--params-backend vulkan0 --auto-fit off`), flash attention + direct VAE conv on:
+
+| Vulkan buffer cap | Sampling | VAE decode | Total |
+|---|---|---|---|
+| Driver default (2 GiB) | 169.6s (28.0s/it) | 4.14s | 177.7s |
+| `GGML_VK_FORCE_MAX_BUFFER_SIZE=3221225472` + same for ALLOCATION | 168.3s (27.5s/it) | 2.63s | 173.5s |
+
+Verdict: no meaningful sampling gain once flash attention + direct VAE conv already
+avoid the oversized tensors - the env var is redundant in that configuration (it is
+the alternative fix for as-shipped configs). Vulkan stays compatibility-only:
+ComfyUI ROCm does the same SDXL resolution in ~32s.
+
 ## Voice / stage
 
 | Setting | Result | Verdict |
@@ -106,6 +141,10 @@ sd.cpp Vulkan (6700 XT): 218s total / 172s sampling for 6 steps; with weights pi
 |---|---|
 | NATS | Needs token (knight-nats.conf); `NATS_URL`/`NATS_TOKEN`; round-trip verified |
 | register_stage_char | Now preserves tuned zoom/offsetY/voiceId |
-| Evolution engine | Branchable DAG, recipes, rollback - works; NightCafe weight mapping is a hypothesis to benchmark |
+| gpu_discovery | nvidia-smi + torch + WMI. `local_cuda` auto-enables when an NVIDIA card AND a CUDA torch env exist; today `hardware_missing`, `runtime_missing` once the RTX 2060 is installed, `available` after a CUDA env. |
+| Shared model inventory | `G:\LocalLLM\comfy-models` hardlinks (DreamShaper XL Lightning, SDXL fp16 VAE). ComfyUI `extra_model_paths.yaml` and `studio/sdcpp_models.json` read the SAME files - no copies, no duplicate downloads. Verified DreamShaper appears in ComfyUI's checkpoint list. |
+| ROCm constraints | `constraints/rocm-gfx1031.txt` pins torch 2.9.1+rocm7.13.0, torchvision 0.24.0+rocm7.13.0 and both gfx1031 device packages. All four were already installed - nothing reinstalled. |
+| Grijalva bridge | `scripts/grijalva_bridge.py` search/stage/register/bench/status against `08-Personal-Collection`; catalog currently 4 items, 0 registered personal records. |
+| Evolution engine | Branchable DAG, recipes, rollback - works; now also regional refinement, image QA and prompt hill-climb (`optimize`); `--provider mock` tests the whole loop without a GPU |
 | AI Horde (anonymous) | Reachable but saturated (HTTP 429); 30 min cooldown |
 | Cloudflare / NVIDIA NIM / HF inference | Adapters implemented; no credentials exist in this environment |
