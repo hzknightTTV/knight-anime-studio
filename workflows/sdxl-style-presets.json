@@ -1,0 +1,46 @@
+{
+  "schema": "knight-2d-lab/sdxl-style-presets/1",
+  "note": "Prompt fragments tuned for original SDXL 1.0 base + refiner. Use with workflows/sdxl_base_refiner_api.json; put the style block after the subject. Negative presets are appended to the workflow's negative prompt.",
+  "presets": {
+    "gothic horror": {
+      "positive": "gothic horror, decaying cathedral interior, flickering candlelight, deep shadows, blood-red accents, ominous atmosphere, haunting beauty, highly detailed, dark fantasy painting",
+      "negative": "bright, cheerful, cartoon, flat colors",
+      "settings": { "steps": 32, "cfg": 8.0, "sampler": "dpmpp_2m", "scheduler": "karras", "refiner_swap": 0.8 }
+    },
+    "automatonophobia": {
+      "positive": "uncanny mechanical automaton doll, porcelain face with hinged jaw, brass clockwork joints, lifeless glass eyes, victorian workshop, dim gaslight, unsettling stillness, eerie dollhouse, hyperdetailed, surreal horror illustration",
+      "negative": "cute, friendly robot, cartoon, toy-like, glossy plastic",
+      "settings": { "steps": 32, "cfg": 8.5, "sampler": "dpmpp_2m", "scheduler": "karras", "refiner_swap": 0.8 }
+    },
+    "monochrome engraving": {
+      "positive": "monochrome engraving, antique copperplate etching, intricate cross-hatching, fine linework, ink on aged parchment, albrecht durer style, victorian illustration, high contrast black and white",
+      "negative": "color, colorful, painting, photograph, blurry lines",
+      "settings": { "steps": 35, "cfg": 9.0, "sampler": "dpmpp_2m", "scheduler": "karras", "refiner_swap": 0.85 }
+    },
+    "dark fantasy": {
+      "positive": "dark fantasy concept art, epic scale, ruined citadel, twilight storm, embers in the air, dramatic rim lighting, painterly detail, artstation quality, cinematic composition",
+      "negative": "lowres, flat, washed out, overexposed",
+      "settings": { "steps": 30, "cfg": 7.5, "sampler": "dpmpp_2m", "scheduler": "karras", "refiner_swap": 0.8 }
+    },
+    "surreal environments": {
+      "positive": "surreal dreamscape environment, impossible architecture, floating islands, liquid sky, muted impossible colors, meticulous detail, matte painting, wide shot, atmospheric depth",
+      "negative": "mundane, ordinary, snapshot, low detail",
+      "settings": { "steps": 32, "cfg": 8.0, "sampler": "dpmpp_2m", "scheduler": "karras", "refiner_swap": 0.8 }
+    },
+    "retro cyberpunk manga": {
+      "positive": "retro cyberpunk manga illustration, 1980s anime aesthetic, screentone shading, bold ink linework, neon city night, rain-slick streets, kanji signage, dramatic perspective, cel shading, vintage print texture",
+      "negative": "photorealistic, 3d render, modern digital painting, smooth gradients",
+      "settings": { "steps": 32, "cfg": 8.0, "sampler": "dpmpp_2m", "scheduler": "karras", "refiner_swap": 0.75 }
+    },
+    "cinematic artifacts": {
+      "positive": "cinematic still, anamorphic lens, shallow depth of field, film grain, volumetric light shafts, dusty atmosphere, muted teal and amber grade, artifact-laden analog texture, epic composition",
+      "negative": "flat lighting, cartoon, illustration, clean vector",
+      "settings": { "steps": 30, "cfg": 7.0, "sampler": "dpmpp_2m", "scheduler": "karras", "refiner_swap": 0.8 }
+    },
+    "architectural concept art": {
+      "positive": "architectural concept art, monumental structure, brutalist gothic fusion, dramatic scale, structural detail, atmospheric perspective, industrial fantasy, matte painting, section view lighting",
+      "negative": "cluttered, messy, low detail, flat",
+      "settings": { "steps": 32, "cfg": 7.5, "sampler": "dpmpp_2m", "scheduler": "karras", "refiner_swap": 0.8 }
+    }
+  }
+}

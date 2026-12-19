@@ -352,6 +352,8 @@ def cmd_rig(args) -> None:
         cmd += ["--seethrough-head-dir", dec["out_head"]]
     if open_mouth.exists():
         cmd += ["--open-mouth", open_mouth]
+    if getattr(args, "no_hair_finish", False):
+        cmd += ["--no-hair-finish"]
     rc = run(cmd)
     verify_ok = rc == 0
     psd = work / f"{args.id}.psd"
@@ -400,15 +402,21 @@ def cmd_repair(args) -> None:
     dec = m.get("decompose") or {}
     if not dec.get("out_full"):
         sys.exit("[studio] decompose first")
-    cmd = [VENV_PY, LAB / "scripts" / "repair_layers.py", "--source", char_dir(args.id) / "rgba.png",
-           "--full", dec["out_full"]]
+    src = char_dir(args.id) / "rgba.png"
+    cmd = [VENV_PY, LAB / "scripts" / "repair_layers.py", "--source", src, "--full", dec["out_full"]]
+    clip = [VENV_PY, LAB / "scripts" / "clip_layers_to_source.py", "--source", src, "--full", dec["out_full"]]
     if dec.get("out_head") and Path(dec["out_head"]).exists():
         cmd += ["--head", dec["out_head"]]
+        clip += ["--head", dec["out_head"]]
     if args.dry_run:
         cmd.append("--dry-run")
+        clip.append("--dry-run")
     rc = run(cmd)
     if rc != 0:
-        sys.exit(f"[studio] repair failed rc={rc}")
+        sys.exit(f"[studio] repair (recolor) failed rc={rc}")
+    rc = run(clip)
+    if rc != 0:
+        sys.exit(f"[studio] repair (clip/dehalo) failed rc={rc}")
     record(m, "repair")
     save_manifest(args.id, m)
 
@@ -450,7 +458,9 @@ def main() -> None:
     p.add_argument("--profile", choices=list(PROFILES), default="balanced")
     p.add_argument("--device", choices=["auto", "local", "alonso"], default="auto")
     p.add_argument("--psd", action="store_true"); p.set_defaults(fn=cmd_decompose)
-    p = sub.add_parser("rig"); p.add_argument("id"); p.set_defaults(fn=cmd_rig)
+    p = sub.add_parser("rig"); p.add_argument("id")
+    p.add_argument("--no-hair-finish", action="store_true")
+    p.set_defaults(fn=cmd_rig)
     p = sub.add_parser("open-mouth"); p.add_argument("id"); p.set_defaults(fn=cmd_open_mouth)
     p = sub.add_parser("voice"); p.add_argument("id"); p.add_argument("--text", required=True)
     p.add_argument("--lang", default="zh", choices=["zh", "en"]); p.set_defaults(fn=cmd_voice)

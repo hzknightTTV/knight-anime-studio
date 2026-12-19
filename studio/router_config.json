@@ -7,7 +7,8 @@
       "quality": 0.5,
       "latency": 0.2,
       "quota": 0.15,
-      "reliability": 0.15
+      "reliability": 0.15,
+      "strength": 0.3
     }
   },
   "providers": {
@@ -20,14 +21,19 @@
         "txt2img",
         "pose",
         "hires",
-        "img2img"
+        "img2img",
+        "sdxl",
+        "sdxl-refiner"
       ],
       "quota": {
         "kind": "unlimited-local"
       },
       "models": {
         "pose_hires": "workflows/knight_sdxl_pose_hires_api.json",
-        "txt2img_hires": "workflows/knight_sdxl_hires_api.json"
+        "txt2img_hires": "workflows/knight_sdxl_hires_api.json",
+        "sdxl_base": "workflows/sdxl_base_api.json",
+        "sdxl_refiner": "workflows/sdxl_base_refiner_api.json",
+        "sdxl_evolve": "workflows/sdxl_evolve_img2img_api.json"
       }
     },
     "illustrious": {
@@ -121,6 +127,61 @@
       ],
       "models": {
         "default": "black-forest-labs/FLUX.1-schnell"
+      }
+    }
+  },
+  "models": {
+    "illustrious_xl_v2": {
+      "provider": "comfyui",
+      "family": "sdxl",
+      "quality": 9.0,
+      "strengths": {
+        "character_concept": 9.5,
+        "anime": 10,
+        "creature": 6,
+        "gothic_horror": 5,
+        "dark_fantasy": 6,
+        "architecture": 5,
+        "environment": 5.5
+      },
+      "workflows": {
+        "pose_hires": "workflows/knight_sdxl_pose_hires_api.json",
+        "txt2img_hires": "workflows/knight_sdxl_hires_api.json",
+        "img2img": "workflows/knight_sdxl_img2img_api.json"
+      }
+    },
+    "sdxl_base_refiner": {
+      "provider": "comfyui",
+      "family": "sdxl",
+      "quality": 7.5,
+      "strengths": {
+        "gothic_horror": 8,
+        "dark_fantasy": 8,
+        "architecture": 8.5,
+        "environment": 8,
+        "creature": 7.5,
+        "character_concept": 6.5
+      },
+      "workflows": {
+        "base_refiner": "workflows/sdxl_base_refiner_api.json",
+        "lora": "workflows/sdxl_lora_api.json",
+        "inpaint": "workflows/sdxl_inpaint_api.json"
+      }
+    },
+    "dreamshaper_lightning": {
+      "provider": "comfyui",
+      "family": "sdxl",
+      "quality": 7.8,
+      "strengths": {
+        "gothic_horror": 8.5,
+        "dark_fantasy": 9,
+        "architecture": 7.5,
+        "environment": 8,
+        "creature": 8.5,
+        "character_concept": 7.5
+      },
+      "workflows": {
+        "lightning": "workflows/dreamshaper_lightning_api.json"
       }
     }
   }

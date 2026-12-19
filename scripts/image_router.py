@@ -66,7 +66,33 @@ HORDE_KEY = "0000000000"  # anonymous: free, slower queue
 DEFAULT_CONFIG = {
     "schema": "knight_anime_studio/router/1",
     "policy": {"free_only": True, "paid_fallback": False,
-               "weights": {"quality": 0.50, "latency": 0.20, "quota": 0.15, "reliability": 0.15}},
+               "weights": {"quality": 0.50, "latency": 0.20, "quota": 0.15, "reliability": 0.15,
+                            "strength": 0.30}},
+    "models": {
+        "illustrious_xl_v2": {
+            "provider": "comfyui", "family": "sdxl", "quality": 9.0,
+            "strengths": {"character_concept": 9.5, "anime": 10, "creature": 6,
+                           "gothic_horror": 5, "dark_fantasy": 6, "architecture": 5,
+                           "environment": 5.5},
+            "workflows": {"pose_hires": "workflows/knight_sdxl_pose_hires_api.json",
+                           "txt2img_hires": "workflows/knight_sdxl_hires_api.json",
+                           "img2img": "workflows/knight_sdxl_img2img_api.json"},
+        },
+        "sdxl_base_refiner": {
+            "provider": "comfyui", "family": "sdxl", "quality": 7.5,
+            "strengths": {"gothic_horror": 8, "dark_fantasy": 8, "architecture": 8.5,
+                           "environment": 8, "creature": 7.5, "character_concept": 6.5},
+            "workflows": {"base_refiner": "workflows/sdxl_base_refiner_api.json",
+                           "lora": "workflows/sdxl_lora_api.json",
+                           "inpaint": "workflows/sdxl_inpaint_api.json"},
+        },
+        "dreamshaper_lightning": {
+            "provider": "comfyui", "family": "sdxl", "quality": 7.8,
+            "strengths": {"gothic_horror": 8.5, "dark_fantasy": 9, "architecture": 7.5,
+                           "environment": 8, "creature": 8.5, "character_concept": 7.5},
+            "workflows": {"lightning": "workflows/dreamshaper_lightning_api.json"},
+        },
+    },
     "providers": {
         "comfyui": {
             "kind": "local", "enabled": True, "quality": 9.0, "latency_sec": 900,
@@ -210,7 +236,7 @@ def provider_status(pid: str, cfg: dict, state: dict) -> dict:
 
 
 # ---------------------------------------------------------------- selection
-def score(entry: dict, cfg: dict, want_caps: list) -> float | None:
+def score(entry: dict, cfg: dict, want_caps: list, category: str = "") -> float | None:
     if entry["status"] not in ("available",):
         return None
     caps = set(entry["capabilities"])
@@ -227,14 +253,21 @@ def score(entry: dict, cfg: dict, want_caps: list) -> float | None:
     else:
         qfrac = 0.6
     rel = entry["success_rate"] if entry["success_rate"] is not None else 0.6
-    return round(w["quality"] * q + w["latency"] * (1 - lat) + w["quota"] * qfrac + w["reliability"] * rel, 4)
+    s = w["quality"] * q + w["latency"] * (1 - lat) + w["quota"] * qfrac + w["reliability"] * rel
+    if category:
+        best = 0.0
+        for m in cfg.get("models", {}).values():
+            if m.get("provider") == entry["id"]:
+                best = max(best, m.get("strengths", {}).get(category, 0.0))
+        s += w.get("strength", 0.0) * (best / 10.0)
+    return round(s, 4)
 
 
-def ranked(want_caps: list, cfg: dict, state: dict) -> list:
+def ranked(want_caps: list, cfg: dict, state: dict, category: str = "") -> list:
     rows = []
     for pid in cfg["providers"]:
         e = provider_status(pid, cfg, state)
-        s = score(e, cfg, want_caps)
+        s = score(e, cfg, want_caps, category)
         if s is not None:
             rows.append((s, pid, e))
     rows.sort(key=lambda r: -r[0])
@@ -470,7 +503,7 @@ def cmd_providers(args) -> int:
 def cmd_select(args) -> int:
     cfg, state = load_config(), load_state()
     want = [c.strip() for c in args.capabilities.split(",") if c.strip()]
-    rows = ranked(want, cfg, state)
+    rows = ranked(want, cfg, state, args.category)
     if not rows:
         print(f"[router] no provider satisfies {want}", file=sys.stderr)
         return 1
@@ -489,7 +522,7 @@ def cmd_generate(args) -> int:
     else:
         want = ["txt2img"] + (["pose"] if args.pose else []) + (["hires"] if args.hires else []) \
                + (["img2img"] if args.reference else [])
-        rows = ranked(want, cfg, state)
+        rows = ranked(want, cfg, state, args.category)
         if not rows:
             print(f"[router] no free provider available for {want}", file=sys.stderr)
             return 1
@@ -514,7 +547,7 @@ def cmd_candidates(args) -> int:
             jobs.append((pids[i % len(pids)], args.seed + i))
     else:
         want = ["txt2img"] + (["pose"] if args.pose else []) + (["hires"] if args.hires else [])
-        rows = ranked(want, cfg, state)
+        rows = ranked(want, cfg, state, args.category)
         if not rows:
             print(f"[router] no free provider available for {want}", file=sys.stderr)
             return 1
@@ -559,7 +592,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("providers").set_defaults(fn=cmd_providers)
-    p = sub.add_parser("select"); p.add_argument("--capabilities", default="txt2img")
+    p = sub.add_parser("select"); p.add_argument("--capabilities", default="txt2img"); p.add_argument("--category", default="")
     p.set_defaults(fn=cmd_select)
 
     def common(p):
@@ -578,6 +611,7 @@ def main() -> int:
         p.add_argument("--denoise", type=float, default=0.5)
         p.add_argument("--hires", action="store_true")
         p.add_argument("--max-wait", type=int, default=900)
+        p.add_argument("--category", default="", help="artistic category for strength-based routing")
 
     p = sub.add_parser("generate"); common(p); p.add_argument("--out", required=True)
     p.set_defaults(fn=cmd_generate)

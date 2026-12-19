@@ -1,0 +1,52 @@
+{
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": { "ckpt_name": "sd_xl_base_1.0.safetensors" }
+  },
+  "2": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "highly detailed dark fantasy artwork, crisp linework, fine texture",
+      "clip": ["1", 1]
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "blurry, lowres, jpeg artifacts, watermark",
+      "clip": ["1", 1]
+    }
+  },
+  "4": {
+    "class_type": "LoadImage",
+    "inputs": { "image": "reference.png" }
+  },
+  "5": {
+    "class_type": "VAEEncode",
+    "inputs": { "pixels": ["4", 0], "vae": ["13", 0] }
+  },
+  "6": {
+    "class_type": "LatentUpscale",
+    "inputs": { "samples": ["5", 0], "upscale_method": "bislerp", "width": 2048, "height": 2048, "crop": "disabled" }
+  },
+  "7": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 42, "steps": 24, "cfg": 6.5,
+      "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": 0.4,
+      "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["6", 0]
+    }
+  },
+  "13": {
+    "class_type": "VAELoader",
+    "inputs": { "vae_name": "diffusion_pytorch_model.bin" }
+  },
+  "8": {
+    "class_type": "VAEDecode",
+    "inputs": { "samples": ["7", 0], "vae": ["13", 0] }
+  },
+  "9": {
+    "class_type": "SaveImage",
+    "inputs": { "images": ["8", 0], "filename_prefix": "knight/sdxl_upscale" }
+  }
+}
