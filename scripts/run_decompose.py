@@ -26,8 +26,7 @@ os.environ.setdefault("HF_HOME", r"G:\LocalLLM\huggingface-cache")
 os.environ.setdefault("HF_XET_HIGH_PERFORMANCE", "1")
 os.environ.setdefault("PYTORCH_HIP_ALLOC_CONF", "expandable_segments:True")
 os.environ.setdefault("PYTHONUNBUFFERED", "1")
-# gfx1031 ROCm faults in VAE convs without kernel serialization (probe_vae_decode.py).
-os.environ.setdefault("AMD_SERIALIZE_KERNEL", "1")
+# gfx1031 ROCm faults in VAE convs unless MIOpen uses its fast find mode (probe_vae_decode.py).
 os.environ.setdefault("MIOPEN_FIND_MODE", "FAST")
 
 import cv2

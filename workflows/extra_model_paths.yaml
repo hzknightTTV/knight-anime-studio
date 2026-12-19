@@ -1,0 +1,8 @@
+# Reuse KNIGHT's existing model storage instead of duplicating files.
+knight_hf:
+  base_path: G:\LocalLLM\huggingface-cache\hub\models--OnomaAIResearch--Illustrious-XL-v2.0\snapshots\69459c1fe6f46db41ab31e6114f05acc0e06bcaa
+  checkpoints: .
+
+knight_vae:
+  base_path: G:\LocalLLM\huggingface-cache\hub\models--madebyollin--sdxl-vae-fp16-fix\snapshots\207b116dae70ace3637169f1ddd2434b91b3a8cd
+  vae: .

@@ -16,3 +16,7 @@ inputs/*.png
 __pycache__/
 *.pyc
 .venv/
+
+comfy-src/
+env-comfy/
+

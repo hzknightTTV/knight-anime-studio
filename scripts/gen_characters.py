@@ -23,6 +23,9 @@ import numpy as np
 os.environ.setdefault("HF_HOME", r"G:\LocalLLM\huggingface-cache")
 os.environ.setdefault("HF_XET_HIGH_PERFORMANCE", "1")
 os.environ.setdefault("PYTORCH_ALLOC_CONF", "expandable_segments:True")
+# gfx1031: MIOpen's exhaustive search is both slow and fault-prone here; FAST is
+# the verified-working mode for all conv work (probe_vae_decode.py).
+os.environ.setdefault("MIOPEN_FIND_MODE", "FAST")
 
 import torch
 
@@ -114,19 +117,6 @@ def remote_decode_alonso(latents) -> Image.Image:
 def decode_latents(pipe, latents, mode: str) -> Image.Image:
     if mode == "alonso":
         return remote_decode_alonso(latents)
-    is_rocm = bool(getattr(torch.version, "hip", None))
-    if mode == "gpu" and is_rocm:
-        # gfx1031 needs kernel serialization around MIOpen VAE convs, which would
-        # slow sampling 25x. Decode in a short-lived subprocess that sets it.
-        tmp = Path(tempfile.mkdtemp(prefix="knight_dec_"))
-        np.save(tmp / "latent.npy", latents.float().cpu().numpy())
-        env = os.environ.copy()
-        env["AMD_SERIALIZE_KERNEL"] = "1"
-        env["MIOPEN_FIND_MODE"] = "FAST"
-        subprocess.run([sys.executable, str(LAB / "scripts" / "decode_latent.py"),
-                        "--latent", str(tmp / "latent.npy"), "--out", str(tmp / "decoded.png")],
-                       env=env, check=True)
-        return Image.open(tmp / "decoded.png").convert("RGB")
     vae = pipe.vae
     if mode == "cpu":
         vae = vae.to(device="cpu", dtype=torch.float32)
@@ -157,6 +147,8 @@ def main() -> None:
     ap.add_argument("--hires-steps", type=int, default=18)
     ap.add_argument("--width", type=int, default=1024)
     ap.add_argument("--height", type=int, default=1024)
+    ap.add_argument("--init-image", default="", help="img2img from this image (refinement)")
+    ap.add_argument("--init-denoise", type=float, default=0.35)
     ap.add_argument("--no-quality-tags", action="store_true")
     ap.add_argument("--decode", default="auto", choices=["auto", "gpu", "cpu", "alonso"],
                     help="VAE decode host: auto = alonso on ROCm when reachable, else gpu/cpu")
@@ -202,16 +194,32 @@ def main() -> None:
             continue
         if not args.no_quality_tags:
             prompt = prompt + ", " + QUALITY_TAGS
-        latent = pipe(
-            prompt=prompt,
-            negative_prompt=args.negative or NEG,
-            width=args.width,
-            height=args.height,
-            num_inference_steps=args.steps,
-            guidance_scale=args.cfg,
-            generator=gen,
-            output_type="latent",
-        ).images
+        if args.init_image:
+            # refinement / identity-preserving variation from an existing image
+            init = Image.open(args.init_image).convert("RGB").resize(
+                (args.width, args.height), Image.Resampling.LANCZOS)
+            i2i = AutoPipelineForImage2Image.from_pipe(pipe)
+            latent = i2i(
+                prompt=prompt,
+                negative_prompt=args.negative or NEG,
+                image=init,
+                strength=args.init_denoise,
+                num_inference_steps=max(args.steps, int(args.steps / args.init_denoise)),
+                guidance_scale=args.cfg,
+                generator=gen,
+                output_type="latent",
+            ).images
+        else:
+            latent = pipe(
+                prompt=prompt,
+                negative_prompt=args.negative or NEG,
+                width=args.width,
+                height=args.height,
+                num_inference_steps=args.steps,
+                guidance_scale=args.cfg,
+                generator=gen,
+                output_type="latent",
+            ).images
         if args.hires and args.hires > 1.0:
             hw = int(round(args.width * args.hires / 64) * 64)
             hh = int(round(args.height * args.hires / 64) * 64)

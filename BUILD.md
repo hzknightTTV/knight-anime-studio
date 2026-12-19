@@ -158,9 +158,11 @@ Original task prompt: `PROMPT.md`.
   First full See-through smoke on the RTX 2060: `HARNESS_OK`, 51 layer PNGs,
   full_layerdiff 356.6s (peak 10.46GB alloc), depth+extract 111.0s at 512px/8.
   Artifacts pulled back to `outputs/alonso_smoke_2060/`.
-- **VAE decode blocker (HZKNIGHT ROCm gfx1031): RESOLVED.** Root cause is MIOpen kernel  behaviour on gfx1031: with `AMD_SERIALIZE_KERNEL=1` + `MIOPEN_FIND_MODE=FAST` the SDXL
-  VAE decodes AND encodes cleanly on GPU at 1024px (2/2 each; `scripts/probe_vae_decode.py`
-  prints DECODE_OK). Both harnesses now set these by default.
+- **VAE decode blocker (HZKNIGHT ROCm gfx1031): RESOLVED.** Root cause is MIOpen kernel
+  behaviour on gfx1031: with `MIOPEN_FIND_MODE=FAST` the SDXL VAE decodes AND encodes
+  cleanly on GPU at 1024px (2/2 each; `scripts/probe_vae_decode.py` prints DECODE_OK).
+  An earlier probe used FAST + `AMD_SERIALIZE_KERNEL=1`; re-tested 2026-12-19 - FAST
+  alone passes and is far faster (serialization slows sampling ~25x). Harnesses set FAST.
   The CPU fallback stays available via `KNIGHT_VAE_CPU_DECODE=1` (fp32, chunked,
   8 threads - measured 6.9s vs 19.4s at 24 threads per 512px decode; oversubscription was
   the earlier slowness). Hires fix runs in latent space (upscale pass-1 latents -> img2img
@@ -242,3 +244,15 @@ Original task prompt: `PROMPT.md`.
 
 
 
+
+## R6. Overhaul session 2026-12-19 (checkpoint)
+- ComfyUI backend integrated on the RX 6700 XT (ROCm): scripts/setup_comfy.ps1, comfy_client.py
+  (start/status/run/import), tracked API workflows in workflows/, extra_model_paths.yaml
+  reusing G: model storage. First workflow executed end-to-end (15:32).
+- Composition validator (scripts/validate_composition.py) now gates studio.py generate -
+  cropped characters are rejected before decomposition. Verified: rejects a cropped candidate.
+- Pose conditioning: scripts/pose_skeleton.py (COCO-18 OpenPose) + workflows/knight_sdxl_pose_hires_api.json
+  (DiffControlNetLoader + ControlNetApplyAdvanced). ControlNet model download was in flight.
+- Neural voice: Kokoro-82M via knight-voice (scripts/neural_voice.py, stage_voice.py --tts kokoro).
+- NATS job fabric: scripts/nats_jobs.py (submit/worker/results) against the HZKNIGHT NATS server.
+- Full handoff: reports/HANDOFF-2026-12-19.md.

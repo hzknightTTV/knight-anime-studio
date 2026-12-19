@@ -203,6 +203,14 @@ def cmd_generate(args) -> None:
     m["art"] = {"file": str(out), "sha256": sha256(out), "seed": m.get("seed", 42),
                 "model": g.get("model", "cagliostrolab/animagine-xl-4.0"),
                 "hires": g.get("hires", 0)}
+    # reject cropped characters before any expensive decomposition/rigging
+    rep = char_dir(args.id) / "composition.json"
+    rc = run([VENV_PY, LAB / "scripts" / "validate_composition.py", "--input", out, "--out-json", rep])
+    if rc != 0 and not args.allow_cropped:
+        save_manifest(args.id, m)
+        sys.exit("[studio] composition validation FAILED (cropped character) - see " + str(rep)
+                 + " (use --allow-cropped to override)")
+    m["art"]["composition_ok"] = rc == 0
     record(m, "generate", file=str(out))
     save_manifest(args.id, m)
     print(f"[studio] art -> {out}")
@@ -405,6 +413,7 @@ def main() -> None:
     p = sub.add_parser("init"); p.add_argument("id"); p.add_argument("--title", default="")
     p.add_argument("--prompt", default=""); p.set_defaults(fn=cmd_init)
     p = sub.add_parser("generate"); p.add_argument("id"); p.add_argument("--force", action="store_true")
+    p.add_argument("--allow-cropped", action="store_true")
     p.set_defaults(fn=cmd_generate)
     p = sub.add_parser("prep"); p.add_argument("id"); p.set_defaults(fn=cmd_prep)
     p = sub.add_parser("decompose"); p.add_argument("id")
