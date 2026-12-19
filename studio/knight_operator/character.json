@@ -3,12 +3,12 @@
   "id": "knight_operator",
   "title": "KNIGHT Operator",
   "created": "2026-12-18 17:19:19",
-  "prompt": "masterpiece, best quality, very aesthetic, absurdres, white background, simple background, full body, standing, from head to toe, boots, full body visible, 1girl, solo, front view, looking at viewer, closed mouth, calm expression, original character, female android operator, long black hair, red hair streak, heterochromia, glowing eyes, blue eye, red eye, sleek black futuristic bodysuit, red accents, armored boots, intricate details, clean lineart, cel shading",
-  "negative_prompt": "close-up, upper body only, bust, cropped legs, cropped feet, cut off, out of frame, dark background, gradient background, scenery, vignette, mask, covered mouth, lowres, bad anatomy, worst quality, low quality, blurry, multiple people",
-  "seed": 42,
+  "prompt": "masterpiece, best quality, very aesthetic, absurdres, white background, simple background, 1girl, solo, full body, standing, arms at sides, front view, looking at viewer, closed mouth, adult woman, tall, slender, black hair, red hair streak, blue eyes, black bodysuit, red accents, armored boots, clean lineart, cel shading",
+  "negative_prompt": "aura, shadow creature, black mass, smoke, tentacles, wings, mecha, mechanical parts, weapon, props, watermark, signature, cropped, out of frame, close-up, legs only, feet focus, high heels, barefoot, missing boots, chibi, child, big head, mask, covered mouth, lowres, bad anatomy, extra limbs, worst quality, low quality, blurry, multiple people",
+  "seed": 7,
   "art": {
     "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png",
-    "sha256": "3adc57f19a",
+    "sha256": "7a402383dc",
     "seed": 42,
     "model": "G:\\LocalLLM\\huggingface-cache\\hub\\models--OnomaAIResearch--Illustrious-XL-v2.0\\snapshots\\69459c1fe6f46db41ab31e6114f05acc0e06bcaa\\Illustrious-XL-v2.0.safetensors",
     "hires": 0
@@ -27,7 +27,13 @@
     "total_sec": 777.7,
     "layers": 50
   },
-  "rig": {},
+  "rig": {
+    "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
+    "sha256": "de573763d6",
+    "when": "2026-12-18 21:09:52",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\forge_work\\knight_operator.psd",
+    "strict_verify": false
+  },
   "stage": {},
   "gen": {
     "model": "G:\\LocalLLM\\huggingface-cache\\hub\\models--OnomaAIResearch--Illustrious-XL-v2.0\\snapshots\\69459c1fe6f46db41ab31e6114f05acc0e06bcaa\\Illustrious-XL-v2.0.safetensors",
@@ -85,6 +91,37 @@
       "stage": "generate",
       "when": "2026-12-18 19:33:50",
       "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 20:00:00",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 20:22:12",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 20:36:16",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 20:49:29",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 21:03:15",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-18 21:09:52",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
+      "sha256": "de573763d6"
     }
   ]
 }

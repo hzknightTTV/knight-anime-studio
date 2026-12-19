@@ -49,7 +49,19 @@ the unfinished orders, and advance the app into a usable AI-powered 2D animation
   dual-scale layers, locally synthesized mouth guides and local viseme tracks.
 
 ## 5. Results
-(see BUILD.md R3 for measured numbers; updated at session end)
+- See-through decomposition, dual-scale 1024/18 + head 14, group offload, RTX 2060:
+  bust 777.7s (full 413.3s @ 10.34GB, head 324.2s @ 6.83GB, depth 40.2s), 50 layer PNGs;
+  full-body 811.9s (full 450.7s, head 321.2s, depth 40.0s), 50 layer PNGs. Both HARNESS_OK.
+- Forge assembly (bust): 29 art layers, silhouette IoU 0.9994, chin MAE 1.35, painted
+  mouth 42x13 registered 1:1. Strict verify gates FAIL(vlm off, diagnostic only)
+  [sleeve_box_cut, neck_horn, chin_notches, hair_white_fringe, topwear_over, bust_cups,
+  orig_rest_fidelity] -> packed through the split assemble -> build path: 30 layers,
+  5.56MB, sha256[:10] cf7215eda7, rendered in the WebGPU stage with zero console errors.
+- SDXL generation, RX 6700 XT: 1024px/32 steps in ~14s sampling; 832x1216 in ~2 min.
+  VAE decode serialized on GPU works but is slow (~5-8 min); CPU decode fallback also works.
+- Full-body character: decomposed on the 2060 (811.9s), assembled (26 layers), packed
+  (29 layers, 2.13MB, de573763d6), registered in the stage and animating at 32-43fps with
+  mouth morph, nod/tilt and local voice lip-sync. Demo captures in `reports/demo/`.
 
 ## 6. Remaining limitations
 - gfx1031 VAE work needs serialization (slow) or CPU; ALONSO CUDA is the fast path.

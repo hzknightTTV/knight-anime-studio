@@ -1,0 +1,11 @@
+file 'stage_idle.png'
+duration 2.5
+file 'stage_nod.png'
+duration 2.5
+file 'stage_mouth_open.png'
+duration 2.5
+file 'stage_voice_lipsync.png'
+duration 2.5
+file 'stage_fullbody_stage.png'
+duration 2.5
+file 'stage_fullbody_stage.png'

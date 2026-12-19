@@ -202,4 +202,31 @@ Original task prompt: `PROMPT.md`.
   console errors. Known visual issues at this checkpoint: background not fully cut,
   framing zoom. Addressed next with a BiRefNet matte and a re-decompose.
 
+## R4. Full-body character and final stage state (2026-12-18)
+- Full-body art (832x1216, Illustrious-XL v2.0) generated on the 6700 XT; matted with
+  rembg isnet-anime and padded to 1024x1024 (the harness now fits images
+  aspect-preserving into its 1024 square); decomposed on the RTX 2060 (811.9s, 50 layers,
+  body + head PSDs).
+- Forge assembly: 26 art layers, sil_iou=0.235, chin_mae=3.13, painted mouth 18x15 1:1.
+  Strict verify FAIL [hand_under_holes, chin_notches, orig_rest_fidelity] (vlm off ->
+  diagnostic only); packed through the split path: 29 layers, 2.13MB, sha[:10]=de573763d6.
+- Stage: animating at 32-43fps WebGPU with hair strands, mouth morph, nod/tilt controls,
+  and a locally generated voice track (SAPI TTS -> LPC formant visemes) playing with
+  subtitles and lip-sync. Captures in `reports/demo/` + `knight_operator_stage_demo.mp4`.
+- Known artifact: a white wing-membrane element from the source art renders oddly in the
+  k2d (not present in the PSD composite); the source art's modular equipment is planned
+  to be dropped when the clean base character is developed further.
+- Prompting lessons recorded: SDXL clips at 77 tokens per encoder - put the must-keep
+  tags (background, character identity) first; full-body prompts need tight, short tag
+  lists or they degenerate (legs-only, aura masses).
+
+## R5. Fleet limits (2026-12-18)
+- RTX 4060 8GB: see-through decomposition is NOT feasible - independent 512px smoke
+  with group offload died with CUDA OOM (7.02GB allocated by PyTorch plus overhead).
+  Remains useful for small VAE jobs and light validation only.
+- RTX 2060 12GB: full dual-scale decomposition works at peak 10.69GB reserved.
+- ALONSO went offline once mid-run (Tailscale offline, job lost); resumed when it
+  reconnected. Jobs are re-runnable via scripts/alonso-*.ps1.
+
+
 
