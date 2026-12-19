@@ -34,6 +34,20 @@ MODELS = {
                               "steps": 6, "cfg": 2.0, "sampler": "dpmpp_sde"},
     "illustrious": {"kind": "single_file", "repo": "OnomaAIResearch/Illustrious-XL-v2.0",
                     "steps": 28, "cfg": 5.5, "sampler": "dpmpp_2m"},
+    "crystal_clear_xl": {"kind": "single_file", "repo": "ckpt/crystalclear-xl",
+                         "steps": 28, "cfg": 6.0, "sampler": "dpmpp_2m"},
+    "animagine_xl4": {"kind": "single_file", "repo": "cagliostrolab/animagine-xl-4.0",
+                      "steps": 28, "cfg": 5.5, "sampler": "dpmpp_2m"},
+    "pony_xl_v6": {"kind": "single_file", "repo": "AstraliteHeart/pony-diffusion-v6",
+                   "steps": 28, "cfg": 6.5, "sampler": "dpmpp_2m"},
+    # NoobAI is FAIPL (non-commercial): benchmark reference only, never production assets.
+    "noobai_xl": {"kind": "single_file", "repo": "Laxhar/noobai-XL-1.1",
+                  "steps": 28, "cfg": 5.0, "sampler": "dpmpp_2m", "license": "FAIPL non-commercial"},
+    "real_cartoon_xl_v4": {"kind": "single_file", "repo": "frankjoshua/realcartoonXL_v4",
+                           "steps": 28, "cfg": 6.0, "sampler": "dpmpp_2m"},
+    # Not feasible on 12GB CUDA: documented instead of downloaded.
+    # "flux_1_dev": ~23GB weights, needs >=16GB or NF4 offload,
+    # "qwen_image_edit": 20B params (~40GB), needs >=24GB.
 }
 
 
@@ -67,6 +81,48 @@ def load_sdxl_pair(spec: dict):
     return base, refiner
 
 
+def img_metrics(path: Path, ref: Path | None = None) -> dict:
+    import cv2
+    import numpy as np
+    im = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    if im is None:
+        return {}
+    gray = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+    m = {"sharpness": round(float(cv2.Laplacian(gray, cv2.CV_64F).var()), 2),
+         "contrast": round(float(gray.std()), 2)}
+    if ref is not None and Path(ref).exists():
+        from skimage.metrics import structural_similarity as ssim
+        a = cv2.cvtColor(cv2.imread(str(ref), cv2.IMREAD_COLOR), cv2.COLOR_BGR2GRAY)
+        if a.shape == gray.shape:
+            m["drift"] = round(float(ssim(a, gray, data_range=255)), 4)
+    return m
+
+
+def run_evolution_ladder(pipe, img_path: Path, prompt: str, stages: list, out: Path,
+                         seed: int) -> list:
+    """Chain img2img stages at increasing noise; record per-stage metrics."""
+    from diffusers import StableDiffusionXLImg2ImgPipeline
+    i2i = StableDiffusionXLImg2ImgPipeline(**pipe.components)
+    i2i.enable_model_cpu_offload()
+    i2i.enable_vae_slicing()
+    recs = []
+    cur = Image.open(img_path).convert("RGB")
+    prev = img_path
+    for s in stages:
+        gen = torch.Generator("cpu").manual_seed(seed)
+        t0 = time.perf_counter()
+        cur = i2i(prompt=prompt, negative_prompt=NEG, image=cur, strength=s,
+                  num_inference_steps=24, guidance_scale=5.5, generator=gen).images[0]
+        sec = round(time.perf_counter() - t0, 1)
+        p = out / f"evolve_{img_path.stem}_d{str(s).replace('.', '')}.png"
+        cur.save(p)
+        recs.append({"stage_denoise": s, "sec": sec, "file": str(p), **img_metrics(p, prev)})
+        prev = p
+        print(f"[bench] evolve d={s}: {sec}s {recs[-1]}", flush=True)
+    del i2i
+    return recs
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default="sdxl_base_refiner,dreamshaper_lightning,illustrious")
@@ -76,6 +132,8 @@ def main() -> None:
     ap.add_argument("--height", type=int, default=1216)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--only", default="", help="comma-separated prompt ids")
+    ap.add_argument("--evolve-stages", default="",
+                    help="comma noise strengths to chain from the first image, e.g. 0.05,0.10,0.15")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -127,8 +185,20 @@ def main() -> None:
             rec = {"model": mid, "prompt_id": pid, "file": str(f), "sec": sec,
                    "width": args.width, "height": args.height, "seed": args.seed,
                    "steps": spec.get("steps", args.steps), **peak_vram()}
+            try:
+                import psutil
+                rec["ram_gb"] = round(psutil.Process().memory_info().rss / 1e9, 2)
+            except Exception:
+                rec["ram_gb"] = None
             results.append(rec)
             print(f"[bench] {mid} {pid}: {sec}s {rec['peak_allocated_gb']}GB", flush=True)
+
+        if args.evolve_stages and results:
+            stages = [float(s) for s in args.evolve_stages.split(",") if s.strip()]
+            first = next(r for r in results if r["model"] == mid)
+            ladder = run_evolution_ladder(base, Path(first["file"]), prompts[first["prompt_id"]],
+                                          stages, out, args.seed)
+            results.append({"model": mid, "prompt_id": "evolve_ladder", "ladder": ladder})
 
         del base, refiner, pair
         gc.collect()

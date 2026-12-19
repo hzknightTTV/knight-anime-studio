@@ -248,6 +248,126 @@ def cmd_compare(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- quality metrics
+def image_metrics(p: Path, ref: Path | None = None) -> dict:
+    """Cheap, honest quality proxies for degradation detection (no VLM needed).
+
+    sharpness: variance of the Laplacian (focus/detail proxy)
+    contrast:  std of luminance
+    colorful:  Hasler-Susstrunk colorfulness
+    drift:     SSIM against the reference (parent) when given
+    """
+    import numpy as np
+    import cv2
+    im = cv2.imread(str(p), cv2.IMREAD_COLOR)
+    if im is None:
+        return {}
+    gray = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+    m = {"sharpness": round(float(cv2.Laplacian(gray, cv2.CV_64F).var()), 2),
+         "contrast": round(float(gray.std()), 2)}
+    b, g, r = im[:, :, 0].astype(np.float32), im[:, :, 1].astype(np.float32), im[:, :, 2].astype(np.float32)
+    rg, yb = r - g, 0.5 * (r + g) - b
+    m["colorful"] = round(float(np.sqrt(rg.std() ** 2 + yb.std() ** 2) + 0.3 * np.sqrt(rg.mean() ** 2 + yb.mean() ** 2)), 2)
+    if ref is not None and Path(ref).exists():
+        from skimage.metrics import structural_similarity as ssim
+        a = cv2.cvtColor(cv2.imread(str(ref), cv2.IMREAD_COLOR), cv2.COLOR_BGR2GRAY)
+        if a.shape == gray.shape:
+            m["drift"] = round(float(ssim(a, gray, data_range=255)), 4)
+    return m
+
+
+def is_degraded(child: dict, parent: dict, thresh: dict) -> tuple:
+    """(degraded, reasons) - cumulative degradation heuristics."""
+    reasons = []
+    if not child or not parent:
+        return False, []
+    if child.get("sharpness", 0) < parent.get("sharpness", 0) * (1 - thresh.get("sharpness_drop", 0.15)):
+        reasons.append(f"sharpness {parent.get('sharpness')} -> {child.get('sharpness')}")
+    if child.get("contrast", 0) < parent.get("contrast", 0) * (1 - thresh.get("contrast_drop", 0.25)):
+        reasons.append(f"contrast {parent.get('contrast')} -> {child.get('contrast')}")
+    if child.get("drift", 1.0) > thresh.get("drift_same", 0.995):
+        reasons.append(f"no real change (drift {child.get('drift')})")
+    return bool(reasons), reasons
+
+
+def cmd_chain(args) -> int:
+    """Adaptive master -> refine -> escalate chain, chosen by measured strength.
+
+    Stage 1 (master): highest-quality model at higher noise from the head node.
+    Stage 2..n (refine): lighter/specialized models at low noise, each checked
+      for cumulative degradation; a degraded or stalled stage escalates to the
+      stronger model once before the chain stops.
+    The full model sequence and parameters are stored on every node and can be
+    retained with save-recipe.
+    """
+    t = load_tree(args.project)
+    parent = args.parent or t["head"]
+    if not parent:
+        print("[evo] init the project first")
+        return 1
+    seq = [s.strip() for s in args.sequence.split(",") if s.strip()]
+    if not seq:
+        print("[evo] empty sequence")
+        return 1
+    thresh = {"sharpness_drop": args.max_sharpness_drop,
+              "contrast_drop": args.max_contrast_drop,
+              "drift_same": args.max_drift_same}
+    history = []
+    escalated = False
+    for i, stage in enumerate(seq):
+        model, _, d = stage.partition(":")
+        denoise = float(d) if d else (args.master_denoise if i == 0 else args.refine_denoise)
+        refiner = args.refiner if i == 0 else args.refine_refiner
+        parent_img = Path(t["nodes"][parent]["image"])
+        parent_metrics = t["nodes"][parent].get("metrics") or image_metrics(parent_img)
+        node = _evolve_one(t, parent, args, overrides={"denoise": denoise})
+        t["nodes"][node["id"]]["model"] = model
+        t["nodes"][node["id"]]["params"]["model"] = model
+        if not node["ok"]:
+            history.append({"stage": i, "model": model, "ok": False})
+            break
+        child_img = Path(node["image"])
+        m = image_metrics(child_img, parent_img)
+        t["nodes"][node["id"]]["metrics"] = m
+        degraded, reasons = is_degraded(m, parent_metrics, thresh)
+        stalled = m.get("sharpness", 0) <= parent_metrics.get("sharpness", 0) * 1.02 and \
+            m.get("drift", 0) > thresh["drift_same"] - 0.02
+        history.append({"stage": i, "model": model, "node": node["id"], "denoise": denoise,
+                        "metrics": m, "degraded": degraded, "reasons": reasons})
+        save_tree(t)
+        if (degraded or stalled) and args.escalate_model and not escalated:
+            print(f"[evo] stage {i} ({model}) degraded/stalled {reasons or '(stalled)'} -> "
+                  f"escalating to {args.escalate_model}")
+            esc = _evolve_one(t, parent, args, overrides={"denoise": max(denoise, args.refine_denoise)})
+            t["nodes"][esc["id"]]["model"] = args.escalate_model
+            t["nodes"][esc["id"]]["params"]["model"] = args.escalate_model
+            if esc["ok"]:
+                em = image_metrics(Path(esc["image"]), parent_img)
+                t["nodes"][esc["id"]]["metrics"] = em
+                edeg, ereasons = is_degraded(em, parent_metrics, thresh)
+                history.append({"stage": i, "model": args.escalate_model, "node": esc["id"],
+                                "escalation": True, "metrics": em, "degraded": edeg,
+                                "reasons": ereasons})
+                escalated = True
+                if not edeg:
+                    parent = esc["id"]
+                    save_tree(t)
+                    continue
+            break
+        if degraded:
+            break
+        parent = node["id"]
+        save_tree(t)
+    doc = {"project": args.project, "sequence": seq, "escalate_model": args.escalate_model,
+           "history": history, "final_head": t["head"]}
+    outp = project_dir(args.project) / f"chain_{int(time.time())}.json"
+    outp.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+    print(json.dumps([{k: h.get(k) for k in ("stage", "model", "node", "degraded", "escalation")}
+                       for h in history], indent=1))
+    print(f"[evo] chain record -> {outp}")
+    return 0
+
+
 def cmd_tree(args) -> int:
     t = load_tree(args.project)
     lines = []
@@ -381,6 +501,17 @@ def main() -> int:
     p = sub.add_parser("recipes"); p.set_defaults(fn=cmd_recipes)
     p = sub.add_parser("archive-search"); p.add_argument("--query", required=True)
     p.add_argument("--limit", type=int, default=10); p.set_defaults(fn=cmd_archive_search)
+    p = sub.add_parser("chain"); common(p)
+    p.add_argument("--sequence", required=True,
+                   help="model[:denoise],model[:denoise],... e.g. sdxl_base_refiner:0.5,dreamshaper_lightning:0.12")
+    p.add_argument("--escalate-model", default="sdxl_base_refiner")
+    p.add_argument("--master-denoise", type=float, default=0.45)
+    p.add_argument("--refine-denoise", type=float, default=0.12)
+    p.add_argument("--refine-refiner", type=float, default=0.0)
+    p.add_argument("--max-sharpness-drop", type=float, default=0.15)
+    p.add_argument("--max-contrast-drop", type=float, default=0.25)
+    p.add_argument("--max-drift-same", type=float, default=0.995)
+    p.set_defaults(fn=cmd_chain)
     args = ap.parse_args()
     return args.fn(args)
 
