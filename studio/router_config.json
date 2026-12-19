@@ -1,0 +1,127 @@
+{
+  "schema": "knight_anime_studio/router/1",
+  "policy": {
+    "free_only": true,
+    "paid_fallback": false,
+    "weights": {
+      "quality": 0.5,
+      "latency": 0.2,
+      "quota": 0.15,
+      "reliability": 0.15
+    }
+  },
+  "providers": {
+    "comfyui": {
+      "kind": "local",
+      "enabled": true,
+      "quality": 9.0,
+      "latency_sec": 900,
+      "capabilities": [
+        "txt2img",
+        "pose",
+        "hires",
+        "img2img"
+      ],
+      "quota": {
+        "kind": "unlimited-local"
+      },
+      "models": {
+        "pose_hires": "workflows/knight_sdxl_pose_hires_api.json",
+        "txt2img_hires": "workflows/knight_sdxl_hires_api.json"
+      }
+    },
+    "illustrious": {
+      "kind": "local",
+      "enabled": true,
+      "quality": 8.0,
+      "latency_sec": 240,
+      "capabilities": [
+        "txt2img"
+      ],
+      "quota": {
+        "kind": "unlimited-local"
+      },
+      "models": {
+        "checkpoint": "OnomaAIResearch/Illustrious-XL-v2.0"
+      }
+    },
+    "ai_horde": {
+      "kind": "cloud-free",
+      "enabled": true,
+      "quality": 6.0,
+      "latency_sec": 300,
+      "capabilities": [
+        "txt2img",
+        "img2img",
+        "controlnet"
+      ],
+      "quota": {
+        "kind": "queue",
+        "concurrent": 1
+      },
+      "models": {
+        "allow": []
+      }
+    },
+    "cloudflare": {
+      "kind": "cloud-free",
+      "enabled": true,
+      "quality": 7.5,
+      "latency_sec": 8,
+      "capabilities": [
+        "txt2img"
+      ],
+      "quota": {
+        "kind": "daily-neurons",
+        "free_per_day": 10000,
+        "used_today": 0
+      },
+      "env": [
+        "CLOUDFLARE_API_TOKEN",
+        "CLOUDFLARE_ACCOUNT_ID"
+      ],
+      "models": {
+        "default": "@cf/black-forest-labs/flux-1-schnell"
+      }
+    },
+    "nvidia_nim": {
+      "kind": "cloud-free",
+      "enabled": true,
+      "quality": 8.0,
+      "latency_sec": 12,
+      "capabilities": [
+        "txt2img"
+      ],
+      "quota": {
+        "kind": "rate-limit",
+        "free": true
+      },
+      "env": [
+        "NVIDIA_API_KEY"
+      ],
+      "models": {
+        "default": "black-forest-labs/flux.1-schnell",
+        "endpoint": "https://ai.api.nvidia.com/v1/genai/{model}"
+      }
+    },
+    "huggingface": {
+      "kind": "cloud-free",
+      "enabled": true,
+      "quality": 7.0,
+      "latency_sec": 40,
+      "capabilities": [
+        "txt2img"
+      ],
+      "quota": {
+        "kind": "rate-limit",
+        "free": true
+      },
+      "env": [
+        "HF_TOKEN"
+      ],
+      "models": {
+        "default": "black-forest-labs/FLUX.1-schnell"
+      }
+    }
+  }
+}

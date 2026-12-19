@@ -6,6 +6,7 @@
   "prompt": "masterpiece, best quality, very aesthetic, absurdres, 1boy, solo, centered, upper body, bust, front view, looking at viewer, closed mouth, calm expression, both eyes visible, chin, neck, original character, young male engineer, short silver hair, amber eyes, detailed eyes, teal flight jacket, orange scarf, goggles on neck, intricate details, soft shading, beautiful lighting, clean lineart, white background, simple background",
   "negative_prompt": "off-center, cropped face, edge, close-up, mask, covered mouth, lowres, bad anatomy, worst quality, low quality, blurry, multiple people",
   "seed": 42,
+  "composition": "any",
   "art": {
     "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\second_char\\art.png",
     "sha256": "f96c0c5091",

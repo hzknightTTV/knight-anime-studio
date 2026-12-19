@@ -34,11 +34,13 @@ PROFILES = {
 
 DEFAULT_PROMPTS = {
     "knight_operator": (
-        "1girl, original character, masterpiece, best quality, absurdres, score_9, score_8_up, "
-        "upper body, portrait, front facing, facing viewer, neutral expression, "
-        "long dark hair, scarlet hair streak, blue eyes, detailed eyes, futuristic uniform, "
-        "graphite black jacket, red accents, high collar, headset, microphone, glowing accessories, "
-        "clean lineart, cel shading, white background, simple background"
+        "masterpiece, best quality, very aesthetic, absurdres, white background, simple background, "
+        "full body, standing, whole body, head to toe, 1girl, solo, front view, looking at viewer, "
+        "adult woman, mature female, beautiful detailed face, detailed eyes, long eyelashes, "
+        "long black hair, red hair streak, heterochromia, blue eye, red eye, "
+        "futuristic armor, mechanical armor, intricate armor details, shoulder armor, armored gauntlets, "
+        "thigh armor, armored boots, red glowing accents, black and red armor, white armor plates, "
+        "glossy metal, soft shading, detailed shading, cinematic lighting, professional illustration"
     ),
     "second_char": (
         "1boy, original character, masterpiece, best quality, absurdres, score_9, score_8_up, "
@@ -205,7 +207,9 @@ def cmd_generate(args) -> None:
                 "hires": g.get("hires", 0)}
     # reject cropped characters before any expensive decomposition/rigging
     rep = char_dir(args.id) / "composition.json"
-    rc = run([VENV_PY, LAB / "scripts" / "validate_composition.py", "--input", out, "--out-json", rep])
+    expect = m.get("composition", "full-body")
+    rc = run([VENV_PY, LAB / "scripts" / "validate_composition.py", "--input", out,
+              "--expect", expect, "--out-json", rep])
     if rc != 0 and not args.allow_cropped:
         save_manifest(args.id, m)
         sys.exit("[studio] composition validation FAILED (cropped character) - see " + str(rep)
@@ -391,6 +395,14 @@ def cmd_qa(args) -> None:
     sys.exit(rc)
 
 
+def cmd_validate(args) -> None:
+    img = Path(args.image) if args.image else Path(load_manifest(args.id)["art"]["file"])
+    rep = char_dir(args.id) / "composition.json"
+    rc = run([VENV_PY, LAB / "scripts" / "validate_composition.py", "--input", img,
+              "--expect", args.expect, "--out-json", rep])
+    sys.exit(rc)
+
+
 def cmd_status(args) -> None:
     if not STUDIO.exists():
         print("[studio] no characters yet")
@@ -427,6 +439,9 @@ def main() -> None:
     p = sub.add_parser("register"); p.add_argument("id"); p.set_defaults(fn=cmd_register)
     p = sub.add_parser("serve"); p.add_argument("--port", type=int, default=8798); p.set_defaults(fn=cmd_serve)
     p = sub.add_parser("qa"); p.set_defaults(fn=cmd_qa)
+    p = sub.add_parser("validate"); p.add_argument("id"); p.add_argument("--image", default="")
+    p.add_argument("--expect", choices=["any", "full-body"], default="full-body")
+    p.set_defaults(fn=cmd_validate)
     p = sub.add_parser("status"); p.set_defaults(fn=cmd_status)
     args = ap.parse_args()
     args.fn(args)

@@ -256,3 +256,26 @@ Original task prompt: `PROMPT.md`.
 - Neural voice: Kokoro-82M via knight-voice (scripts/neural_voice.py, stage_voice.py --tts kokoro).
 - NATS job fabric: scripts/nats_jobs.py (submit/worker/results) against the HZKNIGHT NATS server.
 - Full handoff: reports/HANDOFF-2026-12-19.md.
+
+---
+
+# OVERHAUL SESSION 2026-12-19B (resumed from 816dfce)
+
+- **ComfyUI smearing root cause found**: on gfx1031 both comfy-kitchen HIP attention and
+  PyTorch SDPA produce smeared latents; `--use-split-cross-attention` is clean AND ~3x
+  faster (8.3s/it vs 26s/it at 832x1216). Launch with
+  `python scripts/comfy_client.py start --attention split`.
+- **Pose workflow repaired**: added the missing `DiffControlNetLoader.model` input,
+  switched decode to the `sdxl-vae-fp16-fix` VAE, installed the xinsir openpose ControlNet,
+  thickened the pose skeleton to match the ControlNet's training style.
+- **Composition gate v2** (`validate_composition.py --expect full-body`): margins,
+  height_frac, standing aspect, head taper and legs-narrowing checks; wired into
+  `studio.py generate` per the manifest's `composition` mode and a new `studio.py validate`.
+- **Unified image router** (`scripts/image_router.py`, `studio/router_config.json`):
+  free-only provider routing (ComfyUI, Illustrious direct, AI Horde, Cloudflare Workers AI,
+  NVIDIA NIM, Hugging Face) with capability/quality/latency/quota scoring, parallel
+  candidates, img2img reference workflow and a benchmark ledger. See `reports/ROUTER.md`.
+- **NATS fabric fixed**: the server requires a token; `nats_jobs.py` now reads
+  `NATS_URL`/`NATS_TOKEN`. Round-trip verified (submit -> worker -> results).
+- `register_stage_char.py` no longer resets tuned stage framing/voice settings.
+- Full details: `reports/OVERHAUL-2026-12-19.md`.

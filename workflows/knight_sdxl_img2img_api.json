@@ -1,0 +1,48 @@
+{
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": { "ckpt_name": "Illustrious-XL-v2.0.safetensors" }
+  },
+  "2": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "masterpiece, best quality, very aesthetic, absurdres, full body, standing, whole body, head to toe, 1girl, solo, futuristic armor, intricate details, soft shading",
+      "clip": ["1", 1]
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "lowres, bad anatomy, worst quality, low quality, blurry, multiple people, cropped, out of frame, watermark",
+      "clip": ["1", 1]
+    }
+  },
+  "4": {
+    "class_type": "LoadImage",
+    "inputs": { "image": "reference.png" }
+  },
+  "5": {
+    "class_type": "VAEEncode",
+    "inputs": { "pixels": ["4", 0], "vae": ["13", 0] }
+  },
+  "6": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 42, "steps": 28, "cfg": 5.5,
+      "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": 0.55,
+      "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["5", 0]
+    }
+  },
+  "7": {
+    "class_type": "VAEDecode",
+    "inputs": { "samples": ["6", 0], "vae": ["13", 0] }
+  },
+  "13": {
+    "class_type": "VAELoader",
+    "inputs": { "vae_name": "diffusion_pytorch_model.bin" }
+  },
+  "8": {
+    "class_type": "SaveImage",
+    "inputs": { "images": ["7", 0], "filename_prefix": "knight/img2img" }
+  }
+}

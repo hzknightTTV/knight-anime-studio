@@ -40,8 +40,8 @@ def main() -> None:
     ap.add_argument("--hip-w", type=float, default=0.055)
     ap.add_argument("--arm-angle", type=float, default=12.0, help="degrees away from the body")
     ap.add_argument("--leg-spread", type=float, default=0.05)
-    ap.add_argument("--limb-width", type=int, default=6)
-    ap.add_argument("--joint-radius", type=int, default=5)
+    ap.add_argument("--limb-width", type=int, default=12)
+    ap.add_argument("--joint-radius", type=int, default=9)
     args = ap.parse_args()
 
     W, H = args.width, args.height

@@ -31,16 +31,21 @@ def main() -> None:
 
     manifest_path = FORGE / "stage" / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    prev = next((e for e in manifest if e.get("id") == args.id), {})
     entry = {
         "id": args.id,
-        "label": args.label or args.id,
-        "labelEn": args.label or args.id,
+        "label": args.label or prev.get("label") or args.id,
+        "labelEn": args.label or prev.get("labelEn") or args.id,
         "rigManifest": False,
-        "k2d": f"./{args.id}.k2d",
-        "k2dHash": digest,
-        "zoom": 1.05,
-        "offsetY": 40,
+        # framing/voice are tuned per character (whole-body fit) - never reset them
+        "zoom": prev.get("zoom", 1.05),
+        "offsetY": prev.get("offsetY", 40),
     }
+    for k in ("voiceId", "voiceZh", "voiceEn", "mouthScale", "expressionGuide"):
+        if k in prev:
+            entry[k] = prev[k]
+    entry["k2d"] = f"./{args.id}.k2d"
+    entry["k2dHash"] = digest
     manifest = [e for e in manifest if e.get("id") != args.id]
     manifest.append(entry)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")

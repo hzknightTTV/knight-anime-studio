@@ -15,6 +15,7 @@ Examples:
 import argparse
 import asyncio
 import json
+import os
 import socket
 import subprocess
 import time
@@ -31,7 +32,7 @@ SUBJ_RESULTS = "knight.anime.results"
 
 
 async def submit(args) -> None:
-    nc = await nats.connect(args.server)
+    nc = await nats.connect(args.server, token=args.token or None)
     job = {"id": uuid.uuid4().hex[:12], "cmd": args.cmd, "submitted": time.time(),
            "host": socket.gethostname()}
     await nc.publish(SUBJ_JOBS, json.dumps(job).encode())
@@ -41,7 +42,7 @@ async def submit(args) -> None:
 
 
 async def worker(args) -> None:
-    nc = await nats.connect(args.server)
+    nc = await nats.connect(args.server, token=args.token or None)
     done = asyncio.Event()
     ran = 0
 
@@ -74,7 +75,7 @@ async def worker(args) -> None:
 
 
 async def results(args) -> None:
-    nc = await nats.connect(args.server)
+    nc = await nats.connect(args.server, token=args.token or None)
     sub = await nc.subscribe(SUBJ_RESULTS)
     print(f"[results] waiting for {args.count} result(s)", flush=True)
     for _ in range(args.count):
@@ -85,7 +86,8 @@ async def results(args) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--server", default="nats://127.0.0.1:4222")
+    ap.add_argument("--server", default=os.environ.get("NATS_URL", "nats://127.0.0.1:4222"))
+    ap.add_argument("--token", default=os.environ.get("NATS_TOKEN", ""))
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("submit"); p.add_argument("--cmd", required=True)
     p.set_defaults(fn=submit)

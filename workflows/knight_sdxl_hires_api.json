@@ -6,14 +6,14 @@
   "2": {
     "class_type": "CLIPTextEncode",
     "inputs": {
-      "text": "masterpiece, best quality, very aesthetic, absurdres, white background, simple background, full body, standing, whole body, head to toe, 1girl, solo, front view, looking at viewer, mature female, beautiful face, detailed eyes, eyelashes, glossy lips, black hair, red hair streak, heterochromia, blue eye, red eye, futuristic armor bodysuit, red accents, armored boots, soft shading, intricate details, cinematic lighting, professional illustration",
+      "text": "masterpiece, best quality, very aesthetic, absurdres, white background, simple background, full body, standing, whole body, head to toe, 1girl, solo, front view, looking at viewer, adult woman, mature female, beautiful detailed face, detailed eyes, long eyelashes, black hair, long hair, red hair streak, heterochromia, blue eye, red eye, futuristic armor, mechanical armor, intricate armor details, shoulder armor, armored gauntlets, thigh armor, armored boots, red glowing accents, black and red armor, white armor plates, glossy metal, soft shading, detailed shading, cinematic lighting, professional illustration, highly detailed",
       "clip": ["1", 1]
     }
   },
   "3": {
     "class_type": "CLIPTextEncode",
     "inputs": {
-      "text": "lowres, bad anatomy, bad hands, worst quality, low quality, blurry, multiple people, cropped, out of frame, close-up, upper body, portrait, mask, covered mouth",
+      "text": "lowres, bad anatomy, bad hands, worst quality, low quality, blurry, multiple people, cropped, out of frame, cut off, close-up, upper body, portrait, head only, legs only, missing head, missing legs, missing feet, extra limbs, watermark, signature, mask, covered mouth",
       "clip": ["1", 1]
     }
   },

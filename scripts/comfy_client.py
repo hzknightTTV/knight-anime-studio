@@ -38,8 +38,12 @@ def http_json(path: str, payload: dict | None = None, timeout: int = 60):
             return json.loads(r.read().decode("utf-8"))
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
                                  headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")
+        raise RuntimeError(f"HTTP {e.code} from {path}: {body[:2000]}") from None
 
 
 def is_up() -> bool:
@@ -61,7 +65,17 @@ def cmd_start(args) -> int:
     env["MIOPEN_FIND_MODE"] = "FAST"  # gfx1031: exhaustive MIOpen search is slow/fault-prone
     env["PYTHONUNBUFFERED"] = "1"
     flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-    subprocess.Popen([str(COMFY_PY), "main.py", "--listen", "127.0.0.1", "--port", "8188"],
+    # --use-pytorch-cross-attention: comfy-kitchen HIP attention kernels smear on
+    # gfx1031 (verified via cand/comfy_99.png); PyTorch SDPA is the correct path.
+    attn = {"pytorch": "--use-pytorch-cross-attention",
+            "split": "--use-split-cross-attention",
+            "quad": "--use-quad-cross-attention",
+            "subquadratic": "--use-sub-quadratic",
+            "": "--use-pytorch-cross-attention"}[args.attention]
+    cmd = [str(COMFY_PY), "main.py", "--listen", "127.0.0.1", "--port", "8188"]
+    if attn:
+        cmd.append(attn)
+    subprocess.Popen(cmd,
                      cwd=str(COMFY), env=env, stdout=f, stderr=subprocess.STDOUT,
                      creationflags=flags, close_fds=True)
     print(f"[comfy] starting (MIOPEN_FIND_MODE=FAST), log: {log}")
@@ -176,7 +190,8 @@ def cmd_import(args) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("start"); p.set_defaults(fn=cmd_start)
+    p = sub.add_parser("start"); p.add_argument("--attention", default="pytorch",
+        choices=["pytorch", "split", "quad", "subquadratic"]); p.set_defaults(fn=cmd_start)
     p = sub.add_parser("status"); p.set_defaults(fn=cmd_status)
     p = sub.add_parser("run"); p.add_argument("--workflow", required=True)
     p.add_argument("--set", action="append", default=[]); p.add_argument("--out", default="")
