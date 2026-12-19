@@ -24,6 +24,29 @@ fast); the structural split is where the gain is.
 - `scripts/nats_bridge.py` (nats-py, installed into ALONSO env-cuda via base-python pip `--target`): bridges `knight.anime.decompose.jobs` -> durable `*.job.json` on ALONSO and `*.result.json` -> `knight.anime.decompose.results`. Live round-trip verified over Tailscale (job reached ALONSO, synthetic result came back to a `--wait` client) - no held SSH session and no GPU involved.
 - NATS is reachable from ALONSO (TCP 4222 to 100.100.107.71); the token lives in `C:\Users\1\.knight\nats.token` (never printed) and `C:\Users\hzknight\.config\opencode\knight-nats.token` on HZKNIGHT.
 
+## Two-GPU parallel head pass (2026-12-19) - does not fit the 4060
+
+- Attempted full(2060) || head(4060, group offload, 768 head inference): the head child OOMs
+  at model load - "GPU 0 has a total capacity of 8.00 GiB ... 7.02 GiB allocated" while
+  another process holds ~1.6 GiB on the 4060. The parent full pass alone ran 160-168 s.
+  Even with group offload and 768 inference resolution the head pipeline does not fit in the
+  free ~6.4 GiB; the 4060 is only usable for genuinely small workloads (SDXL refine, depth).
+- Operational fixes found on the way: two workers silently shared the queue and starved VRAM
+  (exclusive worker.lock added), the warm worker's own residency blocked every queued job
+  (pre-flight now only gates a cold worker), and a Start-Process child dies with its SSH
+  session (workers are launched via scheduled task or a held session).
+
+## Stage white veil over the legs (2026-12-19)
+
+- The .k2d bundle is correct: static composite vs source aspect 0.543 both, width-profile
+  corr 0.9995, render QA PASS, legs region 81% covered, no detached components.
+- The white skirt-like veil in the stage was ruled out against: wind, lantern, all 8 styles,
+  cloth simulation, the 下装 layer, back hair, every other body layer (individually and
+  combined), backShellZ, expressions. It persists when layers are hidden one by one, so it is
+  a renderer silhouette/material pass, not a character layer; it also appears on V3.
+- backShellZ [-0.14,-0.26] -> [0,0] gives a partial visual improvement (kept; old bundle at
+  knight_operator_v4.k2d.pre_backshell). Root cause in the stage renderer remains open.
+
 ## Render-level character QA (2026-12-19)
 
 - New `scripts/render_k2d.py` (composites a bundle's textures with opacity/visibility) and
