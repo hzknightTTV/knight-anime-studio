@@ -92,6 +92,36 @@ DEFAULT_CONFIG = {
                            "environment": 8, "creature": 8.5, "character_concept": 7.5},
             "workflows": {"lightning": "workflows/dreamshaper_lightning_api.json"},
         },
+        "crystal_clear_xl": {
+            "provider": "comfyui", "family": "sdxl", "quality": 7.8,
+            "strengths": {"gothic_horror": 7.5, "dark_fantasy": 7.5, "architecture": 8,
+                           "environment": 8, "creature": 7.5, "character_concept": 7.5},
+        },
+        "animagine_xl4": {
+            "provider": "comfyui", "family": "sdxl", "quality": 8.2,
+            "strengths": {"character_concept": 8.5, "anime": 9, "creature": 6.5,
+                           "gothic_horror": 5.5, "dark_fantasy": 6.5, "architecture": 5,
+                           "environment": 5.5},
+        },
+        "pony_xl_v6": {
+            "provider": "comfyui", "family": "sdxl", "quality": 7.8,
+            "strengths": {"character_concept": 8, "anime": 8.5, "creature": 7,
+                           "gothic_horror": 6, "dark_fantasy": 7, "architecture": 5,
+                           "environment": 5.5},
+        },
+        "noobai_xl": {
+            "provider": "comfyui", "family": "sdxl", "quality": 8.3,
+            "license": "FAIPL non-commercial - benchmark only",
+            "strengths": {"character_concept": 8.5, "anime": 9.5, "creature": 6.5,
+                           "gothic_horror": 5.5, "dark_fantasy": 6.5, "architecture": 5,
+                           "environment": 5.5},
+        },
+        "real_cartoon_xl_v4": {
+            "provider": "comfyui", "family": "sdxl", "quality": 7.6,
+            "strengths": {"character_concept": 8, "anime": 8, "creature": 7,
+                           "gothic_horror": 6, "dark_fantasy": 6.5, "architecture": 5.5,
+                           "environment": 6},
+        },
     },
     "providers": {
         "comfyui": {
