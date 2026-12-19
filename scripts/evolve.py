@@ -96,7 +96,8 @@ def new_node(t: dict, parent: str | None) -> str:
 
 # ---------------------------------------------------------------- providers
 def run_alonso(img: Path, out: Path, args) -> dict:
-    """SSH-dispatch to ALONSO's CUDA env (2060 = device 1)."""
+    """SSH-dispatch to ALONSO's CUDA env (GPU via KNIGHT_EVOLVE_GPU, default 2060=1)."""
+    gpu = os.environ.get("KNIGHT_EVOLVE_GPU", "1")
     rdir = f"{ALONSO_LAB}/studio/_evolve".replace("\\", "/")
     mk = (f"New-Item -ItemType Directory -Force -Path '{rdir}/in','{rdir}/out' | Out-Null\n"
           "Write-Output MK_OK\n")
@@ -106,22 +107,19 @@ def run_alonso(img: Path, out: Path, args) -> dict:
     subprocess.run(["scp", "-q", str(LAB / "scripts" / "evolve_gen_alonso.py"),
                     f"{ALONSO}:{ALONSO_LAB}/{script.replace('/', chr(92))}"], timeout=120)
     subprocess.run(["scp", "-q", str(img), f"{ALONSO}:{rdir}/in/{img.name}"], timeout=300)
-    params = json.dumps({"prompt": args.prompt, "negative": args.negative,
-                         "denoise": args.denoise, "refiner": args.refiner, "cfg": args.cfg,
-                         "seed": args.seed, "model": args.model,
-                         "steps": args.steps}).replace('"', '\\"')
-    ps = f"""
-$ErrorActionPreference='Continue'
-Set-Location {ALONSO_LAB}
-$env:CUDA_VISIBLE_DEVICES='1'
-$env:PYTHONUNBUFFERED='1'
-& env-cuda\\Scripts\\python.exe {script} --input {rdir}/in/{img.name} --out {rdir}/out/{out.name} --params "{params}"
-Write-Output "REMOTE_EXIT=$LASTEXITCODE"
-"""
-    r = subprocess.run(["ssh", ALONSO, "powershell -NoProfile -Command -"],
-                       input=ps, capture_output=True, text=True, timeout=3600)
+    params_doc = {"prompt": args.prompt, "negative": args.negative,
+                  "denoise": args.denoise, "refiner": args.refiner, "cfg": args.cfg,
+                  "seed": args.seed, "model": args.model, "steps": args.steps}
+    params_file = out.with_name(out.stem + "_params.json")
+    params_file.write_text(json.dumps(params_doc), encoding="utf-8")
+    subprocess.run(["scp", "-q", str(params_file), f"{ALONSO}:{rdir}/in/{params_file.name}"], timeout=120)
+    remote = (f"cd {ALONSO_LAB} && set CUDA_VISIBLE_DEVICES={gpu} && set PYTHONUNBUFFERED=1 && "
+              f"env-cuda\\Scripts\\python.exe scripts\\evolve_gen_alonso.py "
+              f"--input {rdir}/in/{img.name} --out {rdir}/out/{out.name} "
+              f"--params-file {rdir}/in/{params_file.name}")
+    r = subprocess.run(["ssh", ALONSO, remote], capture_output=True, text=True, timeout=3600)
     tail = "\n".join((r.stdout or "").splitlines()[-8:])
-    if "REMOTE_EXIT=0" not in (r.stdout or ""):
+    if r.returncode != 0:
         return {"ok": False, "tail": tail + "\n" + (r.stderr or "")[-400:]}
     out.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["scp", "-q", f"{ALONSO}:{rdir}/out/{out.name}", str(out)], timeout=300)
@@ -187,7 +185,7 @@ def _evolve_one(t: dict, parent: str, args, overrides: dict | None = None) -> di
     save_tree(t)
     print(f"[evo] {nid} <- {parent} ok={r['ok']} {node['sec']}s denoise={denoise} "
           f"refiner={refiner} seed={seed}")
-    for line in (r.get("tail") or [])[-3:]:
+    for line in str(r.get("tail") or "").splitlines()[-6:]:
         print("   ", line)
     return node
 

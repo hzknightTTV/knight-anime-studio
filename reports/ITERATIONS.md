@@ -3,8 +3,26 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
-## Visual QA system (new 2026-12-19)
+## SDXL face-texture refinement (WORKS - 2026-12-19)
 
+First recipe that produced a verified improvement on the face texture:
+SDXL 1.0 Base+Refiner img2img, **denoise 0.28, refiner share 0.3, cfg 5.5, 28 steps,
+seed 42, plain string prompts** (weighted embeddings are opt-in and currently break
+on the ALONSO diffusers stack - use ComfyUI for native weights).
+Measured on the RTX 2060: load 7s (warm), generation 20s, peak VRAM 5.0GB.
+Result: cleaner shading, sharper eyes, smoother hair, identity preserved
+(n001 -> n008 in the operator_face_evo project).
+Applied via `scripts/face_refine.py` into the head face layer (alpha kept,
+`.orig` backup) and rebuilt into the rig.
+
+Gotchas recorded:
+- `encode_prompt` with a CUDA input tensor while text encoders sit on CPU raises
+  "invalid device ordinal" (async, misleading) - encode explicitly on CPU.
+- embedding interpolation with hand-concatenated CLIP-L+G embeds trips a UNet
+  attention shape error on this stack - keep weights to the ComfyUI provider.
+- `\"` is not a PowerShell escape: pass JSON params as files, never inline.
+
+## Visual QA system (new 2026-12-19)
 `scripts/visual_qa.py` runs deterministic defect detection on actual pixels:
 facial layering geometry, mouth-cavity containment, alpha hygiene (border
 slivers, bright halos on hair), and source-preserving composite fidelity (MAE/SSIM).

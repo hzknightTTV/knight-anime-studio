@@ -35,18 +35,40 @@ def parse_weights(text: str):
     return [(m.group(1).strip(), float(m.group(2))) for m in W_RE.finditer(text or "")]
 
 
+def _encode(pipe, text: str):
+    """SDXL prompt encoding done explicitly (encode_prompt misbehaves on this stack).
+
+    CLIP-L penultimate hidden state + CLIP-G penultimate hidden state concatenated,
+    pooled embedding from CLIP-G - the standard SDXL recipe - entirely on CPU.
+    """
+    tok1, tok2 = pipe.tokenizer, pipe.tokenizer_2
+    te1, te2 = pipe.text_encoder, pipe.text_encoder_2
+    ids1 = tok1(text, padding="max_length", max_length=tok1.model_max_length,
+                truncation=True, return_tensors="pt").input_ids
+    ids2 = tok2(text, padding="max_length", max_length=tok2.model_max_length,
+                truncation=True, return_tensors="pt").input_ids
+    with torch.no_grad():
+        e1 = te1(ids1, output_hidden_states=True).hidden_states[-2]
+        o2 = te2(ids2, output_hidden_states=True)
+        e2, pooled = o2.hidden_states[-2], o2[0]
+    return torch.cat([e1, e2], dim=-1), pooled
+
+
 def weighted_embed(pipe, prompt: str, device):
-    """Approximate weighted prompt: base embedding plus (w-1) * phrase embedding."""
+    """Approximate weighted prompt: base embedding plus (w-1) * phrase embedding.
+
+    Encoding runs on CPU (text encoders live there in this stack), then the
+    embeddings move to the generation device.
+    """
     base = strip_weights(prompt) or ""
-    emb, _, pooled, _ = pipe.encode_prompt(
-        base, device, 1, do_classifier_free_guidance=False)
+    emb, pooled = _encode(pipe, base)
     for phrase, w in parse_weights(prompt):
         if abs(w - 1.0) < 1e-3 or not phrase:
             continue
-        e2, _, p2, _ = pipe.encode_prompt(phrase, device, 1, do_classifier_free_guidance=False)
+        e2, p2 = _encode(pipe, phrase)
         emb = emb + (w - 1.0) * e2
         pooled = pooled + (w - 1.0) * p2
-    return emb, pooled
+    return emb.to(device), pooled.to(device)
 
 
 def load_single(repo: str):
@@ -84,18 +106,15 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--params", required=True)
+    ap.add_argument("--params", default="", help="inline JSON")
+    ap.add_argument("--params-file", default="", help="JSON file (avoids shell quoting)")
     args = ap.parse_args()
-    p = json.loads(args.params)
+    p = json.loads(args.params) if args.params else json.loads(Path(args.params_file).read_text(encoding="utf-8"))
 
     torch.cuda.reset_peak_memory_stats()
     t0 = time.perf_counter()
     loader = MODELS[p.get("model", "sdxl_base_refiner")]
     pipe, refiner = loader()
-    for x in (pipe, refiner):
-        if x is not None:
-            x.enable_model_cpu_offload()
-            x.enable_vae_slicing()
     load_sec = time.perf_counter() - t0
 
     im = Image.open(args.input).convert("RGB")
@@ -104,28 +123,38 @@ def main() -> None:
     h = (im.height // 64) * 64 or im.height
     im = im.resize((w, h), Image.Resampling.LANCZOS)
 
+    # encode prompts BEFORE offloading: manual encode_prompt is not offload-aware
     device = "cuda"
     gen = torch.Generator("cpu").manual_seed(int(p.get("seed", 42)))
-    pos, ppool = weighted_embed(pipe, p.get("prompt", ""), device)
-    neg, npool = weighted_embed(pipe, p.get("negative", ""), device)
+    weight_mode = p.get("weight_mode", "plain")
+    if weight_mode == "embed":
+        pos, ppool = weighted_embed(pipe, p.get("prompt", ""), device)
+        neg, npool = weighted_embed(pipe, p.get("negative", ""), device)
+        text_kwargs = {"prompt_embeds": pos, "pooled_prompt_embeds": ppool,
+                       "negative_prompt_embeds": neg, "negative_pooled_prompt_embeds": npool}
+    else:
+        # plain strings: weights are stripped; diffusers has no native A1111 weighting
+        text_kwargs = {"prompt": strip_weights(p.get("prompt", "")),
+                       "negative_prompt": strip_weights(p.get("negative", ""))}
+    for x in (pipe, refiner):
+        if x is not None:
+            x.enable_model_cpu_offload()
+            x.enable_vae_slicing()
     steps = int(p.get("steps", 24))
     denoise = float(p.get("denoise", 0.10))
     refiner_share = float(p.get("refiner", 0.0)) if refiner is not None else 0.0
 
     t1 = time.perf_counter()
     if refiner is not None and refiner_share > 0:
-        lat = pipe(image=im, prompt_embeds=pos, pooled_prompt_embeds=ppool,
-                   negative_prompt_embeds=neg, negative_pooled_prompt_embeds=npool,
+        lat = pipe(image=im, **text_kwargs,
                    num_inference_steps=steps, strength=denoise,
                    denoising_end=1.0 - refiner_share, output_type="latent",
                    guidance_scale=float(p.get("cfg", 5.5)), generator=gen).images
-        img = refiner(image=lat, prompt_embeds=pos, pooled_prompt_embeds=ppool,
-                      negative_prompt_embeds=neg, negative_pooled_prompt_embeds=npool,
+        img = refiner(image=lat, **text_kwargs,
                       num_inference_steps=steps, denoising_start=1.0 - refiner_share,
                       guidance_scale=float(p.get("cfg", 5.5)), generator=gen).images[0]
     else:
-        img = pipe(image=im, prompt_embeds=pos, pooled_prompt_embeds=ppool,
-                   negative_prompt_embeds=neg, negative_pooled_prompt_embeds=npool,
+        img = pipe(image=im, **text_kwargs,
                    num_inference_steps=steps, strength=denoise,
                    guidance_scale=float(p.get("cfg", 5.5)), generator=gen).images[0]
     gen_sec = time.perf_counter() - t1
