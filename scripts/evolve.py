@@ -109,7 +109,8 @@ def run_alonso(img: Path, out: Path, args) -> dict:
     subprocess.run(["scp", "-q", str(img), f"{ALONSO}:{rdir}/in/{img.name}"], timeout=300)
     params_doc = {"prompt": args.prompt, "negative": args.negative,
                   "denoise": args.denoise, "refiner": args.refiner, "cfg": args.cfg,
-                  "seed": args.seed, "model": args.model, "steps": args.steps}
+                  "seed": args.seed, "model": args.model, "steps": args.steps,
+                  "weight_mode": getattr(args, "weight_mode", "plain")}
     params_file = out.with_name(out.stem + "_params.json")
     params_file.write_text(json.dumps(params_doc), encoding="utf-8")
     subprocess.run(["scp", "-q", str(params_file), f"{ALONSO}:{rdir}/in/{params_file.name}"], timeout=120)
@@ -366,6 +367,64 @@ def cmd_chain(args) -> int:
     return 0
 
 
+def cmd_auto(args) -> int:
+    """Generate variants, measure them, keep the best - automated refinement loop.
+
+    Variants vary one axis (denoise/refiner/model). Each child is scored with
+    image metrics against the parent:
+      detail   = sharpness gain weighted by change (drift)
+      identity = closeness to the parent (drift)
+      balanced = geometric mean of the two
+    The best-scoring child becomes the new head; the ranking is saved as a recipe.
+    """
+    t = load_tree(args.project)
+    parent = args.parent or t["head"]
+    if not parent:
+        print("[evo] init first")
+        return 1
+    parent_img = Path(t["nodes"][parent]["image"])
+    pm = t["nodes"][parent].get("metrics") or image_metrics(parent_img)
+    variants = []
+    for v in [x.strip() for x in args.values.split(",") if x.strip()]:
+        ov = {args.axis: float(v)}
+        if args.axis == "model":
+            ov = {}
+        node = _evolve_one(t, parent, args, overrides=ov if args.axis != "model" else {})
+        if args.axis == "model":
+            t["nodes"][node["id"]]["params"]["model"] = v
+        if not node["ok"]:
+            variants.append({"node": node["id"], "value": v, "ok": False})
+            continue
+        m = image_metrics(Path(node["image"]), parent_img)
+        t["nodes"][node["id"]]["metrics"] = m
+        sg = max(0.0, m.get("sharpness", 0) - pm.get("sharpness", 0)) / max(1e-3, pm.get("sharpness", 1))
+        drift = m.get("drift", 0.0)
+        detail = (sg + 0.05) * (0.5 + 0.5 * drift)
+        identity = drift
+        balanced = ((sg + 0.05) * drift) ** 0.5
+        score = {"detail": detail, "identity": identity, "balanced": balanced}[args.objective]
+        variants.append({"node": node["id"], "value": v, "ok": True, "score": round(score, 4),
+                         "sharpness": m.get("sharpness"), "drift": drift, "sec": node["sec"]})
+        save_tree(t)
+    ok = [v for v in variants if v.get("ok")]
+    variants.sort(key=lambda v: -v.get("score", -1))
+    print(f"[evo] objective={args.objective} ranking:")
+    for v in variants:
+        print("  ", v)
+    if ok:
+        best = ok[0]
+        t["head"] = best["node"]
+        save_tree(t)
+        print(f"[evo] head -> {best['node']} ({args.axis}={best['value']}, score {best['score']})")
+    rec = {"project": args.project, "parent": parent, "axis": args.axis,
+           "objective": args.objective, "variants": variants,
+           "best": t["head"], "when": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    outp = project_dir(args.project) / f"auto_{int(time.time())}.json"
+    outp.write_text(json.dumps(rec, indent=2), encoding="utf-8")
+    print(f"[evo] record -> {outp}")
+    return 0 if ok else 1
+
+
 def cmd_tree(args) -> int:
     t = load_tree(args.project)
     lines = []
@@ -478,6 +537,9 @@ def main() -> int:
         p.add_argument("--seed", type=int, default=42)
         p.add_argument("--steps", type=int, default=24)
         p.add_argument("--provider", default="alonso", choices=["alonso", "comfyui"])
+        p.add_argument("--weight-mode", default="plain", choices=["plain", "compel", "embed"],
+                       help="prompt weighting: plain strips weights, compel is native A1111-style, "
+                            "embed is the experimental embedding-interpolation path")
         if with_model:
             p.add_argument("--model", default="sdxl_base_refiner")
 

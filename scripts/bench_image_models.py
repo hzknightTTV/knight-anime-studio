@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import torch
+from PIL import Image
 
 PROMPTS = {
     "gothic_horror": "gothic horror cathedral, twisted gargoyles, fog, moonlight through broken stained glass, dread atmosphere, masterpiece, highly detailed",

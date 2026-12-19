@@ -35,6 +35,51 @@ def parse_weights(text: str):
     return [(m.group(1).strip(), float(m.group(2))) for m in W_RE.finditer(text or "")]
 
 
+def a1111_to_compel(text: str) -> str:
+    """Translate A1111 '(phrase:w)' into Compel's '(phrase)w' syntax.
+
+    Measured on compel 2.6: '(x:1.7)' is parsed as literal text 'x:1 . 7' and has
+    NO conditioning effect, while '(x)1.7' is parsed as a weighted fragment.
+    Negative weights cannot be represented - they are dropped WITH a warning.
+    """
+    def repl(m):
+        phrase, w = m.group(1).strip(), float(m.group(2))
+        if w < 0:
+            print(f"[evo-gen] WARNING: negative weight ({phrase}:{w}) is not representable "
+                  f"in Compel - phrase dropped from this prompt", flush=True)
+            return ""
+        if w == 0:
+            w = 0.05
+        return f"({phrase}){w}"
+    prev = None
+    t = text or ""
+    while prev != t:
+        prev = t
+        t = W_RE.sub(repl, t)
+    return t
+
+
+def compel_embed(pipe, prompt: str, device):
+    """A1111-style weighted prompt via Compel on SDXL's dual text encoders.
+
+    Returns (prompt_embeds, pooled_embeds) and reports a conditioning signature
+    so weighting can be VERIFIED (not just 'it ran').
+    """
+    from compel import Compel, ReturnedEmbeddingsType
+    compel = Compel(
+        tokenizer=[pipe.tokenizer, pipe.tokenizer_2],
+        text_encoder=[pipe.text_encoder, pipe.text_encoder_2],
+        returned_embeddings_type=ReturnedEmbeddingsType.PENULTIMATE_HIDDEN_STATES_NON_NORMALIZED,
+        requires_pooled=[False, True],
+        truncate_long_prompts=True,
+    )
+    emb, pooled = compel(a1111_to_compel(prompt))
+    sig = float(emb.float().abs().mean())
+    print(f"[evo-gen] compel conditioning: emb_mean_abs={sig:.4f} "
+          f"pooled_mean_abs={float(pooled.float().abs().mean()):.4f}", flush=True)
+    return emb.to(device), pooled.to(device)
+
+
 def _encode(pipe, text: str):
     """SDXL prompt encoding done explicitly (encode_prompt misbehaves on this stack).
 
@@ -127,7 +172,12 @@ def main() -> None:
     device = "cuda"
     gen = torch.Generator("cpu").manual_seed(int(p.get("seed", 42)))
     weight_mode = p.get("weight_mode", "plain")
-    if weight_mode == "embed":
+    if weight_mode == "compel":
+        pos, ppool = compel_embed(pipe, p.get("prompt", ""), device)
+        neg, npool = compel_embed(pipe, p.get("negative", ""), device)
+        text_kwargs = {"prompt_embeds": pos, "pooled_prompt_embeds": ppool,
+                       "negative_prompt_embeds": neg, "negative_pooled_prompt_embeds": npool}
+    elif weight_mode == "embed":
         pos, ppool = weighted_embed(pipe, p.get("prompt", ""), device)
         neg, npool = weighted_embed(pipe, p.get("negative", ""), device)
         text_kwargs = {"prompt_embeds": pos, "pooled_prompt_embeds": ppool,
@@ -150,7 +200,11 @@ def main() -> None:
                    num_inference_steps=steps, strength=denoise,
                    denoising_end=1.0 - refiner_share, output_type="latent",
                    guidance_scale=float(p.get("cfg", 5.5)), generator=gen).images
-        img = refiner(image=lat, **text_kwargs,
+        # the refiner pipeline on this stack rejects prompt_embeds - give it strings
+        ref_kwargs = ({"prompt": strip_weights(p.get("prompt", "")),
+                        "negative_prompt": strip_weights(p.get("negative", ""))}
+                       if "prompt_embeds" in text_kwargs else text_kwargs)
+        img = refiner(image=lat, **ref_kwargs,
                       num_inference_steps=steps, denoising_start=1.0 - refiner_share,
                       guidance_scale=float(p.get("cfg", 5.5)), generator=gen).images[0]
     else:
