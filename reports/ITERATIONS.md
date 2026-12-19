@@ -134,6 +134,9 @@ ComfyUI ROCm does the same SDXL resolution in ~32s.
 | Kokoro af_heart + LPC visemes | Natural 4s line, lip-sync track | DEFAULT |
 | SAPI | Robotic | Fallback only |
 | Stage zoom 0.95 / offsetY 0 | Whole body visible in frame | CURRENT |
+| k2d-live gate, operator sha 0b8100d535 | Mouth-center disagreement and rest-chin failures resolved; 1 defect left: yaw envelope ±2.8° | IMPROVED |
+| Interactive stage check | Voice playback visibly opens the mouth with the caption (lip sync); pointer top-right/bottom-left moves the head, body and hair silhouette | PASS |
+| Expression sheet v2 | Armor layers composited over the face; the v1 sheet was correct | DEFECT - v2 discarded, investigate layer ordering |
 
 ## Infrastructure
 

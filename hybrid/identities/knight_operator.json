@@ -1,0 +1,227 @@
+{
+  "schema": "knight_hybrid/identity/1",
+  "id": "knight_operator",
+  "label": "KNIGHT Operator",
+  "version": 3,
+  "2d": {
+    "studio_manifest": "studio\\knight_operator\\character.json",
+    "source_art": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png",
+    "matte": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\rgba.png",
+    "layers_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\full\\knight_operator",
+    "layers_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\head\\knight_operator",
+    "rig_k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
+    "rig_sha": "0b8100d535",
+    "stage": "http://127.0.0.1:8798/stage/?char=knight_operator",
+    "expressions": {
+      "expression_sheet": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\expressions\\expression_sheet.png",
+      "eyes_closed": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\expressions\\eyes_closed.png",
+      "eyes_half": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\expressions\\eyes_half.png",
+      "eyes_open": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\expressions\\eyes_open.png",
+      "mouth_open": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\expressions\\mouth_open.png",
+      "mouth_smile": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\expressions\\mouth_smile.png"
+    },
+    "silhouette": {
+      "bbox": [
+        252,
+        20,
+        779,
+        1005
+      ],
+      "height_px": 986,
+      "width_px": 528,
+      "shoulder_row": 466,
+      "waist_row": 687,
+      "head_frac": 0.16,
+      "shoulder_frac": 0.452,
+      "waist_frac": 0.676,
+      "hip_frac": 0.63,
+      "max_span_frac": 0.535
+    }
+  },
+  "3d": {
+    "engine": "sculta",
+    "spec": "",
+    "glb": "",
+    "blend": "",
+    "renders": {},
+    "joints": {},
+    "articulation": {}
+  },
+  "mappings": {
+    "retarget": {
+      "head_yaw": {
+        "live2d": "ParamAngleX",
+        "bone3d": "head",
+        "axis": "Z",
+        "range2d": [
+          -30,
+          30
+        ],
+        "range3d": [
+          -45,
+          45
+        ]
+      },
+      "head_pitch": {
+        "live2d": "ParamAngleY",
+        "bone3d": "head",
+        "axis": "X",
+        "range2d": [
+          -30,
+          30
+        ],
+        "range3d": [
+          -25,
+          25
+        ]
+      },
+      "head_roll": {
+        "live2d": "ParamAngleZ",
+        "bone3d": "head",
+        "axis": "Y",
+        "range2d": [
+          -30,
+          30
+        ],
+        "range3d": [
+          -20,
+          20
+        ]
+      },
+      "body_yaw": {
+        "live2d": "ParamBodyAngleX",
+        "bone3d": "spine",
+        "axis": "Z",
+        "range2d": [
+          -10,
+          10
+        ],
+        "range3d": [
+          -12,
+          12
+        ]
+      },
+      "eye_blink_l": {
+        "live2d": "ParamEyeLOpen",
+        "morph3d": "eyes_closed",
+        "range2d": [
+          0,
+          1
+        ],
+        "range3d": [
+          0,
+          1
+        ]
+      },
+      "eye_blink_r": {
+        "live2d": "ParamEyeROpen",
+        "morph3d": "eyes_closed",
+        "range2d": [
+          0,
+          1
+        ],
+        "range3d": [
+          0,
+          1
+        ]
+      },
+      "mouth_open": {
+        "live2d": "ParamMouthOpenY",
+        "morph3d": "mouth_open",
+        "range2d": [
+          0,
+          1
+        ],
+        "range3d": [
+          0,
+          1
+        ]
+      },
+      "arm_l": {
+        "live2d": "ParamArmLA",
+        "bone3d": "upper_arm.L",
+        "axis": "X",
+        "range2d": [
+          -10,
+          10
+        ],
+        "range3d": [
+          -60,
+          60
+        ]
+      },
+      "arm_r": {
+        "live2d": "ParamArmRA",
+        "bone3d": "upper_arm.R",
+        "axis": "X",
+        "range2d": [
+          -10,
+          10
+        ],
+        "range3d": [
+          -60,
+          60
+        ]
+      }
+    },
+    "expressions": {
+      "eyes_open": {
+        "live2d": [
+          "ParamEyeLOpen",
+          "ParamEyeROpen"
+        ],
+        "morph3d": "eyes_open"
+      },
+      "eyes_half": {
+        "live2d": [
+          "ParamEyeLOpen",
+          "ParamEyeROpen"
+        ],
+        "morph3d": "eyes_half"
+      },
+      "eyes_closed": {
+        "live2d": [
+          "ParamEyeLOpen",
+          "ParamEyeROpen"
+        ],
+        "morph3d": "eyes_closed"
+      },
+      "mouth_open": {
+        "live2d": [
+          "ParamMouthOpenY"
+        ],
+        "morph3d": "mouth_open"
+      },
+      "mouth_smile": {
+        "live2d": [
+          "ParamMouthForm"
+        ],
+        "morph3d": "mouth_smile"
+      }
+    }
+  },
+  "materials": [],
+  "recipes": [],
+  "versions": [
+    {
+      "version": 1,
+      "when": "2026-12-19T11:09:04",
+      "changes": "identity initialised from the 2D studio manifest"
+    },
+    {
+      "version": 2,
+      "when": "2026-12-19T11:09:04",
+      "changes": "silhouette proportions measured (2D -> 3D)"
+    },
+    {
+      "version": 3,
+      "when": "2026-12-19T11:09:05",
+      "changes": "retarget + expression mappings refreshed"
+    }
+  ],
+  "provenance": {
+    "grijalva_asset_id": null,
+    "evidence": "local-equivalent"
+  },
+  "updated": "2026-12-19T11:09:05"
+}
