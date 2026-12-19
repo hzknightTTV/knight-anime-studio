@@ -31,6 +31,8 @@ def main() -> None:
     ap.add_argument("--node", required=True)
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--expand", type=float, default=0.2, help="face bbox expansion")
+    ap.add_argument("--layer", default="head.png",
+                    help="face layer filename inside the head dir (See-through names vary: head.png is the painted face)")
     ap.add_argument("--extra", default="",
                     help="comma-separated extra face layer paths to refine (e.g. the full-body face)")
     args = ap.parse_args()
@@ -43,7 +45,7 @@ def main() -> None:
         raise SystemExit(f"[face-refine] node {args.node} has no image")
     refined = Image.open(node["image"]).convert("RGB")
 
-    targets = [head / "face.png"] + [Path(x) for x in args.extra.split(",") if x.strip()]
+    targets = [head / args.layer] + [Path(x) for x in args.extra.split(",") if x.strip()]
     for face_p in targets:
         if not face_p.exists():
             print(f"[face-refine] skip missing {face_p}")

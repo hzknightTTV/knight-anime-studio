@@ -20,6 +20,21 @@ run, not a plan. Keep adding here instead of scattered chat notes.
 - k2d-live gate after rebuild: "Open and closed mouth centers disagree" and
   "Rest chin alignment failed" are GONE. Remaining: `Unusable safe yaw range (-2.8, 2.8)`.
 
+### Layer naming is not trustworthy (2026-12-19)
+- In the head decomposition, `face.png` is a piece of ARMOR and the real painted face
+  is `head.png`. A refinement mapped by normalized coordinates onto the wrong layer
+  silently produced armor-looking textures (the expression sheet exposed it).
+- Normalized mapping is only valid for FULL-canvas layers. Head-directory layers are
+  cropped, so the same mapping is misaligned there (`head_crop_meta.json` holds the
+  crop). Apply refinements to full-canvas layers, or offset by the crop box.
+- Hair layer application is therefore parked: `back hair.png` in the full dir also
+  contains body/armor pixels, so alpha-only masking is not safe. Needs crop-aware,
+  semantic masking.
+- Corrected rig (face refinement on the full-canvas face layer only,
+  hair layers restored) sha=89d993d55d, 30 layers.
+- Expressions v4 regenerated after the fix (expression_sheet.py now prefers
+  `head.png` as the face base when present).
+
 First recipe that produced a verified improvement on the face texture:
 SDXL 1.0 Base+Refiner img2img, **denoise 0.28, refiner share 0.3, cfg 5.5, 28 steps,
 seed 42, plain string prompts** (weighted embeddings are opt-in and currently break

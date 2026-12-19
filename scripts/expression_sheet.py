@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-FACE_PARTS = ["face", "eyewhite", "irides", "eyelash", "eyebrow", "mouth"]
+FACE_PARTS = ["face", "head", "eyewhite", "irides", "eyelash", "eyebrow", "mouth"]
 
 
 def load(d: Path, name: str) -> np.ndarray | None:
@@ -142,6 +142,8 @@ def main() -> None:
 
     d = Path(args.layers)
     parts = {n: load(d, n) for n in FACE_PARTS}
+    if parts.get("head") is not None:  # See-through names the painted face head.png
+        parts["face"] = parts["head"]
     if parts["face"] is None:
         raise SystemExit("[expr] no face layer in", d)
 
