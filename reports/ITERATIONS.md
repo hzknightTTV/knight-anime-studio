@@ -3,6 +3,27 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Visual QA system (new 2026-12-19)
+
+`scripts/visual_qa.py` runs deterministic defect detection on actual pixels:
+facial layering geometry, mouth-cavity containment, alpha hygiene (border
+slivers, bright halos on hair), and source-preserving composite fidelity (MAE/SSIM).
+
+| Check | Finding | Verdict |
+|---|---|---|
+| Mouth cavity containment | Painted cavity was 29x13 vs lips 19x9, centered 3.5px low -> Forge mouth mesh oversized/offset -> stage morph pinched vertically | FIXED in make_open_mouth.py (cavity now 9x3, inside lips, centered) |
+| Cavity detector v1 (dark-pixel) | False-positived on the dark collar | Needs difference-vs-source detection |
+| Cavity detector v2 (diff vs source) | Caught the real defect but included the chin contour line | Restrict to the compact blob at the mouth center |
+| Eye-span check | Largest-component bbox measured ONE eye | Use union of components >= 30% of the largest |
+| Hair halo check | Flags legitimate AA unless restricted to where source alpha < 220 | Source-conditioned definition (matches the Forge gate) |
+| Hair halo repaint | Nearest-solid repaint propagated bright speculars | Repaint contaminated edges with the layer MEDIAN color |
+| Final QA state | All checks PASS (facial geometry, cavity, alpha hygiene, composite fidelity) | Gate for every future character |
+
+Lesson for future characters: never derive the mouth mesh from a cavity larger than
+the lips; always run visual_qa after repair and after rig.
+
+| Stale PSD defect | `studio.py rig` packed a forge_work PSD older than the newest layer/open-mouth input, silently shipping the previous build (identical k2d sha exposed it) | FIXED: rig now moves a stale PSD aside and rebuilds; also cavity must stay >= 80px dark (Forge detector) - dark core painted last, self-checked |
+
 ## Artwork generation (ComfyUI, RX 6700 XT - out of service since 2026-12-19)
 
 | Setting | Result | Verdict |

@@ -344,6 +344,17 @@ def cmd_rig(args) -> None:
     k2d = d / f"{args.id}.k2d"
     work = d / "forge_work"
     open_mouth = d / "open_mouth.png"
+    # never pack a stale assembly: if the PSD predates its newest input, move it aside
+    psd_guess = work / f"{args.id}.psd"
+    if psd_guess.exists():
+        inputs = [open_mouth, d / "rgba.png"]
+        if dec.get("out_full"):
+            inputs += list(Path(dec["out_full"]).glob("*.png"))
+        newest = max((p.stat().st_mtime for p in inputs if p.exists()), default=0)
+        if psd_guess.stat().st_mtime < newest:
+            stale = psd_guess.with_suffix(".psd.stale")
+            psd_guess.replace(stale)
+            print(f"[studio] stale assembly moved aside -> {stale} (rebuilding)", flush=True)
     cmd = [FORGE_EXE, "run", d / "rgba.png", "-o", k2d,
            "--backend", "seethrough", "--skip-prep",
            "--seethrough-dir", dec["out_full"],

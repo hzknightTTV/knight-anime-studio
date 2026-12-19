@@ -66,15 +66,11 @@ def clip_layer(layer_p: Path, source_p: Path, crop: str | None, band: int) -> di
         soft = (la > 10) & (la < 250) & (sa < 220)
         bad = soft & (lum > med + 55) & (chroma < 65)
         if bad.any():
-            ocol = layer[:, :, :3].astype(np.float32).copy()
-            omask = solid.astype(np.uint8)
-            for _ in range(6):
-                dil = cv2.dilate(ocol, np.ones((3, 3), np.uint8))
-                dmask = cv2.dilate(omask, np.ones((3, 3), np.uint8))
-                grow = (dmask > 0) & (omask == 0)
-                ocol[grow] = dil[grow]
-                omask = np.maximum(omask, grow.astype(np.uint8))
-            layer[:, :, :3][bad] = ocol[bad].clip(0, 255).astype(np.uint8)
+            # repaint contaminated edges with the layer's MEDIAN solid color:
+            # nearest-solid can propagate bright specular highlights and keep
+            # the halo alive (measured by visual_qa hair halo check)
+            med_rgb = np.median(layer[:, :, :3][solid], axis=0).astype(np.uint8)
+            layer[:, :, :3][bad] = med_rgb
             stats["dehalo_px"] = int(bad.sum())
 
     layer[:, :, 3] = la

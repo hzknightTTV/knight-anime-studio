@@ -77,10 +77,15 @@ def main() -> None:
     mx0, mx1 = int(xs.min()), int(xs.max())
     my0, my1 = int(ys.min()), int(ys.max())
     mcx, mcy = (mx0 + mx1) // 2, (my0 + my1) // 2
-    # an anime mouth can be tiny; the painted cavity still needs a usable size
-    # (Forge rejects cavities under 80px area)
-    mw = max(mx1 - mx0, max(10, int(W * 0.024)))
-    mh = max(my1 - my0, max(6, int(H * 0.012)))
+    # an anime mouth can be tiny; the painted cavity must stay INSIDE the lips:
+    # a cavity wider/taller than the mouth makes Forge's mouth mesh oversized and
+    # the stage morph pinches vertically (verified via visual_qa cavity checks),
+    # yet Forge rejects detected cavities under 80px - so fill the lip box.
+    mw = max(mx1 - mx0, 2)
+    mh = max(my1 - my0, 2)
+    rx = max(6, int(round(mw * 0.47)))
+    ry = max(4, int(round(mh * 0.42)))
+    cx, cy = mcx, int(round(mcy + mh * 0.05))
 
     out = art.copy()
 
@@ -104,9 +109,7 @@ def main() -> None:
     out[band] = warped[band]
 
     # --- 2. paint the oral cavity -------------------------------------------
-    rx = max(16, int(mw * 0.36))
-    ry = max(12, int(mh * 0.42 * args.open_scale + mh * 0.25))
-    cx, cy = mcx, int(mcy + mh * 0.35)
+    # rx/ry/cx/cy come from the lip bbox above (never larger than the mouth)
     cav = np.zeros((H, W, 4), np.uint8)
     # interior: vertical gradient dark maroon -> warm dark
     for y in range(cy - ry, cy + ry + 1):
@@ -124,9 +127,9 @@ def main() -> None:
             g = int(9 + 9 * t)
             b = int(12 + 10 * t)
             cav[y, x] = (r, g, b, int(255 * edge))
-    # tongue
-    tx, ty = int(rx * 0.66), int(ry * 0.52)
-    tcx, tcy = cx, int(cy + ry * 0.42)
+    # tongue (kept small so the dark cavity stays detectable)
+    tx, ty = max(2, int(rx * 0.5)), max(2, int(ry * 0.35))
+    tcx, tcy = cx, int(cy + ry * 0.5)
     cv2.ellipse(cav, (tcx, tcy), (tx, ty), 0, 0, 360, (128, 52, 58, 230), -1)
     cv2.ellipse(cav, (tcx, tcy - ty // 2), (tx, max(2, ty // 2)), 0, 0, 360, (95, 34, 40, 200), -1)
     # upper teeth hint
@@ -145,6 +148,18 @@ def main() -> None:
     ua = upper[:, :, 3:4].astype(np.float32) / 255.0
     out[:, :, :3] = (upper[:, :, :3].astype(np.float32) * ua
                     + out[:, :, :3].astype(np.float32) * (1 - ua)).astype(np.uint8)
+
+    # --- 4. guarantee a dark core: Forge's detector rejects cavities under 80px
+    # after the lip/tongue overlays, so repaint a small dark ellipse last.
+    core = np.zeros((H, W, 4), np.uint8)
+    c_rx, c_ry = max(4, int(rx * 0.8)), max(3, int(ry * 0.7))
+    cv2.ellipse(core, (cx, cy), (c_rx, c_ry), 0, 0, 360, (34, 14, 16, 255), -1)
+    ca = core[:, :, 3:4].astype(np.float32) / 255.0
+    out[:, :, :3] = (core[:, :, :3].astype(np.float32) * ca
+                    + out[:, :, :3].astype(np.float32) * (1 - ca)).astype(np.uint8)
+    region = out[max(0, my0 - mh):my1 + mh, max(0, mx0 - mw):mx1 + mw, :3]
+    dark_px = int((region.astype(np.float32).mean(axis=2) < 90).sum())
+    print(f"[open-mouth] dark cavity px in mouth region: {dark_px} (Forge needs >= 80)")
 
     outp = Path(args.out)
     outp.parent.mkdir(parents=True, exist_ok=True)
