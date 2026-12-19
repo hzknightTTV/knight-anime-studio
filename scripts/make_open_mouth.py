@@ -104,8 +104,8 @@ def main() -> None:
     out[band] = warped[band]
 
     # --- 2. paint the oral cavity -------------------------------------------
-    rx = max(10, int(mw * 0.36))
-    ry = max(8, int(mh * 0.42 * args.open_scale + mh * 0.25))
+    rx = max(16, int(mw * 0.36))
+    ry = max(12, int(mh * 0.42 * args.open_scale + mh * 0.25))
     cx, cy = mcx, int(mcy + mh * 0.35)
     cav = np.zeros((H, W, 4), np.uint8)
     # interior: vertical gradient dark maroon -> warm dark
@@ -119,11 +119,11 @@ def main() -> None:
             e = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
             if e > 1.0:
                 continue
-            edge = min(1.0, max(0.0, (1.0 - e) * 2.2))
-            r = int(28 + 26 * t)
-            g = int(10 + 10 * t)
-            b = int(14 + 12 * t)
-            cav[y, x] = (r, g, b, int(235 * edge))
+            edge = min(1.0, max(0.0, (1.0 - e) * 4.5))
+            r = int(24 + 24 * t)
+            g = int(9 + 9 * t)
+            b = int(12 + 10 * t)
+            cav[y, x] = (r, g, b, int(255 * edge))
     # tongue
     tx, ty = int(rx * 0.66), int(ry * 0.52)
     tcx, tcy = cx, int(cy + ry * 0.42)

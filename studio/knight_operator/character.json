@@ -8,8 +8,8 @@
   "seed": 7,
   "art": {
     "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png",
-    "sha256": "7a402383dc",
-    "seed": 42,
+    "sha256": "e5e26b8979",
+    "seed": 7,
     "model": "G:\\LocalLLM\\huggingface-cache\\hub\\models--OnomaAIResearch--Illustrious-XL-v2.0\\snapshots\\69459c1fe6f46db41ab31e6114f05acc0e06bcaa\\Illustrious-XL-v2.0.safetensors",
     "hires": 0
   },
@@ -20,17 +20,17 @@
   "decompose": {
     "profile": "balanced",
     "device": "alonso",
-    "when": "2026-12-18 18:45:14",
+    "when": "2026-12-18 21:36:28",
     "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\full\\knight_operator",
     "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\head\\knight_operator",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\full\\knight_operator.psd",
-    "total_sec": 777.7,
+    "total_sec": 935.1,
     "layers": 50
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
-    "sha256": "de573763d6",
-    "when": "2026-12-18 21:09:52",
+    "sha256": "d91a24aab2",
+    "when": "2026-12-18 21:41:12",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\forge_work\\knight_operator.psd",
     "strict_verify": false
   },
@@ -122,6 +122,30 @@
       "when": "2026-12-18 21:09:52",
       "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
       "sha256": "de573763d6"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 21:19:13",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "decompose",
+      "when": "2026-12-18 21:36:28",
+      "profile": "balanced",
+      "device": "alonso",
+      "total_sec": 935.1
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-18 21:37:02",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
+      "sha256": "b587a094fc"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-18 21:41:12",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
+      "sha256": "d91a24aab2"
     }
   ]
 }

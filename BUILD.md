@@ -218,7 +218,19 @@ Original task prompt: `PROMPT.md`.
   to be dropped when the clean base character is developed further.
 - Prompting lessons recorded: SDXL clips at 77 tokens per encoder - put the must-keep
   tags (background, character identity) first; full-body prompts need tight, short tag
-  lists or they degenerate (legs-only, aura masses).
+  lists or they degenerate (legs-only, aura masses). Seed 7 with a minimal tag set
+  produced the final standalone full-body (adult proportions, boots, margins, no props).
+
+## R4b. Final standalone character (2026-12-18, end of session)
+- Standalone full-body art (832x1216, seed 7) matted with rembg isnet-anime, padded to
+  1024x1024, decomposed on the RTX 2060: 935.1s (full 508.7s, head 375.2s, depth 51.2s),
+  50 layer PNGs + body/head PSDs.
+- Open-mouth guide: cavity minimums raised to 16x12 so Forge's detector accepts it at
+  full-body scale; painted mouth cavity 26x8 registered 1:1.
+- Assembly: 26 art layers; strict gates FAIL [accessory_leak, bust_cups, face_rest_fidelity]
+  (vlm off); packed via the split path: 31 layers, 1.05MB, sha[:10]=d91a24aab2.
+- Stage: `?char=knight_operator` at 60fps WebGPU, zero console errors, voice lip-sync
+  track playing with subtitles. Final captures in `reports/demo/` and the demo MP4.
 
 ## R5. Fleet limits (2026-12-18)
 - RTX 4060 8GB: see-through decomposition is NOT feasible - independent 512px smoke
