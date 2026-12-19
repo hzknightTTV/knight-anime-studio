@@ -42,6 +42,7 @@ RECIPES = LAB / "studio" / "recipes"
 VENV_PY = LAB / "env-seethrough" / "Scripts" / "python.exe"
 ALONSO = "1@100.70.231.35"
 ALONSO_LAB = r"C:\Users\1\knight-anime-studio"
+ART_ARCHIVE = Path(r"D:\ChatGPT-Work\KNIGHT-Art-Archive")
 
 
 # ---------------------------------------------------------------- weights
@@ -318,6 +319,32 @@ def cmd_recipes(args) -> int:
     return 0
 
 
+def cmd_archive_search(args) -> int:
+    """Query the NightCafe archive catalog (read-only) for reference artwork."""
+    cat = ART_ARCHIVE / "catalog" / "catalog.json"
+    if not cat.exists():
+        print(f"[evo] archive catalog not imported yet: {cat}\n"
+              "     import the NightCafe export (see KNIGHT-Art-Archive/README.md) first")
+        return 1
+    doc = json.loads(cat.read_text(encoding="utf-8"))
+    q = args.query.lower()
+    hits = []
+    for it in doc.get("items", []):
+        hay = " ".join(str(it.get(k, "")) for k in
+                       ("title", "prompt", "description", "model")).lower() + \
+              " " + " ".join(it.get("tags", [])) + " " + " ".join(it.get("themes", []))
+        if q in hay:
+            hits.append(it)
+        if len(hits) >= args.limit:
+            break
+    for it in hits:
+        print(f"{it.get('id')}  {it.get('model')}  seed={it.get('seed')}  {it.get('original')}")
+        if it.get("prompt"):
+            print(f"    prompt: {it['prompt'][:160]}")
+    print(f"[evo] {len(hits)} match(es) for '{args.query}'")
+    return 0 if hits else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -352,6 +379,8 @@ def main() -> int:
     p.add_argument("--node", required=True); p.add_argument("--name", required=True)
     p.set_defaults(fn=cmd_save_recipe)
     p = sub.add_parser("recipes"); p.set_defaults(fn=cmd_recipes)
+    p = sub.add_parser("archive-search"); p.add_argument("--query", required=True)
+    p.add_argument("--limit", type=int, default=10); p.set_defaults(fn=cmd_archive_search)
     args = ap.parse_args()
     return args.fn(args)
 
