@@ -421,6 +421,26 @@ def cmd_repair(args) -> None:
     save_manifest(args.id, m)
 
 
+def cmd_compare(args) -> None:
+    m = load_manifest(args.id)
+    d = char_dir(args.id)
+    dec = m.get("decompose") or {}
+    if not Path(m["art"]["file"]).exists():
+        sys.exit("[studio] no art yet")
+    rc = run([VENV_PY, LAB / "scripts" / "compare_stages.py", "--id", args.id,
+              "--out", d / "compare" / "stages_sheet.png"])
+    if rc != 0:
+        sys.exit(f"[studio] compare failed rc={rc}")
+    if dec.get("out_full"):
+        rc = run([VENV_PY, LAB / "scripts" / "fidelity_composite.py", "--source", d / "rgba.png",
+                  "--layers", dec["out_full"], "--out", d / "compare" / "fidelity.png",
+                  "--crop", "0.35", "0.02", "0.65", "0.22"])
+        if rc != 0:
+            sys.exit(f"[studio] fidelity composite failed rc={rc}")
+    record(m, "compare")
+    save_manifest(args.id, m)
+
+
 def cmd_validate(args) -> None:
     img = Path(args.image) if args.image else Path(load_manifest(args.id)["art"]["file"])
     rep = char_dir(args.id) / "composition.json"
@@ -472,6 +492,7 @@ def main() -> None:
     p.set_defaults(fn=cmd_validate)
     p = sub.add_parser("repair"); p.add_argument("id"); p.add_argument("--dry-run", action="store_true")
     p.set_defaults(fn=cmd_repair)
+    p = sub.add_parser("compare"); p.add_argument("id"); p.set_defaults(fn=cmd_compare)
     p = sub.add_parser("status"); p.set_defaults(fn=cmd_status)
     args = ap.parse_args()
     args.fn(args)

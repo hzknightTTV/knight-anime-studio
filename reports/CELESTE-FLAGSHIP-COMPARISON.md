@@ -57,7 +57,25 @@ GEMINI_API_KEY, paid). Instead we compare our own pipeline variants on identical
 source artwork and inspect the release-gate sheets (orig_vs_rest, dynamic_stress,
 mouth_blink, micro_face, hair_stress) produced by `site release-gate`.
 
-## 6. Improvements landed from this investigation
+## 7. Fidelity audit (2026-12-19, second pass)
+
+Measured against the source matte over the character region (215,642 px):
+
+| Composite | MAE | SSIM |
+|---|---|---|
+| harness `reconstruction.png` | 21.57 | 0.9185 |
+| layer stack only | 5.45 | 0.9903 |
+| source-preserving composite | 0.0 (visible px exact) | 0.9973 |
+
+Native-res face crop confirms it visually: the harness reconstruction blanks the
+face; the source-preserving composite matches the original. Root cause: the
+harness composite is built from the low-res FULL-dir layers only, where the head
+is a tiny part of a 1024 image - the HEAD-dir layers (2x zoom) are what the rig
+actually uses for the face. Action: `scripts/fidelity_composite.py` +
+`studio.py compare` are now the standard fidelity check; the harness composite
+is no longer used as a fidelity reference.
+
+## 8. Improvements landed from this investigation
 
 - Source-fidelity matte (transparent padding instead of opaque white): silhouette IoU
   0.20 -> 0.9875 against the source.
