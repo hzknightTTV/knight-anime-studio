@@ -1,0 +1,1041 @@
+{
+  "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v4\\head\\knight_operator_v4": [
+    {
+      "layer": "back hair",
+      "verdict": "consistent (hair)",
+      "area_px": 634934,
+      "area_frac": 0.6055,
+      "mean_rgb": [
+        0.195,
+        0.187,
+        0.206
+      ],
+      "sat": 0.159,
+      "val": 0.212,
+      "hue_mean": 122.3,
+      "skin_frac": 0.004,
+      "aspect": 1.06,
+      "bbox": [
+        0,
+        56,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "bottomwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 67,
+      "area_frac": 0.0001,
+      "mean_rgb": [
+        0.066,
+        0.07,
+        0.094
+      ],
+      "sat": 0.292,
+      "val": 0.094,
+      "hue_mean": 116.1,
+      "skin_frac": 0.0,
+      "aspect": 1.0,
+      "bbox": [
+        1012,
+        1012,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "ears",
+      "verdict": "unchecked",
+      "area_px": 4537,
+      "area_frac": 0.0043,
+      "mean_rgb": [
+        0.156,
+        0.139,
+        0.154
+      ],
+      "sat": 0.165,
+      "val": 0.164,
+      "hue_mean": 128.0,
+      "skin_frac": 0.002,
+      "aspect": 1.2,
+      "bbox": [
+        391,
+        263,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "earwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 67,
+      "area_frac": 0.0001,
+      "mean_rgb": [
+        0.066,
+        0.07,
+        0.093
+      ],
+      "sat": 0.293,
+      "val": 0.093,
+      "hue_mean": 116.1,
+      "skin_frac": 0.0,
+      "aspect": 1.09,
+      "bbox": [
+        1013,
+        1012,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "eyebrow",
+      "verdict": "consistent (facial feature)",
+      "area_px": 1550,
+      "area_frac": 0.0015,
+      "mean_rgb": [
+        0.285,
+        0.236,
+        0.24
+      ],
+      "sat": 0.219,
+      "val": 0.289,
+      "hue_mean": 80.0,
+      "skin_frac": 0.018,
+      "aspect": 1.26,
+      "bbox": [
+        414,
+        254,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "eyelash",
+      "verdict": "consistent (facial feature)",
+      "area_px": 4178,
+      "area_frac": 0.004,
+      "mean_rgb": [
+        0.28,
+        0.202,
+        0.211
+      ],
+      "sat": 0.292,
+      "val": 0.282,
+      "hue_mean": 103.9,
+      "skin_frac": 0.044,
+      "aspect": 1.25,
+      "bbox": [
+        413,
+        262,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "eyewear",
+      "verdict": "unchecked",
+      "area_px": 66,
+      "area_frac": 0.0001,
+      "mean_rgb": [
+        0.066,
+        0.07,
+        0.093
+      ],
+      "sat": 0.293,
+      "val": 0.093,
+      "hue_mean": 116.1,
+      "skin_frac": 0.0,
+      "aspect": 1.0,
+      "bbox": [
+        1012,
+        1012,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "eyewhite",
+      "verdict": "consistent (facial feature)",
+      "area_px": 1701,
+      "area_frac": 0.0016,
+      "mean_rgb": [
+        0.324,
+        0.181,
+        0.2
+      ],
+      "sat": 0.415,
+      "val": 0.326,
+      "hue_mean": 122.3,
+      "skin_frac": 0.0,
+      "aspect": 1.27,
+      "bbox": [
+        436,
+        276,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "face",
+      "verdict": "consistent (face)",
+      "area_px": 34720,
+      "area_frac": 0.0331,
+      "mean_rgb": [
+        0.502,
+        0.425,
+        0.426
+      ],
+      "sat": 0.183,
+      "val": 0.504,
+      "hue_mean": 61.5,
+      "skin_frac": 0.078,
+      "aspect": 1.39,
+      "bbox": [
+        415,
+        179,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "footwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 66,
+      "area_frac": 0.0001,
+      "mean_rgb": [
+        0.066,
+        0.07,
+        0.093
+      ],
+      "sat": 0.293,
+      "val": 0.093,
+      "hue_mean": 116.1,
+      "skin_frac": 0.0,
+      "aspect": 1.09,
+      "bbox": [
+        1013,
+        1012,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "front hair",
+      "verdict": "consistent (hair)",
+      "area_px": 107117,
+      "area_frac": 0.1022,
+      "mean_rgb": [
+        0.14,
+        0.133,
+        0.149
+      ],
+      "sat": 0.157,
+      "val": 0.154,
+      "hue_mean": 122.3,
+      "skin_frac": 0.005,
+      "aspect": 1.23,
+      "bbox": [
+        251,
+        71,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "handwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 115564,
+      "area_frac": 0.1102,
+      "mean_rgb": [
+        0.192,
+        0.188,
+        0.21
+      ],
+      "sat": 0.162,
+      "val": 0.213,
+      "hue_mean": 128.9,
+      "skin_frac": 0.0,
+      "aspect": 1.83,
+      "bbox": [
+        158,
+        550,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "head",
+      "verdict": "consistent (face)",
+      "area_px": 41360,
+      "area_frac": 0.0394,
+      "mean_rgb": [
+        0.443,
+        0.378,
+        0.381
+      ],
+      "sat": 0.178,
+      "val": 0.447,
+      "hue_mean": 71.9,
+      "skin_frac": 0.065,
+      "aspect": 1.37,
+      "bbox": [
+        395,
+        164,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "headwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 69,
+      "area_frac": 0.0001,
+      "mean_rgb": [
+        0.067,
+        0.07,
+        0.094
+      ],
+      "sat": 0.292,
+      "val": 0.094,
+      "hue_mean": 116.1,
+      "skin_frac": 0.0,
+      "aspect": 1.0,
+      "bbox": [
+        1012,
+        1012,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "irides",
+      "verdict": "consistent (facial feature)",
+      "area_px": 1489,
+      "area_frac": 0.0014,
+      "mean_rgb": [
+        0.342,
+        0.18,
+        0.202
+      ],
+      "sat": 0.461,
+      "val": 0.344,
+      "hue_mean": 126.0,
+      "skin_frac": 0.011,
+      "aspect": 1.3,
+      "bbox": [
+        446,
+        274,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "legwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 67,
+      "area_frac": 0.0001,
+      "mean_rgb": [
+        0.066,
+        0.07,
+        0.094
+      ],
+      "sat": 0.293,
+      "val": 0.094,
+      "hue_mean": 116.1,
+      "skin_frac": 0.0,
+      "aspect": 1.0,
+      "bbox": [
+        1012,
+        1012,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "mouth",
+      "verdict": "consistent (facial feature)",
+      "area_px": 1446,
+      "area_frac": 0.0014,
+      "mean_rgb": [
+        0.64,
+        0.526,
+        0.524
+      ],
+      "sat": 0.202,
+      "val": 0.642,
+      "hue_mean": 53.8,
+      "skin_frac": 0.176,
+      "aspect": 1.25,
+      "bbox": [
+        488,
+        355,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "neck",
+      "verdict": "unchecked",
+      "area_px": 10801,
+      "area_frac": 0.0103,
+      "mean_rgb": [
+        0.5,
+        0.428,
+        0.428
+      ],
+      "sat": 0.159,
+      "val": 0.501,
+      "hue_mean": 73.4,
+      "skin_frac": 0.104,
+      "aspect": 1.23,
+      "bbox": [
+        459,
+        330,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "neckwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 68,
+      "area_frac": 0.0001,
+      "mean_rgb": [
+        0.067,
+        0.07,
+        0.094
+      ],
+      "sat": 0.291,
+      "val": 0.094,
+      "hue_mean": 116.1,
+      "skin_frac": 0.0,
+      "aspect": 1.0,
+      "bbox": [
+        1012,
+        1012,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "nose",
+      "verdict": "consistent (facial feature)",
+      "area_px": 2050,
+      "area_frac": 0.002,
+      "mean_rgb": [
+        0.705,
+        0.61,
+        0.599
+      ],
+      "sat": 0.157,
+      "val": 0.706,
+      "hue_mean": 6.6,
+      "skin_frac": 0.297,
+      "aspect": 1.39,
+      "bbox": [
+        0,
+        286,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "objects",
+      "verdict": "unchecked",
+      "area_px": 69,
+      "area_frac": 0.0001,
+      "mean_rgb": [
+        0.067,
+        0.071,
+        0.094
+      ],
+      "sat": 0.291,
+      "val": 0.094,
+      "hue_mean": 116.1,
+      "skin_frac": 0.0,
+      "aspect": 1.0,
+      "bbox": [
+        1012,
+        1012,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "reconstruction",
+      "verdict": "unchecked",
+      "area_px": 636182,
+      "area_frac": 0.6067,
+      "mean_rgb": [
+        0.316,
+        0.287,
+        0.324
+      ],
+      "sat": 0.171,
+      "val": 0.333,
+      "hue_mean": 125.8,
+      "skin_frac": 0.002,
+      "aspect": 1.0,
+      "bbox": [
+        0,
+        0,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "src_head",
+      "verdict": "unchecked",
+      "area_px": 1048576,
+      "area_frac": 1.0,
+      "mean_rgb": [
+        0.542,
+        0.537,
+        0.548
+      ],
+      "sat": 0.092,
+      "val": 0.55,
+      "hue_mean": 127.1,
+      "skin_frac": 0.003,
+      "aspect": 1.0,
+      "bbox": [
+        0,
+        0,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "src_img",
+      "verdict": "unchecked",
+      "area_px": 1048576,
+      "area_frac": 1.0,
+      "mean_rgb": [
+        0.542,
+        0.537,
+        0.548
+      ],
+      "sat": 0.092,
+      "val": 0.55,
+      "hue_mean": 127.1,
+      "skin_frac": 0.003,
+      "aspect": 1.0,
+      "bbox": [
+        0,
+        0,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "tail",
+      "verdict": "unchecked",
+      "area_px": 576054,
+      "area_frac": 0.5494,
+      "mean_rgb": [
+        0.192,
+        0.184,
+        0.203
+      ],
+      "sat": 0.162,
+      "val": 0.209,
+      "hue_mean": 122.8,
+      "skin_frac": 0.005,
+      "aspect": 1.06,
+      "bbox": [
+        2,
+        60,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "topwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 238065,
+      "area_frac": 0.227,
+      "mean_rgb": [
+        0.216,
+        0.207,
+        0.228
+      ],
+      "sat": 0.142,
+      "val": 0.231,
+      "hue_mean": 133.6,
+      "skin_frac": 0.0,
+      "aspect": 1.27,
+      "bbox": [
+        230,
+        397,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "wings",
+      "verdict": "unchecked",
+      "area_px": 67,
+      "area_frac": 0.0001,
+      "mean_rgb": [
+        0.067,
+        0.07,
+        0.094
+      ],
+      "sat": 0.292,
+      "val": 0.094,
+      "hue_mean": 116.1,
+      "skin_frac": 0.0,
+      "aspect": 1.0,
+      "bbox": [
+        1012,
+        1012,
+        1023,
+        1023
+      ]
+    }
+  ],
+  "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v4\\full\\knight_operator_v4": [
+    {
+      "layer": "back hair",
+      "verdict": "consistent (hair)",
+      "area_px": 178728,
+      "area_frac": 0.1704,
+      "mean_rgb": [
+        0.172,
+        0.169,
+        0.188
+      ],
+      "sat": 0.166,
+      "val": 0.192,
+      "hue_mean": 120.7,
+      "skin_frac": 0.002,
+      "aspect": 1.24,
+      "bbox": [
+        239,
+        21,
+        773,
+        683
+      ]
+    },
+    {
+      "layer": "bottomwear",
+      "verdict": "empty",
+      "area_px": 0
+    },
+    {
+      "layer": "ears",
+      "verdict": "unchecked",
+      "area_px": 554,
+      "area_frac": 0.0005,
+      "mean_rgb": [
+        0.162,
+        0.144,
+        0.158
+      ],
+      "sat": 0.17,
+      "val": 0.171,
+      "hue_mean": 122.6,
+      "skin_frac": 0.018,
+      "aspect": 3.0,
+      "bbox": [
+        453,
+        92,
+        536,
+        119
+      ]
+    },
+    {
+      "layer": "earwear",
+      "verdict": "empty",
+      "area_px": 0
+    },
+    {
+      "layer": "eyebrow",
+      "verdict": "consistent (facial feature)",
+      "area_px": 228,
+      "area_frac": 0.0002,
+      "mean_rgb": [
+        0.34,
+        0.285,
+        0.29
+      ],
+      "sat": 0.211,
+      "val": 0.342,
+      "hue_mean": 86.4,
+      "skin_frac": 0.013,
+      "aspect": 8.88,
+      "bbox": [
+        459,
+        89,
+        529,
+        96
+      ]
+    },
+    {
+      "layer": "eyelash",
+      "verdict": "consistent (facial feature)",
+      "area_px": 613,
+      "area_frac": 0.0006,
+      "mean_rgb": [
+        0.315,
+        0.224,
+        0.234
+      ],
+      "sat": 0.298,
+      "val": 0.316,
+      "hue_mean": 104.1,
+      "skin_frac": 0.051,
+      "aspect": 4.5,
+      "bbox": [
+        459,
+        92,
+        530,
+        107
+      ]
+    },
+    {
+      "layer": "eyewear",
+      "verdict": "empty",
+      "area_px": 0
+    },
+    {
+      "layer": "eyewhite",
+      "verdict": "consistent (facial feature)",
+      "area_px": 302,
+      "area_frac": 0.0003,
+      "mean_rgb": [
+        0.323,
+        0.193,
+        0.207
+      ],
+      "sat": 0.4,
+      "val": 0.324,
+      "hue_mean": 110.0,
+      "skin_frac": 0.04,
+      "aspect": 5.8,
+      "bbox": [
+        465,
+        96,
+        522,
+        105
+      ]
+    },
+    {
+      "layer": "face",
+      "verdict": "consistent (face)",
+      "area_px": 5241,
+      "area_frac": 0.005,
+      "mean_rgb": [
+        0.439,
+        0.375,
+        0.379
+      ],
+      "sat": 0.179,
+      "val": 0.443,
+      "hue_mean": 73.1,
+      "skin_frac": 0.062,
+      "aspect": 1.32,
+      "bbox": [
+        459,
+        49,
+        531,
+        144
+      ]
+    },
+    {
+      "layer": "footwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 38567,
+      "area_frac": 0.0368,
+      "mean_rgb": [
+        0.208,
+        0.208,
+        0.237
+      ],
+      "sat": 0.178,
+      "val": 0.239,
+      "hue_mean": 122.1,
+      "skin_frac": 0.0,
+      "aspect": 2.94,
+      "bbox": [
+        419,
+        574,
+        565,
+        1005
+      ]
+    },
+    {
+      "layer": "front hair",
+      "verdict": "consistent (hair)",
+      "area_px": 7769,
+      "area_frac": 0.0074,
+      "mean_rgb": [
+        0.158,
+        0.146,
+        0.162
+      ],
+      "sat": 0.158,
+      "val": 0.171,
+      "hue_mean": 122.2,
+      "skin_frac": 0.008,
+      "aspect": 1.6,
+      "bbox": [
+        433,
+        33,
+        548,
+        218
+      ]
+    },
+    {
+      "layer": "handwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 28372,
+      "area_frac": 0.0271,
+      "mean_rgb": [
+        0.202,
+        0.197,
+        0.218
+      ],
+      "sat": 0.162,
+      "val": 0.222,
+      "hue_mean": 128.6,
+      "skin_frac": 0.0,
+      "aspect": 1.21,
+      "bbox": [
+        342,
+        177,
+        642,
+        539
+      ]
+    },
+    {
+      "layer": "head",
+      "verdict": "consistent (face)",
+      "area_px": 5892,
+      "area_frac": 0.0056,
+      "mean_rgb": [
+        0.406,
+        0.348,
+        0.354
+      ],
+      "sat": 0.175,
+      "val": 0.411,
+      "hue_mean": 79.0,
+      "skin_frac": 0.055,
+      "aspect": 1.17,
+      "bbox": [
+        453,
+        46,
+        536,
+        143
+      ]
+    },
+    {
+      "layer": "headwear",
+      "verdict": "empty",
+      "area_px": 0
+    },
+    {
+      "layer": "irides",
+      "verdict": "consistent (facial feature)",
+      "area_px": 276,
+      "area_frac": 0.0003,
+      "mean_rgb": [
+        0.357,
+        0.213,
+        0.228
+      ],
+      "sat": 0.42,
+      "val": 0.358,
+      "hue_mean": 109.6,
+      "skin_frac": 0.022,
+      "aspect": 4.64,
+      "bbox": [
+        470,
+        96,
+        520,
+        106
+      ]
+    },
+    {
+      "layer": "legwear",
+      "verdict": "empty",
+      "area_px": 0
+    },
+    {
+      "layer": "mouth",
+      "verdict": "consistent (facial feature)",
+      "area_px": 165,
+      "area_frac": 0.0002,
+      "mean_rgb": [
+        0.662,
+        0.542,
+        0.54
+      ],
+      "sat": 0.199,
+      "val": 0.662,
+      "hue_mean": 41.5,
+      "skin_frac": 0.176,
+      "aspect": 2.56,
+      "bbox": [
+        484,
+        125,
+        506,
+        133
+      ]
+    },
+    {
+      "layer": "neck",
+      "verdict": "unchecked",
+      "area_px": 3398,
+      "area_frac": 0.0032,
+      "mean_rgb": [
+        0.425,
+        0.366,
+        0.37
+      ],
+      "sat": 0.167,
+      "val": 0.43,
+      "hue_mean": 79.4,
+      "skin_frac": 0.067,
+      "aspect": 2.24,
+      "bbox": [
+        473,
+        91,
+        514,
+        184
+      ]
+    },
+    {
+      "layer": "neckwear",
+      "verdict": "empty",
+      "area_px": 0
+    },
+    {
+      "layer": "nose",
+      "verdict": "consistent (facial feature)",
+      "area_px": 239,
+      "area_frac": 0.0002,
+      "mean_rgb": [
+        0.725,
+        0.626,
+        0.614
+      ],
+      "sat": 0.154,
+      "val": 0.725,
+      "hue_mean": 3.2,
+      "skin_frac": 0.305,
+      "aspect": 1.5,
+      "bbox": [
+        486,
+        101,
+        501,
+        124
+      ]
+    },
+    {
+      "layer": "objects",
+      "verdict": "empty",
+      "area_px": 0
+    },
+    {
+      "layer": "reconstruction",
+      "verdict": "unchecked",
+      "area_px": 217274,
+      "area_frac": 0.2072,
+      "mean_rgb": [
+        0.282,
+        0.274,
+        0.301
+      ],
+      "sat": 0.158,
+      "val": 0.305,
+      "hue_mean": 112.3,
+      "skin_frac": 0.011,
+      "aspect": 1.0,
+      "bbox": [
+        0,
+        0,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "src_head",
+      "verdict": "unchecked",
+      "area_px": 1048576,
+      "area_frac": 1.0,
+      "mean_rgb": [
+        0.844,
+        0.843,
+        0.847
+      ],
+      "sat": 0.033,
+      "val": 0.845,
+      "hue_mean": 87.8,
+      "skin_frac": 0.0,
+      "aspect": 1.0,
+      "bbox": [
+        0,
+        0,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "src_img",
+      "verdict": "unchecked",
+      "area_px": 1048576,
+      "area_frac": 1.0,
+      "mean_rgb": [
+        0.844,
+        0.843,
+        0.847
+      ],
+      "sat": 0.033,
+      "val": 0.845,
+      "hue_mean": 87.8,
+      "skin_frac": 0.0,
+      "aspect": 1.0,
+      "bbox": [
+        0,
+        0,
+        1023,
+        1023
+      ]
+    },
+    {
+      "layer": "tail",
+      "verdict": "empty",
+      "area_px": 0
+    },
+    {
+      "layer": "topwear",
+      "verdict": "consistent (garment/armor)",
+      "area_px": 45929,
+      "area_frac": 0.0438,
+      "mean_rgb": [
+        0.197,
+        0.188,
+        0.206
+      ],
+      "sat": 0.133,
+      "val": 0.209,
+      "hue_mean": 131.0,
+      "skin_frac": 0.0,
+      "aspect": 1.82,
+      "bbox": [
+        396,
+        133,
+        595,
+        495
+      ]
+    },
+    {
+      "layer": "wings",
+      "verdict": "empty",
+      "area_px": 0
+    }
+  ]
+}

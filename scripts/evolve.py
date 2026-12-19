@@ -224,19 +224,29 @@ def crop_upscale(src: Path, box, scale: float, out: Path, pad: int = 32) -> tupl
 
 
 def paste_region(parent: Path, refined: Path, box, feather: int, out: Path) -> None:
-    """Feathered composite: refined pixels inside the region, parent outside."""
-    from PIL import Image, ImageFilter
+    """Feathered composite: refined pixels inside the region, parent outside.
+
+    Alpha is preserved: the paste mask is clipped to the parent's alpha and the
+    refined alpha is faded by it, so a generated crop that fills transparency
+    with background color can never invent opaque area (or drop the alpha).
+    """
+    from PIL import Image, ImageDraw, ImageFilter
+    import numpy as np
     p = Image.open(parent).convert("RGBA")
     r = Image.open(refined).convert("RGBA").resize((box[2] - box[0], box[3] - box[1]),
                                                  Image.Resampling.LANCZOS)
     mask = Image.new("L", p.size, 0)
-    from PIL import ImageDraw
     ImageDraw.Draw(mask).rectangle([box[0], box[1], box[2] - 1, box[3] - 1], fill=255)
     if feather > 0:
         mask = mask.filter(ImageFilter.GaussianBlur(feather))
-    p.paste(r, (box[0], box[1]), mask.crop(box))
+    m = np.minimum(np.asarray(mask), np.asarray(p.getchannel("A")))
+    patch = Image.new("RGBA", p.size, (0, 0, 0, 0))
+    patch.paste(r, (box[0], box[1]))
+    patch.putalpha(Image.fromarray(
+        np.minimum(np.asarray(patch.getchannel("A")), m).astype(np.uint8)))
+    out_im = Image.alpha_composite(p, patch)
     out.parent.mkdir(parents=True, exist_ok=True)
-    p.convert("RGB").save(out)
+    out_im.save(out)
 
 
 # ---------------------------------------------------------------- image QA

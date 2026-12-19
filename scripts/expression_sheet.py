@@ -137,9 +137,8 @@ def lid_variant(face: np.ndarray, eye_layers: list, frac: float, extras: list = 
         tmp.alpha_composite(Image.fromarray(im))
         stack = np.array(tmp)
     yy = np.arange(H)[:, None]
-    below = yy >= lid_y[None, :]
-    below[:, :rx0] = False
-    below[:, rx1 + 1:] = False
+    below = np.zeros((H, W), bool)
+    below[:, rx0:rx1 + 1] = yy >= lid_y[None, :]
     stack[~below] = 0
     base.alpha_composite(Image.fromarray(stack))
 
@@ -177,7 +176,7 @@ def mouth_crop_from_open(open_im: Image.Image, mouth: np.ndarray, crop_meta: lis
         return None
     x0, y0, x1, y1 = mb
     w, h = x1 - x0 + 1, y1 - y0 + 1
-    pad_x, pad_y = int(w * 1.2), int(h * 2.0)
+    pad_x, pad_y = int(w * 0.55), int(h * 1.2)
     hbox = (max(0, x0 - pad_x), max(0, y0 - pad_y),
            min(mouth.shape[1], x1 + pad_x), min(mouth.shape[0], y1 + pad_y))
     if not crop_meta:

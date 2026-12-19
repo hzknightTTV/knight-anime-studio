@@ -3,6 +3,26 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Production speed + V4 character (2026-12-19)
+
+- V4 (`knight_operator_v4`) completed: decompose 821.7 s on ALONSO (50+50 layers, PSD),
+  rig 30 layers sil_iou 0.9901 / chin_mae 2.12 (best measured), k2d-live PASS,
+  registered sha bdd2465129.
+- V4 regional face refinement: QA PASS in head-space (87.6 s), but the re-rig sha did
+  NOT change - the assembled PSD does not consume head.png for the 顔 slot. Mapping unresolved.
+- Persistent decomposition worker (`run_decompose.py --serve`): models stay hot across
+  characters, heartbeat thread, VRAM pre-flight, idle unload. Local management via
+  `studio.py worker`. ALONSO warm-worker client implemented in studio.py.
+- GPU scheduler (`gpu_scheduler.py`, 29 tests) and content-addressed cache
+  (`asset_cache.py`, 24 tests) added. Hair mask (`hair_mask.py`) makes regional hair
+  refinement safe.
+- Owner GPU policy: RX 6700 XT reserved for other tasks; heavy decomposition on ALONSO
+  RTX 2060 (10.34 GB peak); RTX 4060 for compatible parallel work (head pass 6.83 GB).
+- Research: `reports/SPEEDUP-SEETHROUGH.md` (structural redundancy ~1.87x is the biggest
+  lever), `reports/SPEEDUP-COMFY.md`, `reports/V4-PLAYBOOK.md`, `reports/V4-FACE-REFINE.md`.
+- Warm-worker benchmark NOT completed (worker stopped by the GPU policy change before the
+  cold run finished); ALONSO worker still to be exercised.
+
 ## V3 character + head feature glue (2026-12-19)
 
 - V3 layers retrieved from ALONSO after the SSH outage cleared (50 full + 50 head

@@ -69,7 +69,11 @@ def verdict_for(name: str, s: dict) -> str:
         return "empty"
     skin, val, area = s["skin_frac"], s["val"], s["area_frac"]
     if name in ("face", "head"):
-        return ("consistent (face)" if skin >= 0.25 and val >= 0.4
+        # Pale anime skin in shadow is desaturated and can miss the HSV skin
+        # window; a warm neutral (red-dominant, low sat, mid-high value) is
+        # still face-like. Armor stays rejected: it is dark or blue-dominant.
+        warm_neutral = s["sat"] < 0.30 and s["val"] > 0.35 and s["mean_rgb"][0] >= s["mean_rgb"][2]
+        return ("consistent (face)" if (skin >= 0.25 and val >= 0.4) or warm_neutral
                 else f"MISMATCH (face expected; skin={skin} val={val})")
     if name in ("eyewhite", "irides", "eyelash", "eyebrow", "mouth", "nose"):
         return ("consistent (facial feature)" if area < 0.02

@@ -93,11 +93,11 @@ def head_crop(white_rgb: Image.Image, full_dir: Path, cid: str):
     return white_rgb.crop((bx0, by0, bx0 + span, by0 + span)), [bx0, by0, span]
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--input", required=True)
-    ap.add_argument("--char-id", required=True)
-    ap.add_argument("--out-full", required=True, help="parent dir; <id> subdir created inside")
+    ap.add_argument("--input", default="")
+    ap.add_argument("--char-id", default="")
+    ap.add_argument("--out-full", default="", help="parent dir; <id> subdir created inside")
     ap.add_argument("--out-head", default="")
     ap.add_argument("--resolution", type=int, default=1024)
     ap.add_argument("--steps", type=int, default=18)
@@ -110,8 +110,19 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--skip-head", action="store_true")
     ap.add_argument("--metrics-out", default="")
-    args = ap.parse_args()
+    # persistent worker: keep the pipelines hot across jobs (one model load per
+    # session instead of one per character) and unload after an idle period so
+    # interactive workloads get the GPU back.
+    ap.add_argument("--serve", default="", help="job dir; run as a persistent worker")
+    ap.add_argument("--idle-unload", type=int, default=240,
+                    help="serve mode: seconds idle before releasing GPU memory")
+    ap.add_argument("--job-poll", type=float, default=0.5)
+    return ap
 
+
+def run_job(args) -> None:
+    if not (args.input and args.char_id and args.out_full):
+        raise SystemExit("--input, --char-id and --out-full are required outside serve mode")
     head_steps = args.head_steps or max(4, args.steps - 4)
     src = Path(args.input)
     cid = args.char_id
@@ -205,6 +216,104 @@ def main() -> None:
         Path(args.metrics_out).write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     gc.collect()
     print("HARNESS_OK", flush=True)
+
+
+def log_line(logp: Path, msg: str) -> None:
+    print(msg, flush=True)
+    with open(logp, "a", encoding="utf-8") as f:
+        f.write(msg + "\n")
+
+
+def free_vram_gb() -> float:
+    """Free GPU memory in GB, or -1 when unknown (never guess)."""
+    try:
+        import torch
+        if torch.cuda.is_available():
+            free, _ = torch.cuda.mem_get_info()
+            return free / 1e9
+    except Exception:
+        pass
+    return -1.0
+
+
+def serve_loop(ap: argparse.ArgumentParser, args) -> None:
+    """Persistent worker: keep pipelines hot, run job files one at a time."""
+    job_dir = Path(args.serve)
+    job_dir.mkdir(parents=True, exist_ok=True)
+    logp = job_dir / "worker.log"
+    heartbeat = job_dir / "worker.heartbeat"
+
+    def beat() -> None:
+        # heartbeat must stay fresh DURING a long job, or clients think we died
+        while True:
+            try:
+                heartbeat.write_text(f"{os.getpid()} {time.time():.0f}", encoding="utf-8")
+            except OSError:
+                pass
+            time.sleep(10)
+
+    import threading
+    threading.Thread(target=beat, daemon=True).start()
+    log_line(logp, f"[worker] listening in {job_dir} (pid {os.getpid()}, idle-unload {args.idle_unload}s)")
+    last_active = time.time()
+    unloaded = False
+    while True:
+        jobs = sorted(job_dir.glob("*.job.json"))
+        live = [j for j in jobs if not j.with_name(j.name.replace(".job.json", ".result.json")).exists()]
+        if not live:
+            if not unloaded and args.idle_unload > 0 and time.time() - last_active > args.idle_unload:
+                from utils.inference_utils import release_pipelines
+                release_pipelines()
+                unloaded = True
+                log_line(logp, "[worker] idle - released GPU pipelines (yielding the GPU)")
+            time.sleep(args.job_poll)
+            continue
+        jobp = live[0]
+        resultp = jobp.with_name(jobp.name.replace(".job.json", ".result.json"))
+        try:
+            job = json.loads(jobp.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            resultp.write_text(json.dumps({"id": jobp.stem, "ok": False, "error": f"bad job: {e}"}), encoding="utf-8")
+            jobp.unlink(missing_ok=True)
+            continue
+        jid = job.get("id", jobp.stem)
+        need = float(job.get("min_vram_gb", 0) or 0)
+        free = free_vram_gb()
+        if need > 0 and 0 <= free < need:
+            log_line(logp, f"[worker] job {jid} waiting: {free:.1f} GB free < {need} GB needed (interactive load)")
+            time.sleep(5)
+            continue
+        log_line(logp, f"[worker] job {jid} start {time.strftime('%H:%M:%S')}")
+        t0 = time.time()
+        ok, err = True, ""
+        try:
+            for k, v in (job.get("env") or {}).items():
+                os.environ[str(k)] = str(v)
+            jargs = ap.parse_args([str(t) for t in job.get("args", [])])
+            run_job(jargs)
+        except SystemExit as e:
+            ok, err = False, f"SystemExit({e.code})"
+        except Exception as e:  # keep the worker alive on a bad job
+            import traceback
+            ok, err = False, f"{type(e).__name__}: {e}"
+            log_line(logp, traceback.format_exc()[-1500:])
+        unloaded = False
+        last_active = time.time()
+        resultp.write_text(json.dumps({"id": jid, "ok": ok, "error": err,
+                                       "sec": round(time.time() - t0, 1),
+                                       "finished": time.strftime("%Y-%m-%d %H:%M:%S")}),
+                           encoding="utf-8")
+        jobp.unlink(missing_ok=True)
+        log_line(logp, f"[worker] job {jid} {'OK' if ok else 'FAIL ' + err} in {round(time.time() - t0, 1)}s")
+
+
+def main() -> None:
+    ap = build_parser()
+    args = ap.parse_args()
+    if args.serve:
+        serve_loop(ap, args)
+    else:
+        run_job(args)
 
 
 if __name__ == "__main__":

@@ -25,6 +25,9 @@ STUDIO = LAB / "studio"
 OUT = LAB / "outputs" / "studio"
 ALONSO = "1@100.70.231.35"
 ALONSO_LAB = r"C:\Users\1\knight-anime-studio"
+ALONSO_WORKER = ALONSO_LAB + r"\studio\_worker\jobs"
+# Persistent decomposition worker (warm models across characters).
+WORKER_JOBS = Path(os.environ.get("KNIGHT_DECOMPOSE_JOBS", str(OUT / "_worker" / "jobs")))
 
 PROFILES = {
     "fast":     {"resolution": 512,  "steps": 8,  "head_steps": 4,  "depth_resolution": 512, "depth_steps": 1},
@@ -128,9 +131,156 @@ def alonso_gpu_free() -> list:
         return []
 
 
+def _ssh_script(script: str, timeout: int = 120) -> str:
+    r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO,
+                        "powershell -NoProfile -Command -"],
+                       input=script, capture_output=True, text=True, timeout=timeout)
+    return (r.stdout or "") + (r.stderr or "")
+
+def alonso_worker_alive(max_age: int = 150) -> bool:
+    """Heartbeat age of the ALONSO persistent decomposition worker."""
+    hb = ALONSO_WORKER.replace("\\", "/") + "/worker.heartbeat"
+    out = _ssh_script(
+        f"$h='{hb}'; if (Test-Path $h) {{ [int]((Get-Date) - (Get-Item $h).LastWriteTime).TotalSeconds }} else {{ -1 }}\n",
+        timeout=30)
+    try:
+        age = int([l for l in out.splitlines() if l.strip().lstrip("-").isdigit()][-1])
+    except IndexError:
+        return False
+    return 0 <= age < max_age
+
+def alonso_worker_start() -> bool:
+    """Start the persistent worker on ALONSO (RTX 2060, CUDA env) if not running."""
+    if alonso_worker_alive():
+        return True
+    jobdir = ALONSO_WORKER.replace("\\", "/")
+    script = (
+        f"$dir='{jobdir}'\n"
+        "New-Item -ItemType Directory -Force -Path $dir | Out-Null\n"
+        f"Set-Location '{ALONSO_LAB}'\n"
+        f"$env:KNIGHT_LAB_ROOT='{ALONSO_LAB}'\n"
+        "$env:CUDA_VISIBLE_DEVICES='1'\n"  # RTX 2060 12GB is device 1 on ALONSO
+        "$env:PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True'\n"
+        "$env:PYTHONUNBUFFERED='1'\n"
+        "Start-Process -FilePath 'env-cuda\\Scripts\\python.exe' "
+        "-ArgumentList @('scripts\\run_decompose.py','--serve',$dir,'--idle-unload','900') "
+        "-WorkingDirectory 'C:\\Users\\1\\knight-anime-studio' -WindowStyle Hidden "
+        "-RedirectStandardOutput \"$dir\\worker.out.log\" -RedirectStandardError \"$dir\\worker.err.log\"\n"
+        "Write-Output STARTED\n"
+    )
+    out = _ssh_script(script, timeout=90)
+    return "STARTED" in out
+
+def _decompose_alonso_worker(cid: str, prof: dict, psd: bool) -> int:
+    """Submit to the warm ALONSO worker, wait, pull the artifacts back."""
+    import base64
+    d = char_dir(cid)
+    rdir = f"{ALONSO_LAB}/studio/{cid}"
+    mk = (f"New-Item -ItemType Directory -Force -Path '{rdir}/in','{rdir}/out' | Out-Null\n"
+          "Write-Output MK_OK\n")
+    _ssh_script(mk)
+    subprocess.run(["scp", "-q", str(d / "rgba.png"), f"{ALONSO}:{rdir}/in/{cid}.png"], timeout=300)
+    jid = f"{cid}-{int(time.time())}"
+    tokens = ["--input", f"{rdir}/in/{cid}.png", "--char-id", cid,
+              "--out-full", f"{rdir}/out/full", "--out-head", f"{rdir}/out/head",
+              "--resolution", prof["resolution"], "--steps", prof["steps"],
+              "--head-steps", prof["head_steps"],
+              "--depth-resolution", prof["depth_resolution"], "--depth-steps", prof["depth_steps"],
+              "--metrics-out", f"{rdir}/out/metrics.json"]
+    if psd:
+        tokens.append("--psd")
+    payload = json.dumps({"id": jid, "args": [str(t) for t in tokens], "min_vram_gb": 9.5})
+    b64 = base64.b64encode(payload.encode("utf-8")).decode("ascii")
+    write = (
+        f"$b='{b64}'\n"
+        "New-Item -ItemType Directory -Force -Path '" + ALONSO_WORKER.replace("\\", "/") + "' | Out-Null\n"
+        f"$p='{ALONSO_WORKER.replace(chr(92), '/')}/{jid}.job.json.tmp'\n"
+        "[IO.File]::WriteAllText($p, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b)))\n"
+        f"Move-Item -Force $p ('{ALONSO_WORKER.replace(chr(92), '/')}/{jid}.job.json')\n"
+        "Write-Output JOB_OK\n"
+    )
+    out = _ssh_script(write, timeout=60)
+    if "JOB_OK" not in out:
+        print("[studio] could not submit job to ALONSO worker:", out[-300:], flush=True)
+        return 1
+    print(f"[studio] ALONSO worker job {jid} submitted", flush=True)
+    deadline = time.time() + 7200
+    res_path = f"{ALONSO_WORKER}/{jid}.result.json"
+    while time.time() < deadline:
+        time.sleep(15)
+        check = (f"if (Test-Path '{res_path}') {{ Get-Content '{res_path}' -Raw }} else {{ 'PENDING' }}\n")
+        out = _ssh_script(check, timeout=30).strip()
+        if out and "PENDING" not in out:
+            try:
+                r = json.loads(out)
+            except json.JSONDecodeError:
+                continue
+            print(f"[studio] ALONSO worker job {jid}: ok={r.get('ok')} {r.get('sec')}s {r.get('error', '')}", flush=True)
+            if not r.get("ok"):
+                return 1
+            break
+        if not alonso_worker_alive(600):
+            print("[studio] ALONSO worker heartbeat lost", flush=True)
+            return 1
+    else:
+        return 1
+    for sub in ("full", "head"):
+        target = d / sub
+        if target.exists():
+            shutil.rmtree(target)
+        subprocess.run(["scp", "-q", "-r", f"{ALONSO}:{rdir}/out/{sub}", str(d)], timeout=900)
+    subprocess.run(["scp", "-q", f"{ALONSO}:{rdir}/out/metrics.json", str(d / "metrics.json")], timeout=300)
+    return 0
+
+
+def worker_alive(max_age: float = 120.0) -> bool:
+    hb = WORKER_JOBS / "worker.heartbeat"
+    try:
+        _, ts = hb.read_text(encoding="utf-8").split()
+        return time.time() - float(ts) < max_age
+    except (OSError, ValueError):
+        return False
+
+
+def _decompose_worker(cid: str, prof: dict, psd: bool) -> int:
+    """Submit a decomposition job to the warm persistent worker and wait."""
+    d = char_dir(cid)
+    jid = f"{cid}-{int(time.time())}"
+    tokens = ["--input", str(d / "rgba.png"), "--char-id", cid,
+              "--out-full", str(d / "full"), "--out-head", str(d / "head"),
+              "--resolution", prof["resolution"], "--steps", prof["steps"],
+              "--head-steps", prof["head_steps"],
+              "--depth-resolution", prof["depth_resolution"], "--depth-steps", prof["depth_steps"],
+              "--metrics-out", str(d / "metrics.json")]
+    if psd:
+        tokens.append("--psd")
+    WORKER_JOBS.mkdir(parents=True, exist_ok=True)
+    jobp = WORKER_JOBS / f"{jid}.job.json"
+    tmp = WORKER_JOBS / f"{jid}.job.json.tmp"
+    tmp.write_text(json.dumps({"id": jid, "args": [str(t) for t in tokens],
+                              "min_vram_gb": 9.5,
+                              "env": {"KNIGHT_VAE_CPU_DECODE": "1"}}), encoding="utf-8")
+    tmp.replace(jobp)
+    print(f"[studio] worker job {jid} submitted ({WORKER_JOBS})", flush=True)
+    res = WORKER_JOBS / f"{jid}.result.json"
+    deadline = time.time() + 7200
+    while time.time() < deadline:
+        if res.exists():
+            r = json.loads(res.read_text(encoding="utf-8"))
+            print(f"[studio] worker job {jid}: ok={r.get('ok')} {r.get('sec')}s {r.get('error', '')}", flush=True)
+            return 0 if r.get("ok") else 1
+        if not worker_alive():
+            print("[studio] worker heartbeat lost - job abandoned", flush=True)
+            return 1
+        time.sleep(2)
+    return 1
+
+
 def pick_device(requested: str) -> str:
     if requested != "auto":
         return requested
+    if worker_alive():
+        return "worker"
     gpus = alonso_gpu_free()
     if gpus and any(free >= 9000 for _, _, free, _ in gpus):
         return "alonso"
@@ -293,7 +443,9 @@ def cmd_decompose(args) -> None:
     prof = PROFILES[args.profile]
     device = pick_device(args.device)
     print(f"[studio] decompose {args.id} profile={args.profile} device={device}", flush=True)
-    rc = _decompose_alonso(args.id, prof, args.psd) if device == "alonso" else _decompose_local(args.id, prof, args.psd)
+    rc = (_decompose_alonso(args.id, prof, args.psd) if device == "alonso"
+          else _decompose_worker(args.id, prof, args.psd) if device == "worker"
+          else _decompose_local(args.id, prof, args.psd))
     if rc != 0:
         sys.exit(f"[studio] decompose failed rc={rc}")
     d = char_dir(args.id)
@@ -402,6 +554,47 @@ def cmd_register(args) -> None:
     save_manifest(args.id, m)
 
 
+def cmd_worker(args) -> None:
+    hb = WORKER_JOBS / "worker.heartbeat"
+    if args.stop:
+        try:
+            pid = int(hb.read_text(encoding="utf-8").split()[0])
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+            print(f"[studio] worker {pid} stopped")
+        except (OSError, ValueError):
+            print("[studio] no worker heartbeat")
+        hb.unlink(missing_ok=True)
+        return
+    if args.start:
+        if worker_alive():
+            print("[studio] worker already running")
+            return
+        WORKER_JOBS.mkdir(parents=True, exist_ok=True)
+        logp = WORKER_JOBS / "worker.out.log"
+        env = os.environ.copy()
+        env.setdefault("KNIGHT_VAE_CPU_DECODE", "1")
+        flags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
+        with open(logp, "ab") as log:
+            p = subprocess.Popen([str(VENV_PY), str(LAB / "scripts" / "run_decompose.py"),
+                                  "--serve", str(WORKER_JOBS), "--idle-unload", str(args.idle_unload)],
+                                 cwd=str(LAB), env=env, stdout=log, stderr=log, creationflags=flags)
+        print(f"[studio] worker started pid={p.pid} log={logp}")
+        return
+    if worker_alive():
+        pid, ts = hb.read_text(encoding="utf-8").split()
+        print(f"[studio] worker ALIVE pid={pid} heartbeat {round(time.time() - float(ts), 1)}s ago")
+    else:
+        print("[studio] worker not running")
+    if WORKER_JOBS.exists():
+        for j in sorted(WORKER_JOBS.glob("*.job.json")):
+            print("  pending", j.name)
+        for r in sorted(WORKER_JOBS.glob("*.result.json"))[-5:]:
+            try:
+                print("  recent ", r.name, "ok=" + str(json.loads(r.read_text(encoding="utf-8")).get("ok")))
+            except (OSError, json.JSONDecodeError):
+                pass
+
+
 def cmd_serve(args) -> None:
     run([FORGE_EXE, "site", "sync"])
     run([FORGE_EXE, "site", "serve", str(args.port)])
@@ -491,8 +684,11 @@ def main() -> None:
     p = sub.add_parser("prep"); p.add_argument("id"); p.set_defaults(fn=cmd_prep)
     p = sub.add_parser("decompose"); p.add_argument("id")
     p.add_argument("--profile", choices=list(PROFILES), default="balanced")
-    p.add_argument("--device", choices=["auto", "local", "alonso"], default="auto")
+    p.add_argument("--device", choices=["auto", "local", "alonso", "worker"], default="auto")
     p.add_argument("--psd", action="store_true"); p.set_defaults(fn=cmd_decompose)
+    p = sub.add_parser("worker"); p.add_argument("--start", action="store_true")
+    p.add_argument("--stop", action="store_true")
+    p.add_argument("--idle-unload", type=int, default=240); p.set_defaults(fn=cmd_worker)
     p = sub.add_parser("rig"); p.add_argument("id")
     p.add_argument("--no-hair-finish", action="store_true")
     p.set_defaults(fn=cmd_rig)
