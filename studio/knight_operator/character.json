@@ -33,15 +33,14 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
-    "sha256": "a62a61b257",
-    "when": "2026-12-19",
+    "sha256": "799f4e3f8e",
+    "when": "2026-12-19 08:53:04",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\forge_work\\knight_operator.psd",
-    "strict_verify": false,
-    "notes": "source-fidelity: sil_iou 0.9875, gates [hair_white_fringe, bust_cups]"
+    "strict_verify": false
   },
   "stage": {
     "registered": true,
-    "when": "2026-12-19 07:58:40"
+    "when": "2026-12-19 08:53:25"
   },
   "gen": {
     "model": "G:\\LocalLLM\\huggingface-cache\\hub\\models--OnomaAIResearch--Illustrious-XL-v2.0\\snapshots\\69459c1fe6f46db41ab31e6114f05acc0e06bcaa\\Illustrious-XL-v2.0.safetensors",
@@ -271,6 +270,34 @@
       "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
       "sha256": "a62a61b257",
       "note": "source-fidelity rebuild: transparent matte, defringe, layer clip/dehalo"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-19 08:44:10"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-19 08:48:32",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
+      "sha256": "a62a61b257"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-19 08:50:10"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-19 08:52:45"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-19 08:53:04",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
+      "sha256": "799f4e3f8e"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-19 08:53:25"
     }
   ]
 }
