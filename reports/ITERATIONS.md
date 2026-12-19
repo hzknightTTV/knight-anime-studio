@@ -88,6 +88,10 @@ All peak at 5.58GB under CPU offload - VRAM does not differentiate; time and sty
 Extended run (CCXL, Animagine, Pony, NoobAI, RealCartoon + 5-75% denoise ladder) in
 flight on ALONSO.
 
+sd.cpp Vulkan (6700 XT): 218s total / 172s sampling for 6 steps; with weights pinned
+(`--params-backend vulkan0 --auto-fit off`) 186s / 150.7s sampling = 25.1s per step vs
+1.6s per step on the RTX 2060 CUDA path. Vulkan is a compatibility fallback only.
+
 ## Voice / stage
 
 | Setting | Result | Verdict |
