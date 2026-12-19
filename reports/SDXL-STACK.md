@@ -63,9 +63,26 @@ in the workspace. Recovery path (from the archive's own README):
 3. `python tools/ingest.py; python tools/catalog.py; python tools/embed.py`
 4. Then prompts/seeds/settings are queryable per item and can be replayed here.
 
-## 5. Benchmark (ALONSO RTX 2060, 832x1216, seed 42)
+## 5. Benchmark (ALONSO RTX 2060, 832x1216, seed 42, 28 steps)
 
-Pending - runs via `scripts/bench_image_models.py` (results.json in
-`outputs/bench` on ALONSO). Categories: gothic horror, dark fantasy, architecture,
-environment, creature, character concept; models: SDXL base+refiner,
-DreamShaper XL Lightning, Illustrious XL v2.0.
+First run - 3 models x 6 categories (`outputs/bench_3model/results.json`,
+gallery in `outputs/bench_report/`):
+
+| model | mean s/img | peak VRAM | notes |
+|---|---|---|---|
+| DreamShaper XL Lightning | 14.6 (warm ~10) | 5.58GB | 6 steps, cfg 2; fastest and visually strongest cathedral |
+| Illustrious XL v2.0 | 25.9 | 5.58GB | anime specialist |
+| SDXL 1.0 Base+Refiner | 28.5 | 5.58GB | 24 base + 6 refiner steps |
+
+- Peak VRAM is identical across models because CPU offload keeps only one component
+  resident (5.58GB UNet bound): under offload, VRAM is not a differentiator - time and
+  quality are.
+- Category speed winners: DreamShaper Lightning in 5/6 (SDXL won gothic_horror only
+  because DreamShaper's first image paid a 38.5s cold-start).
+- RAM usage was not recorded (psutil absent on ALONSO) - honest gap.
+- Extended run (Crystal Clear XL, Animagine XL4, Pony v6, NoobAI XL, Real Cartoon XL v4
+  plus the 5-75% denoise ladder) is running in the background; results land in
+  `outputs/bench2` on ALONSO.
+
+FLUX and Qwen-Image-Edit are not feasible on 12GB CUDA (23GB and ~40GB weights); they
+are documented, not downloaded.
