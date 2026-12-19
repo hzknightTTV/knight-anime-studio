@@ -120,8 +120,38 @@ def release_pipelines():
             "        else:\n"
             "            pixel = sd_vae.decode(latent).sample"
         )
-        vae_target.write_text(vtxt.replace(old, new), encoding="utf-8")
+        vtxt = vtxt.replace(old, new)
         print("[patch] per-frame VAE decode applied")
+    # gfx1031: VAE-decode convs fault on ROCm GPU -> optional CPU decode (env-gated).
+    if "KNIGHT_VAE_CPU_DECODE" not in vtxt:
+        old = "        pixel = (pixel * 0.5 + 0.5).to(self.dtype)\n        latent = latent.to(self.dtype)"
+        assert old in vtxt, "vae decode tail not found"
+        new = (
+            "        # gfx1031 ROCm faults inside SDXL VAE-decode convolutions; decode on CPU\n"
+            "        # instead (fp32) while keeping the transparency UNet on the GPU.\n"
+            "        cpu_decode = os.environ.get(\"KNIGHT_VAE_CPU_DECODE\", \"0\") == \"1\"\n"
+            "        if cpu_decode:\n"
+            "            sd_vae = sd_vae.to(device=\"cpu\", dtype=torch.float32)\n"
+            "            latent = latent.to(device=\"cpu\", dtype=torch.float32)\n"
+            "        if latent.shape[0] > 1:\n"
+            "            pixel = torch.cat(\n"
+            "                [sd_vae.decode(latent[i:i + 1]).sample for i in range(int(latent.shape[0]))],\n"
+            "                dim=0,\n"
+            "            )\n"
+            "        else:\n"
+            "            pixel = sd_vae.decode(latent).sample\n"
+            "        if cpu_decode:\n"
+            "            dev = next(self.parameters()).device\n"
+            "            pixel = pixel.to(device=dev)\n"
+            "            latent = latent.to(device=dev)\n"
+            "        pixel = (pixel * 0.5 + 0.5).to(self.dtype)\n"
+            "        latent = latent.to(self.dtype)"
+        )
+        if "import os" not in vtxt:
+            vtxt = "import os\n" + vtxt
+        vtxt = vtxt.replace(old, new)
+        print("[patch] CPU VAE decode option applied")
+    vae_target.write_text(vtxt, encoding="utf-8")
     TARGET.write_text(txt, encoding="utf-8")
     print("[patch] FP16 patch applied OK")
 

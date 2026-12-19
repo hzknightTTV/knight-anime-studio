@@ -26,6 +26,9 @@ os.environ.setdefault("HF_HOME", r"G:\LocalLLM\huggingface-cache")
 os.environ.setdefault("HF_XET_HIGH_PERFORMANCE", "1")
 os.environ.setdefault("PYTORCH_HIP_ALLOC_CONF", "expandable_segments:True")
 os.environ.setdefault("PYTHONUNBUFFERED", "1")
+# gfx1031 ROCm faults in VAE convs without kernel serialization (probe_vae_decode.py).
+os.environ.setdefault("AMD_SERIALIZE_KERNEL", "1")
+os.environ.setdefault("MIOPEN_FIND_MODE", "FAST")
 
 import cv2
 import numpy as np
@@ -45,6 +48,8 @@ except ImportError:  # unpatched upstream has no release helper
 from utils.torch_utils import seed_everything
 
 torch.backends.cudnn.benchmark = False  # ROCm/MIOpen: heuristic kernels, avoid exhaustive autotune crashes
+if os.environ.get("KNIGHT_VAE_CPU_DECODE", "0") == "1":
+    torch.set_num_threads(min(8, os.cpu_count() or 8))  # 8 threads beats 24 (oversubscription)
 
 REPO_LD = "layerdifforg/seethroughv0.0.2_layerdiff3d"
 REPO_DP = "24yearsold/seethroughv0.0.1_marigold"
@@ -102,6 +107,7 @@ def main() -> None:
     ap.add_argument("--depth-steps", type=int, default=1)
     ap.add_argument("--group-offload", action="store_true")
     ap.add_argument("--tblr-split", action="store_true")
+    ap.add_argument("--psd", action="store_true", help="also export a layered PSD via further_extr")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--skip-head", action="store_true")
     ap.add_argument("--metrics-out", default="")
@@ -114,9 +120,11 @@ def main() -> None:
     work = LAB / "outputs" / "_harness" / cid
     (work / "inputs").mkdir(parents=True, exist_ok=True)
 
-    im = Image.open(src).convert("RGBA").resize((1024, 1024), Image.Resampling.LANCZOS)
+    im = Image.open(src).convert("RGBA")
+    # aspect-preserving fit into the 1024 square, padded with white margins
+    im.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
     white = Image.new("RGBA", (1024, 1024), (255, 255, 255, 255))
-    white.alpha_composite(im)
+    white.alpha_composite(im, ((1024 - im.width) // 2, (1024 - im.height) // 2))
     src_rgb = work / "inputs" / f"{cid}.png"
     white.convert("RGB").save(src_rgb)
 
@@ -147,6 +155,13 @@ def main() -> None:
         head_rgb_path = work_head_in / f"{cid}.png"
         crop.resize((1024, 1024), Image.Resampling.LANCZOS).save(head_rgb_path)
         metrics["head_crop_box"] = box
+        # Forge's --seethrough-head-dir requires head_crop_meta.json with the
+        # crop box in ORIGINAL image coordinates (x0, y0, x1, y1).
+        head_meta_dir = out_head / cid
+        head_meta_dir.mkdir(parents=True, exist_ok=True)
+        (head_meta_dir / "head_crop_meta.json").write_text(
+            json.dumps({"box": [box[0], box[1], box[0] + box[2], box[1] + box[2]]}),
+            encoding="utf-8")
         print(f"[head_crop] box={box}", flush=True)
 
         def _head():
@@ -171,9 +186,9 @@ def main() -> None:
                                disable_progressbar=False, resolution=args.depth_resolution,
                                num_inference_steps=args.depth_steps, group_offload=False)
         release_pipelines()
-        further_extr(str(full_dir), rotate=False, save_to_psd=False, tblr_split=args.tblr_split)
+        further_extr(str(full_dir), rotate=False, save_to_psd=args.psd, tblr_split=args.tblr_split)
         if out_head and head_rgb_path is not None:
-            further_extr(str(out_head / cid), rotate=False, save_to_psd=False, tblr_split=args.tblr_split)
+            further_extr(str(out_head / cid), rotate=False, save_to_psd=args.psd, tblr_split=args.tblr_split)
     dt, snap = timed("3-4/4 depth+extract", _depth_extract)
     metrics["phases"]["depth_extract"] = {"sec": round(dt, 1), **snap}
     metrics["total_sec"] = round(sum(p["sec"] for p in metrics["phases"].values()), 1)

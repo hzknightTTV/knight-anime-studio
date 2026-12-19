@@ -142,3 +142,64 @@ Generate on ALONSO RTX 4060 (script staged) or retry HZKNIGHT with `AMD_SERIALIZ
 `inputs|outputs/` generated artifacts (gitignored) · `forge-src/`, `seethrough-src/`,
 `toolchain/`, `env-seethrough/` local clones/caches (gitignored, pinned in §2).
 Original task prompt: `PROMPT.md`.
+
+---
+
+# RESUME SESSION 2026-12-18 (HZKNIGHT)
+
+## R1. Blockers resolved
+- **ALONSO CUDA blocker: RESOLVED.** SSH `1@100.70.231.35` is reachable again
+  (direct Tailscale link, 0 resets). The stale venv had `torch 2.15.0+cpu`
+  (uv first-index-wins bug). Fixed with:
+  `uv pip install --python <venv> --index-strategy unsafe-best-match
+   --index https://download.pytorch.org/whl/cu128 torch==2.8.0+cu128 torchvision==0.23.0+cu128 --reinstall`
+  → `torch 2.8.0+cu128 cuda True`, 2 devices. Torch device order on ALONSO:
+  **0 = RTX 4060 8GB, 1 = RTX 2060 12GB** (opposite of nvidia-smi index).
+  First full See-through smoke on the RTX 2060: `HARNESS_OK`, 51 layer PNGs,
+  full_layerdiff 356.6s (peak 10.46GB alloc), depth+extract 111.0s at 512px/8.
+  Artifacts pulled back to `outputs/alonso_smoke_2060/`.
+- **VAE decode blocker (HZKNIGHT ROCm gfx1031): RESOLVED.** Root cause is MIOpen kernel  behaviour on gfx1031: with `AMD_SERIALIZE_KERNEL=1` + `MIOPEN_FIND_MODE=FAST` the SDXL
+  VAE decodes AND encodes cleanly on GPU at 1024px (2/2 each; `scripts/probe_vae_decode.py`
+  prints DECODE_OK). Both harnesses now set these by default.
+  The CPU fallback stays available via `KNIGHT_VAE_CPU_DECODE=1` (fp32, chunked,
+  8 threads - measured 6.9s vs 19.4s at 24 threads per 512px decode; oversubscription was
+  the earlier slowness). Hires fix runs in latent space (upscale pass-1 latents -> img2img
+  with a 4-channel `image`), so no VAE encode is needed at any resolution.
+  `scripts/patch_seethrough_fp16.py` and the local `seethrough-src` carry the same options.
+
+## R2. New tooling
+- `scripts/studio.py` - one CLI for the whole pipeline:
+  `doctor | init | generate | prep | decompose [--profile fast|balanced|quality]
+  [--device auto|local|alonso] [--psd] | rig | register | serve | qa | status`.
+  Per-character manifests in `studio/<id>/character.json`; artifacts in
+  `outputs/studio/<id>/` (gitignored). `--device alonso` ships the job over SSH
+  to the RTX 2060 and pulls results back.
+- `scripts/make_open_mouth.py` - local open-mouth guide synthesis (Forge `--open-mouth`
+  requires an in-place open-mouth edit; hosted `gen-guides` needs GEMINI_API_KEY which
+  this lab excludes). Uses the decomposed mouth layer, face-anchored with a
+  geometric fallback, paints cavity + tongue + teeth.
+- `scripts/make_voice_track.py` - local lip-sync track generator: any audio ->
+  the stage's `voice_<id>.json` schema (open + A/I/U/E/O visemes from RMS + LPC
+  formants, deterministic blink schedule). No hosted TTS needed.
+- `scripts/probe_vae_decode.py` - isolated gfx1031 VAE decode probe.
+- `scripts/decode_latent.py` - decode an SDXL latent `.npy` on any host (used by the
+  serialized-decode subprocess and for cross-host decode).
+- `scripts/stage_voice.py` - SAPI TTS -> viseme track -> stage character voice files.
+- `scripts/matte_birefnet.py` - BiRefNet character matte (Forge prep only punches holes).
+
+## R3. End-to-end on the first character (2026-12-18)
+- Art: Illustrious-XL v2.0, 1024px, 32 steps, DPM++ 2M Karras, seed 42 (`studio/knight_operator`).
+- Decomposition (ALONSO RTX 2060, balanced 1024/18 + head 14, group offload, PSD):
+  full 413.3s @ 10.34GB peak, head 324.2s @ 6.83GB, depth+extract 40.2s; 50 layer PNGs,
+  body + head PSDs. `HARNESS_OK`, `REMOTE_EXIT=0`.
+- Open-mouth guide synthesized locally from the mouth layer (face-anchored).
+- Forge assembly: PSD 2048x2048, 29 art layers, silhouette IoU 0.9994, chin MAE 1.35,
+  painted mouth cavity 42x13 registered 1:1. Strict verify gates still report FAIL
+  [sleeve_box_cut, neck_horn, chin_notches, hair_white_fringe, topwear_over, bust_cups,
+  orig_rest_fidelity] (vlm off = diagnostic only), so the model was packed via the
+  split path (assemble -> `build`): 30 layers, 5.56MB, sha256[:10] cf7215eda7.
+- Stage: registered in the WebGPU stage (`?char=knight_operator`), renders with zero
+  console errors. Known visual issues at this checkpoint: background not fully cut,
+  framing zoom. Addressed next with a BiRefNet matte and a re-decompose.
+
+

@@ -1,0 +1,90 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "knight_operator",
+  "title": "KNIGHT Operator",
+  "created": "2026-12-18 17:19:19",
+  "prompt": "masterpiece, best quality, very aesthetic, absurdres, white background, simple background, full body, standing, from head to toe, boots, full body visible, 1girl, solo, front view, looking at viewer, closed mouth, calm expression, original character, female android operator, long black hair, red hair streak, heterochromia, glowing eyes, blue eye, red eye, sleek black futuristic bodysuit, red accents, armored boots, intricate details, clean lineart, cel shading",
+  "negative_prompt": "close-up, upper body only, bust, cropped legs, cropped feet, cut off, out of frame, dark background, gradient background, scenery, vignette, mask, covered mouth, lowres, bad anatomy, worst quality, low quality, blurry, multiple people",
+  "seed": 42,
+  "art": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png",
+    "sha256": "3adc57f19a",
+    "seed": 42,
+    "model": "G:\\LocalLLM\\huggingface-cache\\hub\\models--OnomaAIResearch--Illustrious-XL-v2.0\\snapshots\\69459c1fe6f46db41ab31e6114f05acc0e06bcaa\\Illustrious-XL-v2.0.safetensors",
+    "hires": 0
+  },
+  "prep": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\rgba.png",
+    "sha256": "43e8a173ed"
+  },
+  "decompose": {
+    "profile": "balanced",
+    "device": "alonso",
+    "when": "2026-12-18 18:45:14",
+    "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\full\\knight_operator",
+    "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\head\\knight_operator",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\full\\knight_operator.psd",
+    "total_sec": 777.7,
+    "layers": 50
+  },
+  "rig": {},
+  "stage": {},
+  "gen": {
+    "model": "G:\\LocalLLM\\huggingface-cache\\hub\\models--OnomaAIResearch--Illustrious-XL-v2.0\\snapshots\\69459c1fe6f46db41ab31e6114f05acc0e06bcaa\\Illustrious-XL-v2.0.safetensors",
+    "steps": 32,
+    "cfg": 5.5,
+    "scheduler": "dpmpp_2m_karras",
+    "hires": 0,
+    "hires_denoise": 0.38,
+    "decode": "gpu",
+    "width": 832,
+    "height": 1216
+  },
+  "history": [
+    {
+      "stage": "generate",
+      "when": "2026-12-18 18:11:15",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 18:18:13",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 18:27:06",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "prep",
+      "when": "2026-12-18 18:30:33",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\rgba.png"
+    },
+    {
+      "stage": "decompose",
+      "when": "2026-12-18 18:45:14",
+      "profile": "balanced",
+      "device": "alonso",
+      "total_sec": 777.7
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-18 18:50:12"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-18 18:51:15"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 19:05:55",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 19:33:50",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\art.png"
+    }
+  ]
+}

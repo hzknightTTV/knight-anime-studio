@@ -1,0 +1,49 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "second_char",
+  "title": "Silver Engineer",
+  "created": "2026-12-18 17:19:19",
+  "prompt": "masterpiece, best quality, very aesthetic, absurdres, 1boy, solo, centered, upper body, bust, front view, looking at viewer, closed mouth, calm expression, both eyes visible, chin, neck, original character, young male engineer, short silver hair, amber eyes, detailed eyes, teal flight jacket, orange scarf, goggles on neck, intricate details, soft shading, beautiful lighting, clean lineart, white background, simple background",
+  "negative_prompt": "off-center, cropped face, edge, close-up, mask, covered mouth, lowres, bad anatomy, worst quality, low quality, blurry, multiple people",
+  "seed": 42,
+  "art": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\second_char\\art.png",
+    "sha256": "f96c0c5091",
+    "seed": 42,
+    "model": "G:\\LocalLLM\\huggingface-cache\\hub\\models--OnomaAIResearch--Illustrious-XL-v2.0\\snapshots\\69459c1fe6f46db41ab31e6114f05acc0e06bcaa\\Illustrious-XL-v2.0.safetensors",
+    "hires": 0
+  },
+  "prep": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\second_char\\rgba.png",
+    "sha256": "e185d47864"
+  },
+  "decompose": {},
+  "rig": {},
+  "stage": {},
+  "gen": {
+    "model": "G:\\LocalLLM\\huggingface-cache\\hub\\models--OnomaAIResearch--Illustrious-XL-v2.0\\snapshots\\69459c1fe6f46db41ab31e6114f05acc0e06bcaa\\Illustrious-XL-v2.0.safetensors",
+    "steps": 32,
+    "cfg": 5.5,
+    "scheduler": "dpmpp_2m_karras",
+    "hires": 0,
+    "hires_denoise": 0.38,
+    "decode": "gpu"
+  },
+  "history": [
+    {
+      "stage": "generate",
+      "when": "2026-12-18 18:38:44",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\second_char\\art.png"
+    },
+    {
+      "stage": "generate",
+      "when": "2026-12-18 18:46:29",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\second_char\\art.png"
+    },
+    {
+      "stage": "prep",
+      "when": "2026-12-18 19:35:04",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\second_char\\rgba.png"
+    }
+  ]
+}
