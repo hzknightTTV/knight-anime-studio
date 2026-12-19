@@ -1,0 +1,28 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "knight_operator_v3",
+  "title": "KNIGHT Operator V3",
+  "created": "2026-12-19 11:29:10",
+  "prompt": "",
+  "negative_prompt": "",
+  "seed": 42,
+  "art": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\art.png",
+    "source": "external-import",
+    "origin": "inputs\\knight_operator_v3.png.png"
+  },
+  "prep": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\rgba.png",
+    "sha256": "b2cf7c8bb4"
+  },
+  "decompose": {},
+  "rig": {},
+  "stage": {},
+  "history": [
+    {
+      "stage": "prep",
+      "when": "2026-12-19 11:29:42",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\rgba.png"
+    }
+  ]
+}
