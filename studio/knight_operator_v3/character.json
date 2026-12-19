@@ -15,7 +15,16 @@
     "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\rgba.png",
     "sha256": "b2cf7c8bb4"
   },
-  "decompose": {},
+  "decompose": {
+    "profile": "balanced",
+    "device": "alonso",
+    "when": "2026-12-19 11:44:42",
+    "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\full\\knight_operator_v3",
+    "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\head\\knight_operator_v3",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\full\\knight_operator_v3.psd",
+    "total_sec": null,
+    "layers": 0
+  },
   "rig": {},
   "stage": {},
   "history": [
@@ -23,6 +32,13 @@
       "stage": "prep",
       "when": "2026-12-19 11:29:42",
       "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\rgba.png"
+    },
+    {
+      "stage": "decompose",
+      "when": "2026-12-19 11:44:42",
+      "profile": "balanced",
+      "device": "alonso",
+      "total_sec": null
     }
   ]
 }
