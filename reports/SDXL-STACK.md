@@ -10,7 +10,13 @@ runs on ALONSO (RTX 2060 12GB / RTX 4060 8GB, CUDA).
 | SDXL 1.0 Base | `stabilityai/stable-diffusion-xl-base-1.0` (fp16) | `G:\LocalLLM\huggingface-cache` |
 | SDXL 1.0 Refiner | `stabilityai/stable-diffusion-xl-refiner-1.0` | `G:\LocalLLM\huggingface-cache` |
 | DreamShaper XL Lightning | `Lykon/dreamshaper-xl-lightning` | `G:\LocalLLM\huggingface-cache` |
+| Crystal Clear XL | `ckpt/crystalclear-xl` (6.46GB, OpenRAIL++-M + addendum) | `G:\LocalLLM\huggingface-cache` |
 | SDXL fp16-fix VAE | `madebyollin/sdxl-vae-fp16-fix` | `G:\LocalLLM\huggingface-cache` |
+| SAM 2 | `facebook/sam2-hiera-large` (1.67GB) | `G:\LocalLLM\huggingface-cache` |
+| IP-Adapter (SDXL + image encoder) | `h94/IP-Adapter` | `G:\LocalLLM\huggingface-cache` |
+| AnimeSeg | `suzukimain/AnimeSeg` (2.58GB, 12-class part segmentation) | `G:\LocalLLM\huggingface-cache` |
+| BiRefNet | `ZhengPeng7/BiRefNet` | `G:\LocalLLM\huggingface-cache` |
+| ControlNet OpenPose SDXL | `xinsir/controlnet-openpose-sdxl-1.0` | `G:\LocalLLM\huggingface-cache` |
 
 Licenses: CreativeML OpenRAIL++-M (SDXL), DreamShaper XL is OpenRAIL++-M derivative
 (check its model card before redistribution).
