@@ -31,6 +31,8 @@ def main() -> None:
     ap.add_argument("--node", required=True)
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--expand", type=float, default=0.2, help="face bbox expansion")
+    ap.add_argument("--extra", default="",
+                    help="comma-separated extra face layer paths to refine (e.g. the full-body face)")
     args = ap.parse_args()
 
     d = OUT / args.id
@@ -41,10 +43,27 @@ def main() -> None:
         raise SystemExit(f"[face-refine] node {args.node} has no image")
     refined = Image.open(node["image"]).convert("RGB")
 
-    face = np.array(Image.open(head / "face.png").convert("RGBA"))
+    targets = [head / "face.png"] + [Path(x) for x in args.extra.split(",") if x.strip()]
+    for face_p in targets:
+        if not face_p.exists():
+            print(f"[face-refine] skip missing {face_p}")
+            continue
+        out = refine_one(face_p, refined, args.expand)
+        fp = d / f"face_refined_{face_p.parent.parent.name}_{face_p.stem.replace(' ', '_')}.png"
+        Image.fromarray(out).save(fp)
+        print(f"[face-refine] {fp}")
+        if args.apply:
+            orig = face_p.with_name(face_p.name + ".orig")
+            if not orig.exists():
+                orig.write_bytes(face_p.read_bytes())
+            Image.fromarray(out).save(face_p)
+            print(f"[face-refine] applied -> {face_p} (original kept at {orig.name})")
+
+
+def refine_one(face_p: Path, refined: Image.Image, expand: float):
+    face = np.array(Image.open(face_p).convert("RGBA"))
     H, W = face.shape[:2]
-    refined = refined.resize((W, H), Image.Resampling.LANCZOS)
-    ref_rgb = np.array(refined)
+    ref_rgb = np.array(refined.resize((W, H), Image.Resampling.LANCZOS))
 
     a = face[:, :, 3]
     m = (a > 8).astype(np.uint8)
@@ -53,7 +72,7 @@ def main() -> None:
     best = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
     x, y, w, h = (stats[best, cv2.CC_STAT_LEFT], stats[best, cv2.CC_STAT_TOP],
                  stats[best, cv2.CC_STAT_WIDTH], stats[best, cv2.CC_STAT_HEIGHT])
-    ex, ey = int(w * args.expand), int(h * args.expand)
+    ex, ey = int(w * expand), int(h * expand)
     x0, y0 = max(0, x - ex), max(0, y - ey)
     x1, y1 = min(W, x + w + ex), min(H, y + h + ey)
 
@@ -62,17 +81,8 @@ def main() -> None:
     zone[y0:y1, x0:x1] = True
     take = zone & (a > 8)
     out[take, :3] = ref_rgb[take]
-
-    fp = d / "face_refined.png"
-    Image.fromarray(out).save(fp)
-    print(f"[face-refine] {fp} node={args.node} face_zone=({x0},{y0},{x1},{y1}) px={int(take.sum())}")
-    if args.apply:
-        face_p = head / "face.png"
-        orig = face_p.with_name("face.png.orig")
-        if not orig.exists():
-            orig.write_bytes(face_p.read_bytes())
-        Image.fromarray(out).save(face_p)
-        print(f"[face-refine] applied -> {face_p} (original kept at {orig.name})")
+    print(f"[face-refine] {face_p.name} zone=({x0},{y0},{x1},{y1}) px={int(take.sum())}")
+    return out
 
 
 if __name__ == "__main__":

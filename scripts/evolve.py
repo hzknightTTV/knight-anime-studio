@@ -30,6 +30,7 @@ Recipes: studio/recipes/*.json (tracked, reusable).
 import argparse
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -129,11 +130,14 @@ def run_alonso(img: Path, out: Path, args) -> dict:
 
 def run_comfyui(img: Path, out: Path, args) -> dict:
     wf = LAB / "workflows" / "knight_sdxl_img2img_api.json"
-    dst = LAB / "comfy-src" / "input" / "evolve_input.png"
+    # unique input name per output: ComfyUI caches LoadImage by filename, so a
+    # reused name can silently feed the previous crop into a new run
+    in_name = f"evolve_input_{out.stem}.png"
+    dst = LAB / "comfy-src" / "input" / in_name
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_bytes(img.read_bytes())
     sets = [f"2.inputs.text={args.prompt}", f"3.inputs.text={args.negative}",
-            "4.inputs.image=evolve_input.png", f"6.inputs.seed={args.seed}",
+            f"4.inputs.image={in_name}", f"6.inputs.seed={args.seed}",
             f"6.inputs.steps={args.steps}", f"6.inputs.cfg={args.cfg}",
             f"6.inputs.denoise={args.denoise}"]
     cmd = [str(VENV_PY), str(LAB / "scripts" / "comfy_client.py"), "run",
@@ -143,6 +147,123 @@ def run_comfyui(img: Path, out: Path, args) -> dict:
     r = subprocess.run(cmd, capture_output=True, text=True)
     return {"ok": r.returncode == 0 and out.exists(),
             "tail": (r.stdout or r.stderr or "").strip().splitlines()[-3:]}
+
+
+def run_mock(img: Path, out: Path, args) -> dict:
+    """Deterministic GPU-free provider: sharpened + slightly contrast-boosted copy.
+
+    Exists so the evolution loop (regional refinement, QA, prompt optimization)
+    can be exercised and unit-tested end to end without a GPU.
+    """
+    from PIL import Image, ImageEnhance, ImageFilter
+    im = Image.open(img).convert("RGB")
+    im = im.filter(ImageFilter.UnsharpMask(radius=2, percent=150, threshold=3))
+    im = ImageEnhance.Contrast(im).enhance(1.05)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    im.save(out)
+    return {"ok": True, "tail": ["mock provider (deterministic sharpen)"]}
+
+
+# ---------------------------------------------------------------- regional refinement
+# Fractions of the canvas (x0, y0, x1, y1) tuned for full-body 832x1216 portraits.
+# Heuristics by design: override with --region-box or --region-mask for precision.
+REGION_PRESETS = {
+    "face": (0.30, 0.06, 0.70, 0.22),
+    "eyes": (0.33, 0.08, 0.67, 0.15),
+    "mouth": (0.40, 0.14, 0.60, 0.19),
+    "hair": (0.18, 0.00, 0.82, 0.30),
+    "bust": (0.20, 0.00, 0.80, 0.45),
+}
+
+
+def region_box(args, width: int, height: int):
+    """(x0, y0, x1, y1) in pixels from --region-box / --region-mask / preset."""
+    box = getattr(args, "region_box", "") or ""
+    if box:
+        vals = [float(v) for v in box.split(",")]
+        if len(vals) != 4:
+            raise SystemExit("--region-box wants x0,y0,x1,y1")
+        if max(vals) <= 1.0:  # fractions
+            x0, y0, x1, y1 = vals
+            return (int(x0 * width), int(y0 * height), int(x1 * width), int(y1 * height))
+        return tuple(int(v) for v in vals)
+    mask = getattr(args, "region_mask", "") or ""
+    if mask:
+        from PIL import Image
+        import numpy as np
+        a = np.array(Image.open(mask).convert("L"))
+        ys, xs = np.nonzero(a > 8)
+        if len(xs) == 0:
+            raise SystemExit(f"--region-mask {mask} is empty")
+        return (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+    preset = REGION_PRESETS.get(getattr(args, "region", "") or "", None)
+    if preset:
+        x0, y0, x1, y1 = preset
+        return (int(x0 * width), int(y0 * height), int(x1 * width), int(y1 * height))
+    raise SystemExit(f"unknown region {getattr(args, 'region', '')!r}")
+
+
+def crop_upscale(src: Path, box, scale: float, out: Path, pad: int = 32) -> tuple:
+    """Crop box (with padding) and upscale so the region gets real model detail."""
+    from PIL import Image
+    im = Image.open(src).convert("RGB")
+    x0, y0, x1, y1 = box
+    x0, y0 = max(0, x0 - pad), max(0, y0 - pad)
+    x1, y1 = min(im.width, x1 + pad), min(im.height, y1 + pad)
+    crop = im.crop((x0, y0, x1, y1))
+    if scale and scale != 1.0:
+        crop = crop.resize((int(crop.width * scale), int(crop.height * scale)),
+                           Image.Resampling.LANCZOS)
+    # SDXL VAE needs multiples of 8 - a <=7px stretch is invisible
+    w8, h8 = (crop.width + 7) // 8 * 8, (crop.height + 7) // 8 * 8
+    if (w8, h8) != crop.size:
+        crop = crop.resize((w8, h8), Image.Resampling.LANCZOS)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    crop.save(out)
+    return (x0, y0, x1, y1), crop.size
+
+
+def paste_region(parent: Path, refined: Path, box, feather: int, out: Path) -> None:
+    """Feathered composite: refined pixels inside the region, parent outside."""
+    from PIL import Image, ImageFilter
+    p = Image.open(parent).convert("RGBA")
+    r = Image.open(refined).convert("RGBA").resize((box[2] - box[0], box[3] - box[1]),
+                                                 Image.Resampling.LANCZOS)
+    mask = Image.new("L", p.size, 0)
+    from PIL import ImageDraw
+    ImageDraw.Draw(mask).rectangle([box[0], box[1], box[2] - 1, box[3] - 1], fill=255)
+    if feather > 0:
+        mask = mask.filter(ImageFilter.GaussianBlur(feather))
+    p.paste(r, (box[0], box[1]), mask.crop(box))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    p.convert("RGB").save(out)
+
+
+# ---------------------------------------------------------------- image QA
+def image_qa(path: Path, parent: Path | None, min_sharp: float = 8.0,
+             min_contrast: float = 12.0) -> dict:
+    """Deterministic QA on a single image (blank/flat/degraded detection)."""
+    import numpy as np
+    from PIL import Image
+    try:
+        im = Image.open(path).convert("RGB")
+    except Exception as e:
+        return {"pass": False, "reasons": [f"unreadable: {e}"]}
+    a = np.asarray(im, dtype=np.float32)
+    gray = a.mean(axis=2)
+    reasons = []
+    if min(gray.std(), 255) < min_contrast:
+        reasons.append(f"flat image (contrast {gray.std():.1f})")
+    m = image_metrics(path, parent)
+    if m.get("sharpness", 0) < min_sharp:
+        reasons.append(f"blurry (sharpness {m.get('sharpness')})")
+    if parent is not None and Path(parent).exists():
+        pm = image_metrics(parent)
+        if m.get("drift", 1.0) > 0.999:
+            reasons.append(f"no real change (drift {m.get('drift')})")
+        if m.get("sharpness", 0) < pm.get("sharpness", 0) * 0.75:
+            reasons.append(f"sharpness collapse {pm.get('sharpness')} -> {m.get('sharpness')}")
+    return {"pass": not reasons, "reasons": reasons, "metrics": m}
 
 
 # ---------------------------------------------------------------- commands
@@ -167,25 +288,47 @@ def _evolve_one(t: dict, parent: str, args, overrides: dict | None = None) -> di
     denoise = o.get("denoise", args.denoise)
     refiner = o.get("refiner", args.refiner)
     seed = o.get("seed", args.seed)
+    prompt = o.get("prompt", args.prompt)
     parent_img = Path(t["nodes"][parent]["image"])
     nid = new_node(t, parent)
     out = project_dir(t["project"]) / "images" / f"{nid}.png"
-    params = {"prompt": args.prompt, "negative": args.negative, "denoise": denoise,
+    params = {"prompt": prompt, "negative": args.negative, "denoise": denoise,
               "refiner": refiner, "cfg": args.cfg, "seed": seed, "model": args.model,
               "steps": args.steps, "provider": args.provider,
-              "weights_pos": parse_weights(args.prompt), "weights_neg": parse_weights(args.negative)}
+              "weights_pos": parse_weights(prompt), "weights_neg": parse_weights(args.negative)}
+    work_img, box, crop_size = parent_img, None, None
+    region = getattr(args, "region", "") or getattr(args, "region_mask", "") or ""
+    if region:
+        from PIL import Image as _Image
+        box = region_box(args, *_Image.open(parent_img).size)
+        crop_path = project_dir(t["project"]) / "images" / f"{nid}_crop.png"
+        box, crop_size = crop_upscale(parent_img, box, getattr(args, "region_upscale", 1.0), crop_path)
+        work_img = crop_path
+        params.update(region={"box": box, "upscale": getattr(args, "region_upscale", 1.0),
+                              "feather": getattr(args, "region_feather", 12)})
     t0 = time.time()
-    runner = run_comfyui if args.provider == "comfyui" else run_alonso
-    r = runner(parent_img, out, argparse.Namespace(**{**vars(args), "denoise": denoise,
-                                                     "refiner": refiner, "seed": seed}))
+    runner = {"comfyui": run_comfyui, "mock": run_mock}.get(args.provider, run_alonso)
+    raw_out = out if box is None else out.with_name(out.stem + "_raw.png")
+    r = runner(work_img, raw_out, argparse.Namespace(**{**vars(args), "denoise": denoise,
+                                                        "refiner": refiner, "seed": seed,
+                                                        "prompt": prompt}))
+    qa = None
+    if r["ok"] and box is not None:
+        paste_region(parent_img, raw_out, box, params["region"]["feather"], out)
+        raw_out.unlink(missing_ok=True)
+    if r["ok"] and getattr(args, "qa", False):
+        qa = image_qa(out, parent_img)
+        if not qa["pass"]:
+            r = {**r, "ok": False, "tail": list(r.get("tail", [])) + ["QA FAIL: " + "; ".join(qa["reasons"])]}
     node = t["nodes"][nid]
     node.update(kind="evolve", image=str(out) if r["ok"] else "", params=params,
-                 sec=round(time.time() - t0, 1), ok=r["ok"], tail=r.get("tail", []))
+                 sec=round(time.time() - t0, 1), ok=r["ok"], tail=r.get("tail", []), qa=qa)
     if r["ok"]:
         t["head"] = nid
     save_tree(t)
     print(f"[evo] {nid} <- {parent} ok={r['ok']} {node['sec']}s denoise={denoise} "
-          f"refiner={refiner} seed={seed}")
+          f"refiner={refiner} seed={seed}" + (f" region={params['region']['box']}" if box else "")
+          + (f" qa={'PASS' if qa and qa['pass'] else 'FAIL'}" if qa else ""))
     for line in str(r.get("tail") or "").splitlines()[-6:]:
         print("   ", line)
     return node
@@ -425,6 +568,115 @@ def cmd_auto(args) -> int:
     return 0 if ok else 1
 
 
+def _variant_score(m: dict, pm: dict, objective: str) -> float:
+    sg = max(0.0, m.get("sharpness", 0) - pm.get("sharpness", 0)) / max(1e-3, pm.get("sharpness", 1))
+    drift = m.get("drift", 0.0)
+    scores = {"detail": (sg + 0.05) * (0.5 + 0.5 * drift), "identity": drift,
+              "balanced": ((sg + 0.05) * drift) ** 0.5}
+    return scores[objective]
+
+
+def mutate_prompt(prompt: str, rng: random.Random, step: float = 0.15) -> tuple:
+    """One prompt mutation: reweight an existing phrase or weight a plain fragment."""
+    phrases = parse_weights(prompt)
+    if phrases:
+        idx = rng.randrange(len(phrases))
+        phrase, w = phrases[idx]
+        new_w = round(max(0.5, min(1.8, w + rng.choice([-step, step]))), 2)
+        count = [0]
+
+        def repl(m):
+            i = count[0]
+            count[0] += 1
+            return f"({m.group(1)}:{new_w:.2f})" if i == idx else m.group(0)
+        return W_RE.sub(repl, prompt), {"phrase": phrase, "from": w, "to": new_w}
+    parts = [p.strip() for p in prompt.split(",") if p.strip()]
+    if not parts:
+        return prompt, {}
+    idx = rng.randrange(len(parts))
+    w = rng.choice([0.8, 1.2])
+    parts[idx] = f"({parts[idx]}:{w})"
+    return ", ".join(parts), {"phrase": parts[idx], "from": 1.0, "to": w}
+
+
+def cmd_optimize(args) -> int:
+    """Continuous prompt optimization: hill-climb weights against measured quality.
+
+    Each iteration branches from the SAME parent so variants are comparable,
+    mutates one phrase weight, generates, measures sharpness gain x identity,
+    and keeps the best. Stops on patience or iteration budget; the winning
+    prompt is saved as a recipe.
+    """
+    t = load_tree(args.project)
+    parent = args.parent or t["head"]
+    if not parent:
+        print("[evo] init first")
+        return 1
+    parent_img = Path(t["nodes"][parent]["image"])
+    pm = t["nodes"][parent].get("metrics") or image_metrics(parent_img)
+    rng = random.Random(args.seed)
+    best_prompt, best_score, best_node = args.prompt, -1.0, ""
+    history, patience = [], 0
+    for i in range(args.iterations):
+        cand, mutation = mutate_prompt(best_prompt, rng, args.weight_step)
+        node = _evolve_one(t, parent, args, overrides={"prompt": cand})
+        if not node["ok"]:
+            history.append({"iter": i, "node": node["id"], "prompt": cand, "ok": False,
+                            "mutation": mutation})
+            patience += 1
+            if patience >= args.patience:
+                break
+            continue
+        m = image_metrics(Path(node["image"]), parent_img)
+        t["nodes"][node["id"]]["metrics"] = m
+        score = _variant_score(m, pm, args.objective)
+        improved = score > best_score
+        history.append({"iter": i, "node": node["id"], "prompt": cand, "mutation": mutation,
+                        "score": round(score, 4), "sharpness": m.get("sharpness"),
+                        "drift": m.get("drift"), "best": improved})
+        print(f"[opt] {i}: score={score:.4f} {'KEEP' if improved else 'drop'} {mutation}")
+        if improved:
+            best_prompt, best_score, best_node = cand, score, node["id"]
+            patience = 0
+        else:
+            patience += 1
+        save_tree(t)
+        if patience >= args.patience:
+            break
+    if best_node:
+        t["head"] = best_node
+        save_tree(t)
+    doc = {"project": args.project, "parent": parent, "objective": args.objective,
+           "best_prompt": best_prompt, "best_score": round(best_score, 4),
+           "best_node": best_node, "history": history,
+           "when": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    outp = project_dir(args.project) / f"optimize_{int(time.time())}.json"
+    outp.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"[opt] best score {best_score:.4f} prompt: {best_prompt}")
+    print(f"[opt] record -> {outp}")
+    return 0 if best_node else 1
+
+
+def cmd_select_model(args) -> int:
+    """Intelligent model selection from the router registry (strength + quality)."""
+    cfg = json.loads((LAB / "studio" / "router_config.json").read_text(encoding="utf-8"))
+    rows = []
+    for mid, m in cfg.get("models", {}).items():
+        if args.provider and m.get("provider") != args.provider:
+            continue
+        strength = m.get("strengths", {}).get(args.category, 0.0)
+        rows.append({"model": mid, "provider": m.get("provider"), "strength": strength,
+                     "quality": m.get("quality", 0.0),
+                     "score": round(0.7 * strength + 0.3 * m.get("quality", 0.0), 3)})
+    rows.sort(key=lambda r: -r["score"])
+    for r in rows:
+        print(f"{r['score']:6.2f}  {r['model']:28} {r['provider']:10} "
+              f"strength({args.category})={r['strength']} quality={r['quality']}")
+    if rows and args.json:
+        print(json.dumps(rows[0], indent=2))
+    return 0 if rows else 1
+
+
 def cmd_tree(args) -> int:
     t = load_tree(args.project)
     lines = []
@@ -536,10 +788,18 @@ def main() -> int:
         p.add_argument("--cfg", type=float, default=5.5)
         p.add_argument("--seed", type=int, default=42)
         p.add_argument("--steps", type=int, default=24)
-        p.add_argument("--provider", default="alonso", choices=["alonso", "comfyui"])
+        p.add_argument("--provider", default="alonso", choices=["alonso", "comfyui", "mock"])
         p.add_argument("--weight-mode", default="plain", choices=["plain", "compel", "embed"],
                        help="prompt weighting: plain strips weights, compel is native A1111-style, "
                             "embed is the experimental embedding-interpolation path")
+        p.add_argument("--region", default="", choices=["", *REGION_PRESETS.keys()],
+                       help="regional refinement preset (generates a crop, pastes it back)")
+        p.add_argument("--region-box", default="", help="x0,y0,x1,y1 (pixels or 0-1 fractions)")
+        p.add_argument("--region-mask", default="", help="PNG mask; its bbox defines the region")
+        p.add_argument("--region-feather", type=int, default=12)
+        p.add_argument("--region-upscale", type=float, default=1.0,
+                       help="upscale the cropped region before generation (detail boost)")
+        p.add_argument("--qa", action="store_true", help="run image QA and fail degraded outputs")
         if with_model:
             p.add_argument("--model", default="sdxl_base_refiner")
 
@@ -559,6 +819,16 @@ def main() -> int:
     p.add_argument("--node", required=True); p.add_argument("--name", required=True)
     p.set_defaults(fn=cmd_save_recipe)
     p = sub.add_parser("recipes"); p.set_defaults(fn=cmd_recipes)
+    p = sub.add_parser("optimize"); common(p)
+    p.add_argument("--iterations", type=int, default=8)
+    p.add_argument("--patience", type=int, default=3)
+    p.add_argument("--weight-step", type=float, default=0.15)
+    p.add_argument("--objective", default="balanced", choices=["balanced", "detail", "identity"])
+    p.set_defaults(fn=cmd_optimize)
+    p = sub.add_parser("select-model")
+    p.add_argument("--category", default="anime")
+    p.add_argument("--provider", default="")
+    p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_select_model)
     p = sub.add_parser("archive-search"); p.add_argument("--query", required=True)
     p.add_argument("--limit", type=int, default=10); p.set_defaults(fn=cmd_archive_search)
     p = sub.add_parser("chain"); common(p)
