@@ -104,3 +104,43 @@ survives agent sessions.
 - Version previews show the rest pose only; motion is verified in the stage.
 - Celeste is a Forge demo without a studio manifest, so she links to the stage
   rather than a decomposed workspace.
+
+## Synchronization correction (2026-12-20)
+
+Reported discrepancy: the live stage showed the improved V5 hair while the
+workspace appeared to show older textures.
+
+Traced evidence:
+
+| Source | Bundle sha |
+|---|---|
+| `studio/knight_operator_v6/character.json` rig | `8e98119b2e` |
+| stage `manifest.json` entry (`label: KNIGHT Operator V5`) | `8e98119b2e` |
+| `forge-src/stage/knight_operator_v6.k2d` | `8e98119b2e` |
+| `outputs/studio/knight_operator_v6/knight_operator_v6.k2d` | `8e98119b2e` |
+| `sheets/data.json` manifest rig | `8e98119b2e` |
+
+All 31 layer textures in `sheets/layers/` were compared byte-for-byte with the
+active bundle: **31/31 identical**. The on-disk workspace was not stale. Two
+real causes made it *look* stale:
+
+1. **Version-alias ambiguity.** The library showed raw titles only, so
+   `knight_operator_v5` (display V4) and `knight_operator_v6` (display V5) both
+   read as "KNIGHT Operator V5". The display map from
+   `reports/visual-baselines.json#version_map` is now applied everywhere:
+   "V4 KNIGHT Operator V5" vs "V5 knight_operator_v6".
+2. **Browser caching.** The workspace server sent no cache policy. HTML/JSON
+   are now `no-store`, images `no-cache`; thumbnails regenerate when their
+   source is newer.
+
+New guards:
+
+- `sheets/data.json` records the active bundle and sha; `workspace_sync_state`
+  compares it with the manifest and the Polish tab shows **in sync** or
+  **STALE** with a "regenerate workspace sheets" action (a sheet rebuild, not a
+  texture regeneration).
+- The version selector renders stored k2d backups on demand; current and
+  historical previews were verified to differ, while the current workspace
+  matches the active bundle exactly.
+- Whole library regenerated: claymore, knight_operator, V3, V4, V5 and V6 are
+  all `fresh=true` (second_char/v5legacy have no active rig).

@@ -3,6 +3,26 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Workspace/bundle synchronization correction (2026-12-20)
+
+- Reported: live stage V5 hair looked newer than the unified workspace.
+  Traced: production bundle, stage bundle, stage manifest and `sheets/data.json`
+  all agree on `8e98119b2e`; all 31 workspace layer textures are byte-identical
+  to the active bundle. The on-disk sheets were not stale.
+- Real causes: (1) ambiguous titles - internal `knight_operator_v5` (display V4)
+  and `knight_operator_v6` (display V5) both read as "KNIGHT Operator V5";
+  (2) no HTTP cache policy on workspace HTML/JSON/images.
+- Fixed: canonical display labels from `visual-baselines.json#version_map`
+  ("V4 KNIGHT Operator V5" vs "V5 knight_operator_v6"); `no-store` for
+  HTML/JSON, `no-cache` for images; thumbnail invalidation by source mtime;
+  `workspace_sync_state` recorded in `sheets/data.json` and surfaced as
+  **in sync / STALE** with a sheet-regeneration action (never texture
+  regeneration).
+- Whole library regenerated and verified: claymore, knight_operator, V3, V4,
+  V5, V6 all `fresh=true`. Historical version previews render their stored
+  bundles and differ from the current preview; the current workspace matches
+  the active rig exactly.
+
 ## Pipeline consolidation + PSD2Live + Claymore crown (2026-12-20, later session)
 
 - **Workflow registry**: `workflows/pipeline_registry.json` is now the single machine-readable source of the pipeline (21 stages with script, execution mode, params, decision, gate, fallback; 9 recipes; 12 bypassed findings). `scripts/workflow_registry.py --render` writes `reports/WORKFLOW.md`; the review workspace gained a **Workflow** tab backed by `workspace_server.py` `/api/workflow` (+ save/override endpoints). Edits are validated before saving and a backup is kept.

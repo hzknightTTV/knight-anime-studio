@@ -138,3 +138,20 @@ Credentials stay in local restricted files (`toolchain/invokeai-root/`,
 - `reports/HARDWARE-UPGRADE-2026-12-23.md` - Monday plan
 - MNEMOSYNE: `11-Agent-Summaries/2026-12-20-handoff-knight-anime-studio-*` and
   `05-Milestones/2026-12-20-knight-anime-studio-*`
+
+## 10. Post-closeout synchronization correction
+
+The reported "workspace shows outdated V5 textures" was traced: production
+bundle, stage bundle, stage manifest and `sheets/data.json` all agree on
+`8e98119b2e`, and all 31 workspace layer textures are byte-identical to the
+active bundle. The real causes were (a) ambiguous titles where internal
+`knight_operator_v5` (display V4) and `knight_operator_v6` (display V5) both
+read as "V5", and (b) missing HTTP cache policy.
+
+Fixed: canonical display labels from `visual-baselines.json#version_map`;
+`no-store` for HTML/JSON and `no-cache` for images; thumbnail invalidation by
+source mtime; a recorded `workspace_sync_state` with an **in sync / STALE**
+indicator and a sheet-regeneration action. The whole library was regenerated
+and verified fresh for Claymore, Operator V1, V3, V4, V5 and V6. Historical
+version previews render their own stored bundles and were verified to differ
+from the current preview. Details: `reports/WORKSPACE-UNIFIED.md`.

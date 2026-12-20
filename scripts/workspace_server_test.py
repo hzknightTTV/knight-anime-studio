@@ -126,3 +126,28 @@ def test_library_html_lists_every_character(tmp_path):
     assert "character library" in html
     assert "/api/thumbnail" in html
 
+
+def test_workspace_sync_detects_stale_sheets(tmp_path):
+    root, studio, cid = make_char(tmp_path)
+    sheets = root / cid / "sheets"
+    sheets.mkdir()
+    (sheets / "data.json").write_text(json.dumps({
+        "when": "2026-12-20 12:00:00",
+        "manifest": {"rig": {"sha256": "current01"}}}), encoding="utf-8")
+    ok = ws.workspace_sync_state(cid, root, studio)
+    assert ok["fresh"] is True
+    assert ok["sheet_bundle_sha"] == "current01"
+    # a new production bundle makes the sheets stale
+    m = json.loads((studio / cid / "character.json").read_text(encoding="utf-8"))
+    m["rig"]["sha256"] = "newsha99"
+    (studio / cid / "character.json").write_text(json.dumps(m), encoding="utf-8")
+    stale = ws.workspace_sync_state(cid, root, studio)
+    assert stale["fresh"] is False
+    assert stale["current_bundle_sha"] == "newsha99"
+
+
+def test_workspace_sync_without_sheets(tmp_path):
+    root, studio, cid = make_char(tmp_path)
+    rep = ws.workspace_sync_state(cid, root, studio)
+    assert rep["exists"] is False and rep["fresh"] is False
+

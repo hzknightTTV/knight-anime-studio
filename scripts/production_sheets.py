@@ -172,6 +172,16 @@ def png_b64(im: Image.Image, max_side: int = 1400) -> str:
 REGIONS = [("face", 0.0, 0.22), ("torso", 0.22, 0.55), ("legs", 0.55, 1.0)]
 
 
+def display_version(cid: str) -> str | None:
+    """Canonical display version (V1..V5) for an internal character id."""
+    try:
+        doc = json.loads((LAB / "reports" / "visual-baselines.json").read_text(encoding="utf-8"))
+        vm = doc.get("version_map") or {}
+        return next((k for k, v in vm.items() if v == cid and not k.endswith("note")), None)
+    except (OSError, ValueError):
+        return None
+
+
 def region_metrics(src: np.ndarray, rend: np.ndarray) -> dict:
     W, H = rend.shape[1], rend.shape[0]
     s = np.asarray(Image.fromarray(src).resize((W, H), Image.Resampling.LANCZOS),
@@ -201,7 +211,8 @@ def collect(cid: str) -> dict:
     sheets.mkdir(parents=True, exist_ok=True)
     mp = STUDIO / cid / "character.json"
     manifest = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
-    doc = {"id": cid, "when": time.strftime("%Y-%m-%d %H:%M:%S"),
+    doc = {"id": cid, "display": display_version(cid),
+           "when": time.strftime("%Y-%m-%d %H:%M:%S"),
            "manifest": {k: manifest.get(k) for k in
                         ("title", "art", "prep", "decompose", "rig", "stage")},
            "history": (manifest.get("history") or [])[-12:],
@@ -213,6 +224,8 @@ def collect(cid: str) -> dict:
         return doc
     src = load_rgba(rgba)
     k2d_path = Path((manifest.get("rig") or {}).get("k2d") or char / f"{cid}.k2d")
+    doc["active_bundle"] = str(k2d_path)
+    doc["bundle_sha"] = (manifest.get("rig") or {}).get("sha256")
     canvas = None
     model = None
     payload = None
@@ -470,7 +483,7 @@ figcaption{font-size:11px;color:var(--dim);margin-top:4px;overflow:hidden;text-o
 button.chip{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:4px 10px;cursor:pointer}
 button.chip.on{background:var(--acc);border-color:var(--acc)}
 </style></head><body>
-<header><h1>KNIGHT Anime Studio - review workspace</h1><img id="char-thumb" alt="" style="height:34px;width:34px;object-fit:cover;border-radius:8px;border:1px solid #2c2c38;background:#0a0a0e"><select id="char-switch" title="switch character" style="background:#1f1f28;color:#e6e6ee;border:1px solid #2c2c38;border-radius:8px;padding:4px 8px"><option>loading...</option></select><select id="version-switch" title="inspect a stored version" style="background:#1f1f28;color:#e6e6ee;border:1px solid #2c2c38;border-radius:8px;padding:4px 8px"><option value="">current</option></select><span class="badge">__ID__</span>__STATUS__</header>
+<header><h1>KNIGHT Anime Studio - review workspace</h1><img id="char-thumb" alt="" style="height:34px;width:34px;object-fit:cover;border-radius:8px;border:1px solid #2c2c38;background:#0a0a0e"><select id="char-switch" title="switch character" style="background:#1f1f28;color:#e6e6ee;border:1px solid #2c2c38;border-radius:8px;padding:4px 8px"><option>loading...</option></select><select id="version-switch" title="inspect a stored version" style="background:#1f1f28;color:#e6e6ee;border:1px solid #2c2c38;border-radius:8px;padding:4px 8px"><option value="">current</option></select><span class="badge">__ID____DISPLAY__</span>__STATUS__</header>
 <nav id="nav"></nav>
 <main id="main"></main>
 <script>
@@ -726,6 +739,7 @@ const POLISH_FILES = ["rgba.png", "full/back hair.png", "full/front hair.png",
 let P = null;
 panel("polish", `<h2>AI-assisted polishing workspace</h2>
   <div class="toolbar"><button class="chip" id="p-refresh">refresh</button>
+  <button class="chip" id="p-resync">regenerate workspace sheets</button>
   <span class="badge" id="p-state">workspace server ?</span>
   <a class="badge" href="${API}" target="_blank">server</a></div>
   <div class="kpi" id="p-kpi"></div>
@@ -763,6 +777,7 @@ async function refreshPolish(){
   const hr = P.hair_report || {};
   const bb = hr.before_bundle || {}, ab = hr.after_bundle || {};
   const idn = hr.face_identity || {};
+  const sy = P.workspace_sync || {};
   const pw = hr.consistency?.pairwise_w1 || {};
   const maxW1 = Object.values(pw).length ? Math.max(...Object.values(pw)) : "-";
   document.getElementById("p-kpi").innerHTML = `
@@ -771,6 +786,7 @@ async function refreshPolish(){
     <div><b class="good">${idn.mean_diff??"-"}</b><span>face identity diff (skin)</span></div>
     <div><b class="${maxW1!=="-"&&maxW1<=5?'good':'warn'}">${maxW1}</b><span>max pairwise material W1</span></div>
     <div><b class="${hr.kept?'good':'warn'}">${hr.kept?"gated":"not gated"}</b><span>promotion gate</span></div>
+    <div><b class="${sy.fresh?'good':'bad'}">${sy.fresh?"in sync":"STALE"}</b><span>workspace vs bundle ${sy.current_bundle_sha??""}</span></div>
     <div><b>${hr.model??"-"}</b><span>diffusion preset</span></div>`;
   const q = hr.quality || {};
   const qrows = Object.entries(q).map(([n,v])=>`<tr><td>${esc(n)}</td>
@@ -811,6 +827,12 @@ async function refreshPolish(){
     : `<tr><td style="color:var(--dim)">no jobs</td></tr>`;
 }
 document.getElementById("p-refresh").onclick = refreshPolish;
+document.getElementById("p-resync").onclick = async()=>{
+  pAction("regenerating workspace sheets from the active bundle ...");
+  const r = await pfetch("/api/regenerate", {id:D.id, kind:"sheets"});
+  pAction(r.ok ? "sheets job " + r.id + " running (log " + r.log + ")" : "sheets: " + r.error);
+  refreshPolish();
+};
 document.getElementById("p-krita").onclick = async()=>{
   pAction("opening in Krita ...");
   const r = await pfetch("/api/open", {id:D.id, editor:"krita", file:document.getElementById("p-file").value});
@@ -981,6 +1003,9 @@ def render_html(doc: dict) -> str:
         if p.exists():
             dyn["sheets"][k] = png_b64(Image.open(p))
     dyn.update(src_render)
+    dyn["display"] = doc.get("display")
+    dyn["bundle_sha"] = doc.get("bundle_sha")
+    dyn["active_bundle"] = doc.get("active_bundle")
     dyn["metrics"] = doc.get("metrics")
     dyn["manifest"] = doc.get("manifest")
     dyn["history"] = doc.get("history")
@@ -989,6 +1014,7 @@ def render_html(doc: dict) -> str:
     dyn["performance"] = doc.get("performance")
     data = json.dumps(dyn, ensure_ascii=False).replace("</", "<\\/")
     return (HTML.replace("__ID__", html.escape(doc["id"]))
+            .replace("__DISPLAY__", f" · {html.escape(doc['display'])}" if doc.get("display") else "")
             .replace("__STATUS__", status).replace("__DATA__", data))
 
 

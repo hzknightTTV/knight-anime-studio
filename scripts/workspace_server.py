@@ -48,6 +48,17 @@ JOBS: dict[str, dict] = {}
 _JOBS_LOCK = threading.Lock()
 
 
+def version_display_map() -> dict:
+    """Canonical display version per internal id (reports/visual-baselines.json)."""
+    try:
+        doc = json.loads((LAB / "reports" / "visual-baselines.json").read_text(encoding="utf-8"))
+        vm = doc.get("version_map") or {}
+        return {v: k for k, v in vm.items()
+                if isinstance(v, str) and not k.endswith("note")}
+    except (OSError, ValueError):
+        return {}
+
+
 # ---------------------------------------------------------------- workspace
 def char_dir(cid: str, root: Path = OUT) -> Path:
     if not _ID_RE.match(cid or ""):
@@ -247,6 +258,8 @@ def start_job(cid: str, kind: str, params: dict, root: Path = OUT) -> dict:
             cmd += ["--diffusion"]
     elif kind == "inspect":
         cmd = [sys.executable, str(SCRIPTS / "hair_polish.py"), "--id", cid, "--inspect"]
+    elif kind == "sheets":
+        cmd = [sys.executable, str(SCRIPTS / "production_sheets.py"), "--id", cid]
     elif kind == "approve":
         staged = params.get("staged")
         if not staged:
@@ -296,6 +309,28 @@ def _latest_report(cid: str, pattern: str, root: Path = OUT) -> dict | None:
         return None
 
 
+def workspace_sync_state(cid: str, root: Path = OUT, studio_root: Path = STUDIO) -> dict:
+    """Does the generated workspace reflect the active production bundle?"""
+    d = root / cid
+    manifest = {}
+    try:
+        manifest = json.loads((studio_root / cid / "character.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    cur_sha = (manifest.get("rig") or {}).get("sha256") or _sha10(d / f"{cid}.k2d")
+    sheet_doc = {}
+    try:
+        sheet_doc = json.loads((d / "sheets" / "data.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    sheet_sha = ((sheet_doc.get("manifest") or {}).get("rig") or {}).get("sha256") \
+        or sheet_doc.get("bundle_sha")
+    return {"current_bundle_sha": cur_sha, "sheet_bundle_sha": sheet_sha,
+            "sheet_generated": sheet_doc.get("when"),
+            "fresh": bool(sheet_sha and cur_sha and sheet_sha == cur_sha),
+            "exists": bool(sheet_doc)}
+
+
 def workspace_status(cid: str, root: Path = OUT) -> dict:
     import editors
     d = char_dir(cid, root)
@@ -303,8 +338,10 @@ def workspace_status(cid: str, root: Path = OUT) -> dict:
     speech_p = d / "speech" / "verify.json"
     speech = json.loads(speech_p.read_text(encoding="utf-8")) if speech_p.exists() else None
     bench = sorted((d / "polish_bench").glob("*/bench.json")) if (d / "polish_bench").exists() else []
+    workspace_sync = workspace_sync_state(cid, root)
     return {
         "id": cid, "editors": editors.editors_status(),
+        "workspace_sync": workspace_sync,
         "hair_report": {
             "file": hair.get("_file"), "kept": hair.get("kept"),
             "applied": hair.get("applied"), "mode": hair.get("requested_mode"),
@@ -332,6 +369,7 @@ def characters(root: Path = OUT) -> list[dict]:
     """Every registered character, for the unified workspace switcher."""
     rows = []
     seen = set()
+    vmap = version_display_map()
     for mp in sorted((root.parent.parent / "studio").glob("*/character.json")):
         try:
             m = json.loads(mp.read_text(encoding="utf-8"))
@@ -340,7 +378,8 @@ def characters(root: Path = OUT) -> list[dict]:
         cid = m.get("id") or mp.parent.name
         seen.add(cid)
         rows.append({"id": cid, "title": m.get("title") or cid,
-                     "display": m.get("displayVersion"), "internal": m.get("internalId"),
+                     "display": m.get("displayVersion") or vmap.get(cid),
+                     "internal": m.get("internalId") or cid,
                      "rig_sha": (m.get("rig") or {}).get("sha256"),
                      "workspace": (root / cid / "sheets" / "index.html").exists()})
     for d in sorted(root.iterdir()) if root.exists() else []:
@@ -361,10 +400,12 @@ def thumbnail(cid: str, root: Path = OUT, cache_dir: Path | None = None) -> Path
     base = Path(cache_dir) if cache_dir is not None else _thumb_dir()
     base.mkdir(parents=True, exist_ok=True)
     out = base / f"{cid}.png"
-    if out.exists():
-        return out
     d = root / cid
     src = next((p for p in (d / "art.png", d / "rgba.png") if p.exists()), None)
+    demo = LAB / "forge-src" / "stage" / f"{cid}.k2d"
+    source = src or (demo if demo.exists() else None)
+    if out.exists() and (source is None or out.stat().st_mtime >= source.stat().st_mtime):
+        return out
     if src is not None:
         im = Image.open(src).convert("RGBA")
         im.thumbnail((320, 320), Image.Resampling.LANCZOS)
@@ -372,7 +413,6 @@ def thumbnail(cid: str, root: Path = OUT, cache_dir: Path | None = None) -> Path
         bg.alpha_composite(im)
         bg.convert("RGB").save(out, quality=92)
         return out
-    demo = LAB / "forge-src" / "stage" / f"{cid}.k2d"
     if demo.exists():
         try:
             from render_k2d import render_bundle
@@ -509,6 +549,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
         self._cors()
         self.end_headers()
         self.wfile.write(data)
@@ -534,6 +575,8 @@ class Handler(BaseHTTPRequestHandler):
                      path.suffix.lower(), "application/octet-stream")
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control",
+                         "no-store" if path.suffix.lower() in (".html", ".json") else "no-cache")
         self._cors()
         self.end_headers()
         self.wfile.write(data)
