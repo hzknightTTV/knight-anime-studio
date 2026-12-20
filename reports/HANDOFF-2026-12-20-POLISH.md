@@ -96,6 +96,15 @@ powershell -File forge\restore_forge.ps1 -ForgeDir <fresh-dir>
 | RealESRGAN anime 6B | line-art SR | 4.7 s for a 354x666 strand |
 | RealESRGAN x4plus | generic SR | ~38 s for the same strand |
 
+DIFFUSION FORGE registry (HYDRA `adaf742`): HZKNIGHT 84 weight files /
+181.8 GB, ALONSO 80 / 221.8 GB (403.5 GB fleet total, hardlinks counted once).
+Operational families include DreamShaper XL Lightning, Illustrious XL v2,
+FLUX.1 schnell Q4, Qwen-Image 2.1 Turbo Q4 and RealESRGAN x4plus/anime.
+**No acquisition is requested for this phase.** If the next eye/mouth phase
+needs a dedicated anime inpaint checkpoint (NoobAI class), the exact
+production requirement will be filed rather than downloading a redundant
+edition.
+
 SDXL Base+Refiner black output was root-caused to the checkpoint VAE; use
 `sdxl-vae-fp16-fix` for encode and decode. The workflow is
 `workflows/sdxl_base_refiner_masked_api.json`.
