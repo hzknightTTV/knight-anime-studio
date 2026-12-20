@@ -1,0 +1,26 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "oc_celeste",
+  "title": "Celeste (Forge reference)",
+  "source": "forge-demo",
+  "inferred": [
+    "rgba.png/art.png are flat composites rendered from oc_celeste.k2d",
+    "layer semantics come from Forge/engine naming conventions",
+    "display version and production metadata are unavailable"
+  ],
+  "unavailable": [
+    "See-through decomposition layers and metrics",
+    "PSD source and hybrid-engine reports",
+    "motion storyboard captured for this character",
+    "studio production history"
+  ],
+  "rig": {
+    "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\forge-src\\stage\\oc_celeste.k2d",
+    "sha256": "364eccf292",
+    "when": "forge demo (not rigged by this lab)"
+  },
+  "stage": {
+    "registered": true,
+    "when": "forge demo"
+  }
+}

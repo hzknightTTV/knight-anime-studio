@@ -155,3 +155,22 @@ indicator and a sheet-regeneration action. The whole library was regenerated
 and verified fresh for Claymore, Operator V1, V3, V4, V5 and V6. Historical
 version previews render their own stored bundles and were verified to differ
 from the current preview. Details: `reports/WORKSPACE-UNIFIED.md`.
+
+## 11. Post-closeout extension - Celeste reference + universal comparison
+
+- Celeste is now inspectable in the unified workspace: `forge_demo_workspace.py`
+  registers an inspection-only entry from her own Forge bundle (flat composite
+  derived, bundle hardlinked, inferred/unavailable fields explicitly listed).
+- Universal comparison: semantic component matching across characters and
+  versions, persistent A/B pair, synchronized zoom/pan viewer with side,
+  overlay, diff, isolate and checkerboard modes, recovered rig-field diff, and
+  live A/B stage iframes driven by a postMessage bridge (mouth, eyes, gaze,
+  brow, head yaw/pitch/roll, pause).
+- Verified: Celeste vs V6 = 48 vs 31 layers, 18 matched semantic categories;
+  both live iframes received identical sync state and pause.
+- Registry stage `publish.character_compare` added; `reports/WORKFLOW.md`
+  regenerated.
+- Celeste is a benchmark, not a style template. Differences are recorded as
+  research; nothing of hers is regenerated or claimed as KNIGHT production
+  metadata.
+- Full suite after this extension: 220 passed, 5 subtests passed.

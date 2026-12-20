@@ -148,10 +148,55 @@ index 6db6d12..a6b3acd 100644
        }
        raw[i] = clamp(lo * 0.95, 0.20, rBox);
 diff --git a/stage/modules/stage_app.js b/stage/modules/stage_app.js
-index f5ee8f4..87a32d4 100644
+index f5ee8f4..967133a 100644
 --- a/stage/modules/stage_app.js
 +++ b/stage/modules/stage_app.js
-@@ -1355,7 +1355,10 @@ try {
+@@ -96,6 +96,33 @@ let lastVoiceEmoIdx = -1;
+ 
+ let pointerActive = false, targetNx = 0, targetNy = 0, touchGazeClock = 0, mouseIdleClock = 0;
+ let curNx = 0, curNy = 0, headLagX = 0, headLagY = 0, mouseGainCur = 0;
++// Workspace/agent sync bridge: an embedding page (the unified compare view) may
++// drive deterministic parameters so two stage instances render the same pose.
++const syncState = { params: {}, paused: false };
++function applySyncParams() {
++  if (!player || !syncState.params) return;
++  const p = syncState.params;
++  const set = (k, v) => { if (typeof v === "number" && Number.isFinite(v)) player.setParameter(k, v); };
++  set("ParamMouthOpenY", p.mouthOpen);
++  set("ParamMouthForm", p.mouthForm);
++  set("ParamA", p.vA); set("ParamI", p.vI); set("ParamU", p.vU);
++  set("ParamE", p.vE); set("ParamO", p.vO);
++  set("ParamEyeLOpen", p.eyeOpen); set("ParamEyeROpen", p.eyeOpen);
++  set("ParamEyeBallX", p.gazeX); set("ParamEyeBallY", p.gazeY);
++  set("ParamBrowLY", p.brow); set("ParamBrowRY", p.brow);
++  set("ParamBrowLAngle", p.browAngle); set("ParamBrowRAngle", p.browAngle);
++  set("ParamCheek", p.cheek);
++  set("ParamAngleX", p.angleX); set("ParamAngleY", p.angleY); set("ParamAngleZ", p.angleZ);
++  set("ParamBodyAngleX", p.bodyX);
++}
++window.addEventListener("message", (ev) => {
++  const d = ev.data;
++  if (!d || d.type !== "knight-sync") return;
++  if (d.params && typeof d.params === "object") Object.assign(syncState.params, d.params);
++  if (typeof d.paused === "boolean") syncState.paused = d.paused;
++  if (d.reset) syncState.params = {};
++});
++window.__knightSyncState = syncState;
+ let saccCx = 0, saccCy = 0, saccTx = 0, saccTy = 0, saccClock = 4.2, idleFixMode = "viewer";
+ let idleHeadCx = 0, idleHeadCy = 0, idleHeadTx = 0, idleHeadTy = 0, idleHeadClock = 4.0;
+ let eyeContactWeight = 0.90;
+@@ -919,8 +946,9 @@ function rafLoop(now) {
+       dragPhys.frameDy = player.view.y - dragPhys.prevVY;
+       dragPhys.prevVX = player.view.x; dragPhys.prevVY = player.view.y;
+       dragPhys.useFrameDelta = true;
+-      stepDirector(rawDt, null, false);
++      stepDirector(syncState.paused ? 0 : rawDt, null, false);
+       dragPhys.useFrameDelta = false;
++      applySyncParams();
+       player.draw();
+       paintMotes(rawDt, simTime, false);
+       if (afterDrawHook) afterDrawHook();
+@@ -1355,7 +1383,10 @@ try {
    renderLayerButtons();
  
    const reqChar = INIT_QS.get("char");

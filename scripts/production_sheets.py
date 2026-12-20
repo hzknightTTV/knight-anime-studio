@@ -211,8 +211,13 @@ def collect(cid: str) -> dict:
     sheets.mkdir(parents=True, exist_ok=True)
     mp = STUDIO / cid / "character.json"
     manifest = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
+    demo = manifest.get("source") == "forge-demo"
     doc = {"id": cid, "display": display_version(cid),
            "when": time.strftime("%Y-%m-%d %H:%M:%S"),
+           "source": manifest.get("source") or "studio",
+           "demo": demo,
+           "inferred": manifest.get("inferred") or [],
+           "unavailable": manifest.get("unavailable") or [],
            "manifest": {k: manifest.get(k) for k in
                         ("title", "art", "prep", "decompose", "rig", "stage")},
            "history": (manifest.get("history") or [])[-12:],
@@ -258,12 +263,13 @@ def collect(cid: str) -> dict:
                                            encoding="utf-8")
 
     rend = (canvas * 255).astype(np.uint8) if canvas is not None else np.zeros_like(src)
-    if model:
+    if model and not demo:
         doc["metrics"] = region_metrics(src, rend)
 
     # ---- master sheet: source | reconstruction | render
     recon = char / "full" / cid / "reconstruction.png"
-    tiles = [("source artwork", Image.fromarray(src))]
+    tiles = [("derived composite (inferred)" if demo else "source artwork",
+              Image.fromarray(src))]
     if recon.exists():
         tiles.append(("decomposition reconstruction", Image.open(recon).convert("RGBA")))
     if canvas is not None:
@@ -282,6 +288,16 @@ def collect(cid: str) -> dict:
                     "reconstruction.png", "src_img.png", "src_head.png"):
                 continue
             comp_entries.append((f"{label}: {p.stem}", Image.open(p).convert("RGBA")))
+    if demo and model and payload is not None:
+        # reference bundles have no decomposed layer folders: every packed layer
+        # is shown as-is (hidden/atlas layers are badged by tile_sheet)
+        for L in model["layers"]:
+            try:
+                tex = Image.open(io.BytesIO(payload[L["off"]:L["off"] + L["len"]])).convert("RGBA")
+            except Exception:
+                continue
+            comp_entries.append((f"bundle: {L.get('name')}", tex,
+                                 {"hidden": bool(L.get("hidden"))}))
     doc["sheets"]["components"] = save(tile_sheet(comp_entries, cols=4, tile=280),
                                       sheets / "components.png")
 
@@ -488,7 +504,7 @@ button.chip.on{background:var(--acc);border-color:var(--acc)}
 <main id="main"></main>
 <script>
 const D = __DATA__;
-const TABS = [["overview","Overview"],["master","Master"],["components","Components"],["facial","Facial"],["hair","Hair"],["rig","Rig"],["defects","Defects"],["hybrid","Evolution"],["polish","Polish"],["workflow","Workflow"],["motion","Motion"],["cinematic","Cinematic"],["performance","Performance"]];
+const TABS = [["overview","Overview"],["master","Master"],["components","Components"],["facial","Facial"],["hair","Hair"],["rig","Rig"],["defects","Defects"],["hybrid","Evolution"],["polish","Polish"],["compare","Compare"],["workflow","Workflow"],["motion","Motion"],["cinematic","Cinematic"],["performance","Performance"]];
 let sheetCache = {};
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function img(src, cls){return src?`<img class="${cls||''}" src="${src}">`:`<div style="color:#666;padding:30px;text-align:center">no image</div>`;}
@@ -525,10 +541,12 @@ function viewer(el, layers, opts={}){
 const nav=document.getElementById("nav"), main=document.getElementById("main");
 let current="overview";
 TABS.forEach(([id,label])=>{ const b=document.createElement("button"); b.textContent=label; b.onclick=()=>show(id); b.dataset.tab=id; nav.appendChild(b); });
+const onShow = {};
 function show(id){
   current=id;
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===id));
   document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("on",p.id==="panel-"+id));
+  if(onShow[id]) onShow[id]();
 }
 function panel(id, html){ const d=document.createElement("section"); d.className="panel"; d.id="panel-"+id; d.innerHTML=html; main.appendChild(d); return d; }
 
@@ -549,6 +567,10 @@ const p0 = panel("overview", `
   ${auditDefects.length||gate.length?`<ul>${[...auditDefects,...gate].map(d=>`<li class="bad">${esc(d)}</li>`).join("")}</ul>`:`<p class="good">no audit or gate defects recorded</p>`}
   <h2 style="margin-top:16px">manifest</h2>
   <table>${Object.entries(D.manifest||{}).map(([k,v])=>`<tr><th>${esc(k)}</th><td><code>${esc(JSON.stringify(v)?.slice(0,300))}</code></td></tr>`).join("")}</table>
+  ${D.demo?`<h2 style="margin-top:16px">reference inspection</h2>
+    <p class="warn">This workspace is derived from a Forge demo bundle for comparison. It is not a decomposition of this character.</p>
+    <p><b>Inferred:</b> ${esc((D.inferred||[]).join("; ")||"-")}</p>
+    <p><b>Unavailable:</b> ${esc((D.unavailable||[]).join("; ")||"-")}</p>`:""}
   <h2 style="margin-top:16px">history</h2>
   <table>${(D.history||[]).map(h=>`<tr><td>${esc(h.when)}</td><td>${esc(h.stage)}</td><td>${esc(h.note||h.sha256||h.cache||"")}</td></tr>`).join("")}</table>
 `);
@@ -859,6 +881,230 @@ document.getElementById("p-approve").onclick = async()=>{
 };
 refreshPolish();
 
+// ---------- universal character comparison ----------
+const CMP_KEY = "knight.compare.pair";
+panel("compare", `<h2>universal comparison - any two characters or versions</h2>
+  <div class="toolbar">
+    <label>A</label><select id="c-a"></select><select id="c-av"></select>
+    <button class="chip" id="c-swap">swap</button>
+    <label>B</label><select id="c-b"></select><select id="c-bv"></select>
+    <button class="chip" id="c-run">compare</button>
+    <span class="badge" id="c-state">idle</span>
+  </div>
+  <div class="kpi" id="c-kpi"></div>
+  <h2 style="margin-top:14px">rig / model differences (recovered fields only)</h2>
+  <table id="c-rig"></table>
+  <h2 style="margin-top:14px">semantic component matches - click a thumbnail for the synchronized viewer</h2>
+  <div id="c-matches"></div>
+  <h2 style="margin-top:14px">live A/B - both characters driven with the same parameters</h2>
+  <div class="toolbar">
+    <label>mouth <input id="l-mouth" type="range" min="0" max="1" step="0.05" value="0"></label>
+    <label>eyes <input id="l-eyes" type="range" min="0" max="1" step="0.05" value="1"></label>
+    <label>yaw <input id="l-yaw" type="range" min="-30" max="30" step="1" value="0"></label>
+    <label>pitch <input id="l-pitch" type="range" min="-20" max="20" step="1" value="0"></label>
+    <label>brow <input id="l-brow" type="range" min="-1" max="1" step="0.1" value="0"></label>
+    <button class="chip" id="l-pause">pause</button>
+    <button class="chip" id="l-reset">reset</button>
+    <span class="badge" id="l-state">open the Compare tab to start</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <iframe id="live-a" title="live A" style="width:100%;height:560px;border:1px solid #2c2c38;border-radius:10px;background:#0a0a0e"></iframe>
+    <iframe id="live-b" title="live B" style="width:100%;height:560px;border:1px solid #2c2c38;border-radius:10px;background:#0a0a0e"></iframe>
+  </div>`);
+let CMP = null;
+function cmpPair(){ try { return JSON.parse(localStorage.getItem(CMP_KEY)) || {}; } catch(e){ return {}; } }
+function cmpSave(p){ localStorage.setItem(CMP_KEY, JSON.stringify(p)); }
+function cmpCharOptions(sel, cid){
+  sel.innerHTML = LIB.map(c=>`<option value="${esc(c.id)}" ${c.id===cid?"selected":""}>${esc(c.display||"")} ${esc(c.title||c.id)}</option>`).join("");
+}
+function cmpVersionOptions(sel, cid, value){
+  if(cid === "oc_celeste"){ sel.innerHTML = `<option value="">current bundle</option>`; return; }
+  const c = LIB.find(x=>x.id===cid) || {};
+  const vs = c.versions || [];
+  sel.innerHTML = `<option value="">current (${esc(c.current_sha||"-")})</option>` +
+    vs.map(v=>`<option value="${esc(v.file)}" ${v.file===value?"selected":""}>${esc(v.kind)} ${esc(v.stamp)} · ${esc(v.sha||"")}</option>`).join("");
+}
+function cmpInit(){
+  if(!LIB.length){ setTimeout(cmpInit, 300); return; }
+  const p = cmpPair();
+  const a = p.a || D.id;
+  const b = p.b || (a === "oc_celeste" ? "knight_operator_v6" : "oc_celeste");
+  cmpCharOptions(document.getElementById("c-a"), a);
+  cmpCharOptions(document.getElementById("c-b"), b);
+  cmpVersionOptions(document.getElementById("c-av"), a, p.av || "");
+  cmpVersionOptions(document.getElementById("c-bv"), b, p.bv || "");
+  document.getElementById("c-a").onchange = (e)=>{ cmpVersionOptions(document.getElementById("c-av"), e.target.value, ""); };
+  document.getElementById("c-b").onchange = (e)=>{ cmpVersionOptions(document.getElementById("c-bv"), e.target.value, ""); };
+  document.getElementById("c-swap").onclick = ()=>{
+    const a1=document.getElementById("c-a").value, av1=document.getElementById("c-av").value;
+    const b1=document.getElementById("c-b").value, bv1=document.getElementById("c-bv").value;
+    document.getElementById("c-a").value=b1; cmpVersionOptions(document.getElementById("c-av"), b1, bv1);
+    document.getElementById("c-b").value=a1; cmpVersionOptions(document.getElementById("c-bv"), a1, av1);
+    runCompare();
+  };
+  document.getElementById("c-run").onclick = runCompare;
+  if(!CMP) runCompare();
+}
+async function runCompare(){
+  const st = document.getElementById("c-state");
+  const p = {a:document.getElementById("c-a").value, av:document.getElementById("c-av").value,
+             b:document.getElementById("c-b").value, bv:document.getElementById("c-bv").value};
+  cmpSave(p); st.textContent = "comparing ..."; st.className = "badge";
+  const q = new URLSearchParams({a:p.a, b:p.b});
+  if(p.av) q.set("av", p.av); if(p.bv) q.set("bv", p.bv);
+  try {
+    const r = await fetch(API + "/api/compare?" + q.toString());
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    CMP = await r.json(); renderCompare();
+    st.textContent = "compared"; st.className = "badge good";
+  } catch(e) { st.textContent = "compare failed: " + e.message; st.className = "badge bad"; }
+}
+function cmpUrl(cid, version, idx, alpha){
+  return API + `/api/component?id=${encodeURIComponent(cid)}&idx=${idx}` +
+    `&version=${encodeURIComponent(version||"")}&alpha=${alpha?1:0}`;
+}
+function renderCompare(){
+  if(!CMP) return;
+  const A=CMP.a, B=CMP.b;
+  document.getElementById("c-kpi").innerHTML = `
+    <div><b>${A.summary.layers}</b><span>${esc(A.display||"")} ${esc(A.id)} layers</span></div>
+    <div><b>${B.summary.layers}</b><span>${esc(B.display||"")} ${esc(B.id)} layers</span></div>
+    <div><b>${CMP.counts.matched_categories}</b><span>matched semantic categories</span></div>
+    <div><b><code>${esc(A.bundle_sha)}</code></b><span>A bundle</span></div>
+    <div><b><code>${esc(B.bundle_sha)}</code></b><span>B bundle</span></div>`;
+  const diff = CMP.summary_diff || {};
+  document.getElementById("c-rig").innerHTML = Object.keys(diff).length
+    ? `<tr><th>field</th><th>A</th><th>B</th></tr>` + Object.entries(diff).map(([k,v])=>
+        `<tr><td>${esc(k)}</td><td><code>${esc(JSON.stringify(v.a))}</code></td><td><code>${esc(JSON.stringify(v.b))}</code></td></tr>`).join("")
+    : `<tr><td class="good">no recovered model-field differences</td></tr>`;
+  document.getElementById("c-matches").innerHTML = (CMP.matches||[]).map((m,mi)=>{
+    const rows = m.pairs.map((p,pi)=>{
+      const a=p.a, b=p.b;
+      const cell = (e, side) => {
+        if(!e) return `<td style="color:#666">not available</td>`;
+        const ver = side==="A" ? (CMP.a.version==="current"?"":CMP.a.version) : (CMP.b.version==="current"?"":CMP.b.version);
+        const cid = side==="A" ? CMP.a.id : CMP.b.id;
+        return `<td><figure style="margin:0"><img loading="lazy" style="width:150px;height:110px;object-fit:contain;background:#0a0a0e;border:1px solid #2c2c38;border-radius:6px;cursor:zoom-in"
+          data-a="${side==='A'?cmpUrl(cid,ver,e.idx,false):''}" data-b="${side==='B'?cmpUrl(cid,ver,e.idx,false):''}"
+          src="${cmpUrl(cid,ver,e.idx,false)}"><figcaption style="font-size:10px;color:#9a9aa8">${esc(e.name)}${e.hidden?" · hidden":""}<br>${esc((e.box||[]).join(","))}</figcaption></figure></td>`;
+      };
+      return `<tr>${cell(a,"A")}${cell(b,"B")}<td style="color:#9a9aa8;font-size:11px">pair score ${p.score??"-"}${p.inferred?" · inferred pairing":""}</td></tr>`;
+    }).join("");
+    return `<details ${mi<6?"open":""} style="margin:8px 0;background:#17171e;border:1px solid #2c2c38;border-radius:10px;padding:8px">
+      <summary style="cursor:pointer"><b>${esc(m.label)}</b> <span style="color:#9a9aa8">${esc(m.category)}</span>
+        <span class="badge ${m.status==="both"?"good":"warn"}">${esc(m.status)}</span></summary>
+      <table>${rows}</table></details>`;
+  }).join("");
+  document.querySelectorAll("#c-matches img").forEach(im=>{
+    im.onclick = ()=>{ const a=im.dataset.a, b=im.dataset.b; openCmpViewer(a||b, b||a, (a?"A":"B")+" layer"); };
+  });
+}
+function openCmpViewer(aUrl, bUrl, label){
+  const old=document.getElementById("cmp-overlay"); if(old) old.remove();
+  const ov=document.createElement("div"); ov.id="cmp-overlay";
+  ov.style.cssText="position:fixed;inset:0;background:#000d;z-index:90;display:flex;align-items:center;justify-content:center";
+  ov.innerHTML=`<div style="background:#17171e;border:1px solid #2c2c38;border-radius:14px;padding:10px;max-width:96vw">
+    <div class="toolbar">
+      ${["side","overlay","diff","isolate-A","isolate-B","checker"].map(m=>`<button class="chip" data-mode="${m}">${m}</button>`).join("")}
+      <label>zoom <input id="cmp-zoom" type="range" min="0.5" max="8" step="0.1" value="1"></label>
+      <button class="chip" id="cmp-reset">reset</button>
+      <button class="chip" id="cmp-close">close</button>
+      <span style="color:#9a9aa8" id="cmp-label">${esc(label)}</span>
+    </div>
+    <canvas id="cmp-canvas" style="width:96vw;max-width:1400px;height:70vh;background:#0a0a0e;border:1px solid #2c2c38;border-radius:10px;cursor:grab"></canvas>
+  </div>`;
+  document.body.appendChild(ov);
+  const cv=document.getElementById("cmp-canvas"), ctx=cv.getContext("2d");
+  const imgA=new Image(), imgB=new Image(); let n=0;
+  let scale=1, ox=0, oy=0, mode="side", drag=null;
+  const ready=()=>{ if(++n>=2){ resize(); } };
+  imgA.onload=ready; imgB.onload=ready; imgA.src=aUrl; imgB.src=bUrl;
+  function resize(){ const r=cv.getBoundingClientRect(); cv.width=r.width; cv.height=r.height; draw(); }
+  function checker(x,y,w,h){ for(let yy=0;yy<h;yy+=16) for(let xx=0;xx<w;xx+=16){ ctx.fillStyle=((xx/16+yy/16)%2<1)?'#222':'#3a3a44'; ctx.fillRect(x+xx,y+yy,16,16);} }
+  function fit(ctx,img,x,y,w,h){
+    if(!img.width) return;
+    const f=Math.min(w/img.width,h/img.height)*0.95*scale;
+    ctx.drawImage(img, x+w/2-img.width*f/2+ox, y+h/2-img.height*f/2+oy, img.width*f, img.height*f);
+  }
+  function draw(){
+    const W=cv.width,H=cv.height; ctx.clearRect(0,0,W,H);
+    if(mode==="side"||mode==="checker"){
+      if(mode==="checker") checker(0,0,W,H);
+      fit(ctx,imgA,0,0,W/2,H); fit(ctx,imgB,W/2,0,W/2,H);
+      ctx.strokeStyle="#444"; ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.stroke();
+    } else if(mode==="overlay"){
+      fit(ctx,imgA,0,0,W,H); ctx.globalAlpha=0.5; fit(ctx,imgB,0,0,W,H); ctx.globalAlpha=1;
+    } else if(mode==="isolate-A"){ fit(ctx,imgA,0,0,W,H); }
+    else if(mode==="isolate-B"){ fit(ctx,imgB,0,0,W,H); }
+    else if(mode==="diff"){
+      const ca=document.createElement("canvas"), cb=document.createElement("canvas");
+      ca.width=cb.width=W; ca.height=cb.height=H;
+      const xa=ca.getContext("2d"), xb=cb.getContext("2d");
+      const f1=ctx; // reuse fit by swapping target context through closure is messy: draw manually
+      const drawOn=(c,img)=>{ if(!img.width)return; const f=Math.min(W/img.width,H/img.height)*0.95*scale;
+        c.drawImage(img, W/2-img.width*f/2+ox, H/2-img.height*f/2+oy, img.width*f, img.height*f); };
+      drawOn(xa,imgA); drawOn(xb,imgB);
+      const da=xa.getImageData(0,0,W,H), db=xb.getImageData(0,0,W,H), out=ctx.createImageData(W,H);
+      for(let i=0;i<da.data.length;i+=4){ out.data[i]=Math.abs(da.data[i]-db.data[i])*3; out.data[i+1]=Math.abs(da.data[i+1]-db.data[i+1])*3; out.data[i+2]=Math.abs(da.data[i+2]-db.data[i+2])*3; out.data[i+3]=255; }
+      ctx.putImageData(out,0,0);
+    }
+  }
+  ov.querySelectorAll("button[data-mode]").forEach(b=>b.onclick=()=>{ mode=b.dataset.mode; draw(); });
+  document.getElementById("cmp-zoom").oninput=(e)=>{ scale=+e.target.value; draw(); };
+  document.getElementById("cmp-reset").onclick=()=>{ scale=1; ox=oy=0; document.getElementById("cmp-zoom").value=1; draw(); };
+  document.getElementById("cmp-close").onclick=()=>ov.remove();
+  cv.addEventListener("pointerdown",e=>{ drag={x:e.clientX,y:e.clientY}; cv.style.cursor="grabbing"; });
+  window.addEventListener("pointerup",()=>{ drag=null; cv.style.cursor="grab"; }, {once:true});
+  cv.addEventListener("pointermove",e=>{ if(!drag) return; ox+=e.clientX-drag.x; oy+=e.clientY-drag.y; drag={x:e.clientX,y:e.clientY}; draw(); });
+  cv.addEventListener("wheel",e=>{ e.preventDefault(); scale=Math.max(0.5,Math.min(8,scale*(e.deltaY<0?1.12:0.9))); document.getElementById("cmp-zoom").value=scale; draw(); }, {passive:false});
+  window.addEventListener("resize",resize);
+}
+cmpInit();
+let liveStarted = false, livePaused = false;
+function liveParams(){
+  const v = id => parseFloat(document.getElementById(id).value);
+  return {mouthOpen:v("l-mouth"), eyeOpen:v("l-eyes"), angleX:v("l-yaw"),
+          angleY:v("l-pitch"), brow:v("l-brow")};
+}
+function liveSend(extra){
+  const msg = {type:"knight-sync", params:liveParams(), paused:livePaused, ...(extra||{})};
+  for(const id of ["live-a","live-b"]){
+    const f = document.getElementById(id);
+    try { f.contentWindow.postMessage(msg, "*"); } catch(e){}
+  }
+  const st = document.getElementById("l-state");
+  if(st) st.textContent = livePaused ? "paused - frame by frame" : "synchronized";
+}
+function liveInit(){
+  if(!liveStarted){
+    liveStarted = true;
+    const p = cmpPair();
+    const a = p.a || D.id, b = p.b || (a === "oc_celeste" ? "knight_operator_v6" : "oc_celeste");
+    for(const [fid, cid] of [["live-a",a],["live-b",b]]){
+      const f = document.getElementById(fid);
+      f.src = "http://127.0.0.1:8798/stage/?char=" + encodeURIComponent(cid) + "&embed=page";
+      f.onload = ()=>setTimeout(liveSend, 800);
+    }
+    ["l-mouth","l-eyes","l-yaw","l-pitch","l-brow"].forEach(id=>
+      document.getElementById(id).oninput = ()=>liveSend());
+    document.getElementById("l-pause").onclick = ()=>{
+      livePaused = !livePaused;
+      document.getElementById("l-pause").textContent = livePaused ? "resume" : "pause";
+      liveSend();
+    };
+    document.getElementById("l-reset").onclick = ()=>{
+      const defs = {"l-mouth":0,"l-eyes":1,"l-yaw":0,"l-pitch":0,"l-brow":0};
+      Object.entries(defs).forEach(([k,v])=>{ document.getElementById(k).value = v; });
+      livePaused = false;
+      document.getElementById("l-pause").textContent = "pause";
+      liveSend({reset:true});
+    };
+  }
+  liveSend();
+}
+onShow.compare = liveInit;
+
+
 // ---------- workflow inspector / editor (registry served by workspace_server) ----------
 let W = null, wsel = null;
 const WEXEC = {automatic:["#1f6f43","automatic"],conditional:["#8a5a12","conditional"],manual:["#1d4f77","manual"],"manual/utility":["#1d4f77","manual"],experimental:["#5b2d6e","experimental"]};
@@ -968,7 +1214,9 @@ def render_html(doc: dict) -> str:
     char = OUT / doc["id"]
     dyn = {"id": doc["id"], "layers": [], "motion": []}
     status_bits = []
-    if doc.get("metrics"):
+    if doc.get("demo"):
+        status_bits.append('<span class="badge warn">REFERENCE / DEMO &middot; derived from Forge bundle</span>')
+    elif doc.get("metrics"):
         status_bits.append(f'<span class="badge">IoU {doc["metrics"]["iou"]}</span>')
         mae = doc["metrics"]["regions"]["face"]["mae"]
         status_bits.append(f'<span class="badge {"bad" if mae > 8.82 else "good"}">face MAE {mae}</span>')

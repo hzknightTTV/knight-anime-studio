@@ -144,3 +144,48 @@ New guards:
   matches the active bundle exactly.
 - Whole library regenerated: claymore, knight_operator, V3, V4, V5 and V6 are
   all `fresh=true` (second_char/v5legacy have no active rig).
+
+## Celeste reference integration (2026-12-20)
+
+Celeste is inspectable as a first-class reference without pretending she is a
+KNIGHT production character:
+
+- `scripts/forge_demo_workspace.py` renders a flat composite from her own
+  `forge-src/stage/oc_celeste.k2d`, hardlinks the bundle (same bytes, no copy)
+  and writes an inspection manifest that explicitly lists what is inferred and
+  what is unavailable.
+- `outputs/studio/oc_celeste/sheets/index.html` exposes her 48 packed layers,
+  facial parts, hair parts, rig boxes and audit through the normal panels.
+- Directly recovered: layer names, boxes, hidden flags, blend modes, mesh
+  vertex/triangle counts, parameters, curves, physics ids, hair clumps,
+  painted-blink/face flags, eye tuning, tune values.
+- Inferred: flat composite, semantic layer categories, pairing across
+  characters.
+- Unavailable (reported, never invented): See-through decomposition layers and
+  metrics, PSD source, hybrid-engine reports, motion storyboard, studio
+  production history.
+
+## Universal comparison mode (2026-12-20)
+
+- A persistent pair (character A/version A, character B/version B) is stored
+  in `localStorage` and survives navigation between panels and pages.
+- `character_compare.py` builds a semantic catalog of every bundle layer,
+  classifies by meaning (name first, path only when the name is generic), and
+  pairs components inside a category by aspect, alpha coverage, hidden state,
+  side (R/L) and mean colour. Categories present on one side only are reported
+  as `a-only`/`b-only`, never silently paired.
+- Comparisons work across characters and across historical versions of the
+  same character (stored k2d bundles are read directly).
+- The Compare tab shows bundle shas, layer counts, matched categories and a
+  recovered rig-field diff (parameters, curves, physics, hair clumps, flags,
+  tune/eye tuning, P2L mesh topology, blend modes).
+- Clicking any matched component opens a synchronized viewer with shared
+  zoom/pan and side, overlay, difference, isolate-A/B and checkerboard modes.
+- Live A/B embeds two stage instances and drives both through a postMessage
+  bridge added to the stage: mouth, eyes, gaze, brow, head yaw/pitch/roll and
+  body angle, plus pause for frame-by-frame inspection. Verified in both
+  iframes (`__knightSyncState` identical, pause propagated).
+
+Celeste is a quality benchmark, not an artistic template: style differences
+are recorded as research, not defects.
+

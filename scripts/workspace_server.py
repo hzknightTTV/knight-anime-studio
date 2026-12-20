@@ -616,6 +616,22 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/version_preview":
                 version = (q.get("version") or [""])[0]
                 return self._file(version_preview(cid, version, self.root))
+            if u.path == "/api/compare":
+                import character_compare as cc
+                g = lambda k: (q.get(k) or [""])[0] or None
+                return self._json(200, cc.compare(g("a") or "", g("b") or "",
+                                                  g("av"), g("bv"), self.root))
+            if u.path == "/api/catalog":
+                import character_compare as cc
+                return self._json(200, cc.component_catalog(
+                    cid, (q.get("version") or [""])[0] or None, self.root))
+            if u.path == "/api/component":
+                import character_compare as cc
+                idx = int((q.get("idx") or ["0"])[0])
+                alpha = (q.get("alpha") or ["0"])[0] in ("1", "true", "yes")
+                return self._file(cc.extract_layer(
+                    cid, idx, (q.get("version") or [""])[0] or None,
+                    self.root, alpha=alpha))
             if u.path == "/api/versions":
                 return self._json(200, version_history(cid, self.root))
             if u.path == "/api/recipes":

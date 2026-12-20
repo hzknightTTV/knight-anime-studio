@@ -7,7 +7,7 @@
     "zoom": 1.05,
     "offsetY": 40,
     "k2d": "./knight_operator_v6.k2d",
-    "k2dHash": "a3499348b6",
+    "k2dHash": "8e98119b2e",
     "displayVersion": "V5",
     "internalId": "knight_operator_v6",
     "default": true
@@ -82,5 +82,15 @@
     "k2dHash": "364eccf292",
     "creditZh": "Live2D Forge 原创角色 · 塞莱斯特（NB3 48 层自动拆层 + WebGPU PBR 3D 实时打光）",
     "creditEn": "Live2D Forge Original · Celeste (NB3 48L auto-decomposed + WebGPU PBR 3D relighting)"
+  },
+  {
+    "id": "claymore",
+    "label": "Claymore",
+    "labelEn": "Claymore",
+    "rigManifest": false,
+    "zoom": 1.05,
+    "offsetY": 40,
+    "k2d": "./claymore.k2d",
+    "k2dHash": "3470b87988"
   }
 ]

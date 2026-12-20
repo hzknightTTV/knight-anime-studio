@@ -1,6 +1,6 @@
 {
   "schema": "knight_pipeline_registry/1",
-  "version": "2026-12-20.4",
+  "version": "2026-12-20.5",
   "title": "KNIGHT Anime Studio character production pipeline",
   "updated": "2026-12-20",
   "maintainer": "KNIGHT Anime Studio (opencode)",
@@ -726,6 +726,42 @@
         "knight_operator_v3",
         "knight_operator_v4",
         "knight_operator_v5"
+      ]
+    },
+    {
+      "id": "publish.character_compare",
+      "phase": "publish",
+      "title": "Universal character/version comparison + reference inspection",
+      "script": "scripts/character_compare.py",
+      "helpers": [
+        "scripts/workspace_server.py",
+        "scripts/forge_demo_workspace.py"
+      ],
+      "execution": "manual",
+      "trigger": "comparing two characters, two versions, or a production character against Celeste",
+      "inputs": [
+        "any two k2d bundles (studio or Forge demo)",
+        "optional stored versions"
+      ],
+      "outputs": [
+        "/api/compare JSON",
+        "/api/component layer and alpha PNGs",
+        "Compare tab: semantic matches, synchronized viewer, live A/B"
+      ],
+      "models": [],
+      "params": {
+        "matching": "semantic category first, then greedy pairing by aspect, alpha coverage, hidden state, side and mean colour",
+        "viewer": "shared zoom/pan; side, overlay, diff, isolate A/B, checkerboard",
+        "live_ab": "two stage iframes driven by postMessage (mouth, eyes, gaze, brow, yaw/pitch/roll, pause)",
+        "persistence": "selected pair stored in localStorage across panels and pages",
+        "reference": "Celeste is ingested for inspection only; inferred and unavailable fields are labelled"
+      },
+      "decision": "use Celeste as a quality benchmark for research, not as an artistic template; style differences are recorded, not treated as defects",
+      "fallback": "if a component is unavailable or a category exists on one side only, report it explicitly instead of pairing unrelated layers",
+      "evidence": "Celeste vs V6: 48 vs 31 layers, 18 matched semantic categories; live A/B sync verified in both iframes",
+      "chars_run": [
+        "oc_celeste",
+        "knight_operator_v6"
       ]
     },
     {

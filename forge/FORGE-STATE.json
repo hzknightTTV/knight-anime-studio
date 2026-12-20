@@ -27,7 +27,9 @@
     "stage/manifest.json"
   ],
   "untracked": [
+    "live2d-forge-patched.exe",
     "live2d-forge.exe.bak-20261219",
+    "live2d-forge.exe.pre_facealpha_20261220",
     "pages_dist/_qa/",
     "scripts/qa_debug.mjs",
     "scripts/qa_render.mjs",
