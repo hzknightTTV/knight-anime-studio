@@ -417,15 +417,18 @@ def pick_device(requested: str) -> str:
 
 
 # ---------------------------------------------------------------- stage cache
-def decompose_cache_key(d: Path, profile: str, psd: bool) -> str:
-    """Cache key for one decomposition: input bytes + profile + PSD + code version."""
+def decompose_cache_key(d: Path, profile: str, psd: bool, structure_opt: bool = False,
+                        parallel_head_gpu: int = -1) -> str:
+    """Cache key for one decomposition: input bytes + profile + PSD + run shape."""
     return ac.cache_key(
         {"rgba.png": d / "rgba.png"},
         {"stage": "decompose", "profile": profile, "params": PROFILES[profile],
-         "psd": bool(psd), "script": DECOMPOSE_VERSION})
+         "psd": bool(psd), "structure_opt": bool(structure_opt),
+         "parallel_head_gpu": int(parallel_head_gpu), "script": DECOMPOSE_VERSION})
 
 
-def rig_cache_key(d: Path, dec: dict, open_mouth: Path, no_hair_finish: bool) -> str:
+def rig_cache_key(d: Path, dec: dict, open_mouth: Path, no_hair_finish: bool,
+                  no_open_mouth: bool = False) -> str:
     """Cache key for rigging: every layer file, open-mouth, rgba + rig config."""
     inputs = {"rgba.png": d / "rgba.png"}
     for label, field in (("full", "out_full"), ("head", "out_head")):
@@ -439,6 +442,7 @@ def rig_cache_key(d: Path, dec: dict, open_mouth: Path, no_hair_finish: bool) ->
         inputs["open_mouth.png"] = open_mouth
     return ac.cache_key(inputs, {"stage": "rig",
                                  "no_hair_finish": bool(no_hair_finish),
+                                 "no_open_mouth": bool(no_open_mouth),
                                  "script": RIG_VERSION})
 
 
@@ -594,6 +598,16 @@ def cmd_init(args) -> None:
         m["title"] = args.title
     if args.prompt:
         m["prompt"] = args.prompt
+    if getattr(args, "art", ""):
+        src = Path(args.art)
+        if not src.exists():
+            sys.exit(f"[studio] art not found: {src}")
+        dst = char_dir(cid) / "art.png"
+        if src.resolve() != dst.resolve():
+            shutil.copyfile(src, dst)
+        m["art"] = {"file": str(dst), "source": "external-import", "origin": str(args.art),
+                    "sha256": sha256(dst)}
+        record(m, "init", art=str(dst), origin=str(args.art))
     save_manifest(cid, m)
     print(f"[studio] manifest: {manifest_path(cid)}")
 
@@ -670,7 +684,9 @@ def _decompose_local(cid: str, prof: dict, psd: bool) -> int:
     return run(cmd, env={"KNIGHT_VAE_CPU_DECODE": "1"})
 
 
-def _decompose_alonso(cid: str, prof: dict, psd: bool) -> int:
+def _decompose_alonso(cid: str, prof: dict, psd: bool, structure_opt: bool = False,
+                      parallel_head_gpu: int = -1, head_group_offload: bool = False,
+                      head_resolution: int = 0) -> int:
     """Copy the input to ALONSO, run the harness there on CUDA, pull results back."""
     d = char_dir(cid)
     rdir = f"{ALONSO_LAB}/studio/{cid}".replace("\\", "/")
@@ -682,6 +698,15 @@ def _decompose_alonso(cid: str, prof: dict, psd: bool) -> int:
                     f"{ALONSO}:{ALONSO_LAB}/scripts/run_decompose.py"], timeout=300)
     subprocess.run(["scp", "-q", str(d / "rgba.png"), f"{ALONSO}:{rdir}/in/{cid}.png"], timeout=300)
     ps_flag = " --psd" if psd else ""
+    extra = ""
+    if structure_opt:
+        extra += " --structure-opt"
+    if parallel_head_gpu >= 0:
+        extra += f" --parallel-head-gpu {parallel_head_gpu}"
+    if head_group_offload:
+        extra += " --head-group-offload"
+    if head_resolution:
+        extra += f" --head-resolution {head_resolution}"
     script = f"""
 $ErrorActionPreference='Continue'
 Set-Location {ALONSO_LAB}
@@ -689,7 +714,7 @@ $env:KNIGHT_LAB_ROOT='{ALONSO_LAB}'
 $env:CUDA_VISIBLE_DEVICES='1'
 $env:PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True'
 $env:PYTHONUNBUFFERED='1'
-& env-cuda\\Scripts\\python.exe scripts\\run_decompose.py --input {rdir}/in/{cid}.png --char-id {cid} --out-full {rdir}/out/full --out-head {rdir}/out/head --resolution {prof['resolution']} --steps {prof['steps']} --head-steps {prof['head_steps']} --depth-resolution {prof['depth_resolution']} --depth-steps {prof['depth_steps']} --group-offload --metrics-out {rdir}/out/metrics.json{ps_flag}
+& env-cuda\\Scripts\\python.exe scripts\\run_decompose.py --input {rdir}/in/{cid}.png --char-id {cid} --out-full {rdir}/out/full --out-head {rdir}/out/head --resolution {prof['resolution']} --steps {prof['steps']} --head-steps {prof['head_steps']} --depth-resolution {prof['depth_resolution']} --depth-steps {prof['depth_steps']} --group-offload --metrics-out {rdir}/out/metrics.json{ps_flag}{extra}
 Write-Output "REMOTE_EXIT=$LASTEXITCODE"
 """
     r = subprocess.run(["ssh", ALONSO, "powershell -NoProfile -Command -"],
@@ -727,7 +752,9 @@ def cmd_decompose(args) -> None:
     cache_state = "off"
     key = None
     if not getattr(args, "no_cache", False):
-        key = decompose_cache_key(d, args.profile, args.psd)
+        key = decompose_cache_key(d, args.profile, args.psd,
+                                  getattr(args, "structure_opt", False),
+                                  getattr(args, "parallel_head_gpu", -1))
         staging = d / ".restore-decompose"
         shutil.rmtree(staging, ignore_errors=True)  # only our own transient dir
         if ac.get(CACHE_ROOT, key, staging):
@@ -738,7 +765,12 @@ def cmd_decompose(args) -> None:
         else:
             cache_state = "miss"
     if cache_state != "hit":
-        rc = (_decompose_alonso(args.id, prof, args.psd) if device == "alonso"
+        rc = (_decompose_alonso(args.id, prof, args.psd,
+                                structure_opt=getattr(args, "structure_opt", False),
+                                parallel_head_gpu=getattr(args, "parallel_head_gpu", -1),
+                                head_group_offload=getattr(args, "head_group_offload", False),
+                                head_resolution=getattr(args, "head_resolution", 0))
+              if device == "alonso"
               else _decompose_worker(args.id, prof, args.psd) if device == "worker"
               else _decompose_local(args.id, prof, args.psd))
         if rc != 0:
@@ -755,9 +787,11 @@ def cmd_decompose(args) -> None:
                       "out_full": str(d / "full" / args.id), "out_head": str(d / "head" / args.id),
                       "psd": str(d / "full" / f"{args.id}.psd") if args.psd else "",
                       "total_sec": metrics.get("total_sec"), "layers": len(metrics.get("full_layers", [])),
+                      "structure_opt": bool(getattr(args, "structure_opt", False)),
                       "cache": cache_state}
     record(m, "decompose", profile=args.profile, device=device,
-           total_sec=metrics.get("total_sec"), cache=cache_state)
+           total_sec=metrics.get("total_sec"), cache=cache_state,
+           structure_opt=bool(getattr(args, "structure_opt", False)))
     save_manifest(args.id, m)
     print(f"[studio] decomposed: {m['decompose']}")
 
@@ -834,7 +868,7 @@ def cmd_rig(args) -> None:
                "--work-dir", work, "--vlm", "off"]
         if dec.get("out_head") and Path(dec["out_head"]).exists():
             cmd += ["--seethrough-head-dir", dec["out_head"]]
-        if open_mouth.exists():
+        if open_mouth.exists() and not getattr(args, "no_open_mouth", False):
             cmd += ["--open-mouth", open_mouth]
         if getattr(args, "no_hair_finish", False):
             cmd += ["--no-hair-finish"]
@@ -920,12 +954,13 @@ def cmd_worker(args) -> None:
 
 
 def cmd_serve(args) -> None:
-    run([FORGE_EXE, "site", "sync"])
-    run([FORGE_EXE, "site", "serve", str(args.port)])
+    # site commands resolve stage/, pages_dist/ and scripts/ against the cwd
+    run([FORGE_EXE, "site", "sync"], cwd=FORGE)
+    run([FORGE_EXE, "site", "serve", str(args.port)], cwd=FORGE)
 
 
 def cmd_qa(args) -> None:
-    rc = run([FORGE_EXE, "site", "qa"])
+    rc = run([FORGE_EXE, "site", "qa"], cwd=FORGE)
     sys.exit(rc)
 
 
@@ -1001,7 +1036,9 @@ def main() -> None:
 
     p = sub.add_parser("doctor"); p.set_defaults(fn=cmd_doctor)
     p = sub.add_parser("init"); p.add_argument("id"); p.add_argument("--title", default="")
-    p.add_argument("--prompt", default=""); p.set_defaults(fn=cmd_init)
+    p.add_argument("--prompt", default="")
+    p.add_argument("--art", default="", help="import an existing artwork file as outputs/studio/<id>/art.png")
+    p.set_defaults(fn=cmd_init)
     p = sub.add_parser("generate"); p.add_argument("id"); p.add_argument("--force", action="store_true")
     p.add_argument("--allow-cropped", action="store_true")
     p.set_defaults(fn=cmd_generate)
@@ -1016,12 +1053,23 @@ def main() -> None:
                    help="print the device ranking decision")
     p.add_argument("--no-cache", action="store_true",
                    help="bypass the content-addressed stage cache")
+    p.add_argument("--structure-opt", action="store_true",
+                   help="skip the redundant UNet group in each pass (measured 1.73x on ALONSO)")
+    p.add_argument("--parallel-head-gpu", type=int, default=-1,
+                   help="run the head pass concurrently on this CUDA device index of ALONSO "
+                        "(implies structure-opt; 0 = RTX 4060, 1 = RTX 2060)")
+    p.add_argument("--head-group-offload", action="store_true",
+                   help="group offload for the parallel head pass (fits the 8 GB RTX 4060)")
+    p.add_argument("--head-resolution", type=int, default=0,
+                   help="head inference resolution (0 = same as --resolution, 768 for the 4060)")
     p.set_defaults(fn=cmd_decompose)
     p = sub.add_parser("worker"); p.add_argument("--start", action="store_true")
     p.add_argument("--stop", action="store_true")
     p.add_argument("--idle-unload", type=int, default=240); p.set_defaults(fn=cmd_worker)
     p = sub.add_parser("rig"); p.add_argument("id")
     p.add_argument("--no-hair-finish", action="store_true")
+    p.add_argument("--no-open-mouth", action="store_true",
+                   help="skip the open-mouth guide (mouth stage refuses some characters)")
     p.add_argument("--no-cache", action="store_true",
                    help="bypass the content-addressed stage cache")
     p.set_defaults(fn=cmd_rig)

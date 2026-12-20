@@ -268,6 +268,73 @@ class StudioCacheTests(unittest.TestCase):
         self.assertIn("cache root", out.getvalue())
 
 
+class AlfonsoImportTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+        for attr, value in (("OUT", self.tmp / "outputs"), ("STUDIO", self.tmp / "studio")):
+            patcher = mock.patch.object(studio, attr, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_init_imports_external_art(self):
+        src = self.tmp / "source.png"
+        src.write_bytes(b"art-bytes")
+        studio.cmd_init(Namespace(id="v5", title="V5", prompt="", art=str(src)))
+        d = self.tmp / "outputs" / "v5"
+        self.assertEqual((d / "art.png").read_bytes(), b"art-bytes")
+        m = json.loads((self.tmp / "studio" / "v5" / "character.json").read_text(encoding="utf-8"))
+        self.assertEqual(m["art"]["source"], "external-import")
+        self.assertEqual(m["art"]["origin"], str(src))
+        self.assertEqual(m["history"][-1]["stage"], "init")
+
+    def test_init_without_art_leaves_art_empty(self):
+        studio.cmd_init(Namespace(id="plain", title="", prompt="", art=""))
+        m = json.loads((self.tmp / "studio" / "plain" / "character.json").read_text(encoding="utf-8"))
+        self.assertEqual(m["art"], {})
+
+    def test_init_missing_art_exits(self):
+        with self.assertRaises(SystemExit):
+            studio.cmd_init(Namespace(id="bad", title="", prompt="", art=str(self.tmp / "nope.png")))
+
+
+class AlonsoDecomposeFlagTests(unittest.TestCase):
+    def _script(self, **flags):
+        scripts = []
+
+        class Result:
+            stdout = "REMOTE_EXIT=0"
+            returncode = 0
+
+        def fake_run(cmd, input=None, **kw):
+            if cmd[:1] == ["ssh"] and input:
+                scripts.append(input)
+            return Result()
+
+        with mock.patch.object(studio.subprocess, "run", side_effect=fake_run), \
+                mock.patch.object(studio, "char_dir", return_value=Path(tempfile.gettempdir())), \
+                mock.patch.object(studio.shutil, "rmtree"):
+            rc = studio._decompose_alonso("v5", studio.PROFILES["balanced"], True, **flags)
+        self.assertEqual(rc, 0)
+        return scripts[-1]
+
+    def test_structure_opt_and_parallel_head_flags_reach_the_harness(self):
+        s = self._script(structure_opt=True, parallel_head_gpu=0, head_group_offload=True,
+                         head_resolution=768)
+        self.assertIn("--structure-opt", s)
+        self.assertIn("--parallel-head-gpu 0", s)
+        self.assertIn("--head-group-offload", s)
+        self.assertIn("--head-resolution 768", s)
+        self.assertIn("--psd", s)
+
+    def test_flags_absent_by_default(self):
+        s = self._script()
+        self.assertNotIn("--structure-opt", s)
+        self.assertNotIn("--parallel-head-gpu", s)
+        self.assertNotIn("--head-resolution", s)
+
+
 class AlonsoWorkerTests(unittest.TestCase):
     def test_alive_ignores_non_numeric_output(self):
         with mock.patch.object(studio, "_ssh_script", return_value="Access denied\r\n"):

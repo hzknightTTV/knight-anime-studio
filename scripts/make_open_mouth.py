@@ -39,6 +39,9 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--open-scale", type=float, default=1.0,
                     help="vertical opening scale (1.0 = default)")
+    ap.add_argument("--cavity-scale", type=float, default=1.0,
+                    help="cavity radius scale inside the lips (1.0 = default; raise when "
+                         "Forge's cavity detector rejects a tiny anime mouth)")
     args = ap.parse_args()
 
     art = np.asarray(Image.open(args.art).convert("RGBA")).copy()
@@ -83,8 +86,8 @@ def main() -> None:
     # yet Forge rejects detected cavities under 80px - so fill the lip box.
     mw = max(mx1 - mx0, 2)
     mh = max(my1 - my0, 2)
-    rx = max(6, int(round(mw * 0.47)))
-    ry = max(4, int(round(mh * 0.42)))
+    rx = max(6, int(round(mw * 0.47 * args.cavity_scale)))
+    ry = max(4, int(round(mh * 0.42 * args.cavity_scale)))
     cx, cy = mcx, int(round(mcy + mh * 0.05))
 
     out = art.copy()

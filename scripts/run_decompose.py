@@ -140,6 +140,33 @@ def head_crop_from_matte(white_rgba: Image.Image):
 HEAD_TAGS = ['headwear', 'face', 'irides', 'eyebrow', 'eyewhite', 'eyelash', 'eyewear', 'ears', 'earwear', 'nose', 'mouth']
 BODY_TAGS = ['front hair', 'back hair', 'head', 'neck', 'neckwear', 'topwear', 'handwear', 'bottomwear',
              'legwear', 'footwear', 'tail', 'wings', 'objects']
+# The PSD assembly reads these from the head dir as a head-crop square
+# (decode_head_part_raw resizes to the crop box and pastes it back).
+HEAD_PART_NAMES = ['ears', 'earwear', 'eyebrow', 'eyelash', 'irides', 'eyewhite', 'eyewear', 'nose', 'mouth']
+
+
+def rebase_head_layers(head_dir: Path, box) -> int:
+    """Convert full-canvas head-pass layers back to head-crop space.
+
+    The split head pass composites its layers at head_xy on the full canvas
+    (merge_groups docstring), but decode_head_part_raw reads head-dir layers as
+    a crop square: a full-canvas mouth lands at (500,45) instead of (494,129)
+    and the mouth stage then refuses the character. Cropping each head part to
+    the head box and rescaling to 1024 restores the space the legacy
+    non-split path wrote.
+    """
+    x0, y0, size = int(box[0]), int(box[1]), int(box[2])
+    n = 0
+    for name in HEAD_PART_NAMES:
+        p = head_dir / f"{name}.png"
+        if not p.exists():
+            continue
+        im = Image.open(p).convert("RGBA")
+        if im.size != (1024, 1024):
+            continue
+        im.crop((x0, y0, x0 + size, y0 + size)).resize((1024, 1024), Image.Resampling.LANCZOS).save(p)
+        n += 1
+    return n
 
 
 def merge_groups(full_dir: Path, head_dir: Path) -> None:
@@ -358,6 +385,8 @@ def run_job(args) -> None:
                                     head_img=np.array(crop), head_xy=head_xy, **head_common)
             dt, snap = timed("2/4 head LayerDiff", _head)
             metrics["phases"]["head_layerdiff"] = {"sec": round(dt, 1), **snap}
+        n_rebased = rebase_head_layers(head_dir, box)
+        print(f"[head_rebase] {n_rebased} head part(s) -> crop space box={box}", flush=True)
         merge_groups(full_dir, head_dir)
         print("[merge] head layers -> full dir, body layers -> head dir", flush=True)
     elif not args.skip_head and out_head:

@@ -3,6 +3,52 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Stage white veil RESOLVED - it is the Balcony backdrop, not a renderer defect (2026-12-19)
+
+- With EVERY character layer hidden (opacity 0) the "white dress" is still there, in the
+  same outline, and it matches the sheer window curtain painted into `bg_balcony.webp`
+  (relight_maps) exactly. It sits behind the character and shows through the gaps between
+  the legs/hips, which reads as a white skirt. It moves with the relight parallax.
+- Ruled out today by direct live tests: all painted layers (single and all), the three back
+  hair layers together, hair shell (`hairShell=0&ornaments=0`), matfx (`matfx=0&window=0&particles=0`),
+  cloth gain, ray strength, bloom, particles, lantern, eye dome, head state, zoom/parallax,
+  and a full render-target resize. The relight config is what draws the background at all
+  (`bgMode=img`), which is why turning relight off made the veil "disappear" in earlier tests.
+- Earlier partial improvements (backShellZ, probe bundles) were occlusion coincidences.
+- No .k2d or stage change needed: choose another scene (or hide the backdrop) when the
+  curtain would be mistaken for the character.
+
+## V5 production decomposition with structure-opt (2026-12-19, ALONSO RTX 2060)
+
+- `knight_operator_v5` (1024, 18/14 steps, group offload, --psd, --structure-opt):
+  full 235.9 s, head 149.1 s, depth+extract 42.1 s, **total 427.1 s**, 49 layers,
+  peak reserved 10.69 GB (full) / 7.92 GB (head). V4 on the same path without
+  structure-opt took 821.7 s -> **1.92x decomposition speedup** (cold worker both times).
+- The legacy non-split run of the same character was launched for comparison and was
+  stopped after 70+ min: the head pass alone ran 58 min (both UNet groups + group offload
+  in one process) and after the PSDs were written at 17:32 the job sat idle for 45 min
+  without updating metrics. The split path is the practical production route; the legacy
+  path's head-space output is what made V4's rig work, so the split head output space
+  needed the rebase fix below.
+- Auto device policy note: ALONSO reports 11.7 GiB free, the policy needs
+  10.4 + 1.5 headroom = 11.9 GiB, so `--device auto` vetoes a card that has actually
+  hosted the job at 10.34-10.69 GB peak. Dispatched with `--device alonso` explicitly
+  (documented escape hatch); the RX 6700 XT stayed untouched.
+
+## V5 face layer was translucent -> mouth stage refused (2026-12-19)
+
+- See-through emitted the V5 face layer with median alpha 56 (max 234, V4: 255).
+  Composite vs source MAE 6.01. Forge's mouth stage erodes the face matte at alpha > 200
+  by 13 px; only 235 px survived and `open_mouth_png did not produce any mouth layers`.
+- repair_layers.py now makes the face opaque where alpha > 24 when the median solid alpha
+  is < 160 (V4-style solid faces stay byte-identical). Measured composite MAE 6.01 -> 2.76;
+  face_in for the mouth guard 235 -> 2959 px.
+- Second, independent cause: the split head pass writes head layers on the FULL canvas,
+  but the PSD assembly reads head-dir layers as head-crop space (mouth landed at 499,45).
+  run_decompose.py now rebases the nine head parts to crop space before the merge.
+  Verified: mouth_bbox 494,129,518,144; painted mouth cav 20x12, up=302 low=128 oral=303.
+  Full write-up: reports/V5-MOUTH-STAGE.md.
+
 ## Measured decomposition speedups (2026-12-19, ALONSO RTX 2060, V4 rgba, 1024/18/14, no group offload)
 
 | Variant | Cold job | Warm job | Full | Head | Depth+extract | Peak reserved |

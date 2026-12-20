@@ -1,0 +1,142 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "knight_operator_v5",
+  "title": "KNIGHT Operator V5",
+  "created": "2026-12-19 16:20:25",
+  "prompt": "",
+  "negative_prompt": "",
+  "seed": 42,
+  "art": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\art.png",
+    "source": "external-import",
+    "origin": "inputs/knight_operator_v5.png",
+    "sha256": "8b6d5305bd"
+  },
+  "prep": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\rgba.png",
+    "sha256": "c875e01168"
+  },
+  "decompose": {
+    "profile": "balanced",
+    "device": "alonso",
+    "when": "2026-12-19 16:31:40",
+    "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\full\\knight_operator_v5",
+    "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\head\\knight_operator_v5",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\full\\knight_operator_v5.psd",
+    "total_sec": 427.1,
+    "layers": 49,
+    "cache": "miss"
+  },
+  "rig": {
+    "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\knight_operator_v5.k2d",
+    "sha256": "0d39b21fca",
+    "when": "2026-12-19 17:59:41",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\forge_work\\knight_operator_v5.psd",
+    "strict_verify": false,
+    "cache": "off"
+  },
+  "stage": {
+    "registered": true,
+    "when": "2026-12-19 17:59:53"
+  },
+  "history": [
+    {
+      "stage": "init",
+      "when": "2026-12-19 16:22:22",
+      "art": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\art.png",
+      "origin": "inputs/knight_operator_v5.png"
+    },
+    {
+      "stage": "prep",
+      "when": "2026-12-19 16:22:22",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\rgba.png"
+    },
+    {
+      "stage": "decompose",
+      "when": "2026-12-19 16:31:40",
+      "profile": "balanced",
+      "device": "alonso",
+      "total_sec": 427.1,
+      "cache": "miss"
+    },
+    {
+      "stage": "repair",
+      "when": "2026-12-19 16:42:28"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-19 16:42:36"
+    },
+    {
+      "stage": "repair",
+      "when": "2026-12-19 16:48:54"
+    },
+    {
+      "stage": "repair",
+      "when": "2026-12-19 16:50:01"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-19 16:50:06"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-19 17:09:32",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\knight_operator_v5.k2d",
+      "sha256": "fc7b6f0016",
+      "cache": "off"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-19 17:11:30"
+    },
+    {
+      "stage": "repair",
+      "when": "2026-12-19 17:48:08"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-19 17:48:30",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\knight_operator_v5.k2d",
+      "sha256": "a22c8ab4c7",
+      "cache": "miss"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-19 17:49:05"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-19 17:52:09"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-19 17:52:28",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\knight_operator_v5.k2d",
+      "sha256": "4afa1f4800",
+      "cache": "off"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-19 17:56:57"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-19 17:58:29",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\knight_operator_v5.k2d",
+      "sha256": "6e91ddc4fb",
+      "cache": "off"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-19 17:59:41",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\knight_operator_v5.k2d",
+      "sha256": "0d39b21fca",
+      "cache": "off"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-19 17:59:53"
+    }
+  ]
+}
