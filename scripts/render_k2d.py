@@ -21,23 +21,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from k2d_bundle import read_bundle  # noqa: E402
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("k2d")
-    ap.add_argument("--out", default="")
-    ap.add_argument("--list", action="store_true")
-    ap.add_argument("--only", default="")
-    ap.add_argument("--skip", default="")
-    ap.add_argument("--hide-names", default="")
-    ap.add_argument("--bg", default="transparent", choices=["transparent", "white"])
-    a = ap.parse_args()
-
-    raw, jl, model = read_bundle(Path(a.k2d))
+def render_bundle(k2d_path: Path, only=None, skip=None, hide_names=None):
+    """Composite a bundle's layers in order; returns (canvas float HxWx4, model)."""
+    raw, jl, model = read_bundle(Path(k2d_path))
     payload = raw[8 + jl:]
     W, H = model.get("size") or [2048, 2048]
-    only = {int(v) for v in a.only.split(",") if v.strip()} if a.only else None
-    skip = {int(v) for v in a.skip.split(",") if v.strip()} if a.skip else set()
-    hide_names = {n.strip() for n in a.hide_names.split(",") if n.strip()}
+    skip = skip or set()
+    hide_names = hide_names or set()
 
     canvas = np.zeros((H, W, 4), dtype=np.float32)
     rows = []
@@ -67,6 +57,26 @@ def main() -> int:
         dst[..., :3] = rgb
         dst[..., 3:4] = out_a
         rows.append((i, L["name"], int((src[..., 3] > 0.12).sum()), "drawn"))
+    return canvas, model, rows
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("k2d")
+    ap.add_argument("--out", default="")
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--only", default="")
+    ap.add_argument("--skip", default="")
+    ap.add_argument("--hide-names", default="")
+    ap.add_argument("--bg", default="transparent", choices=["transparent", "white"])
+    a = ap.parse_args()
+
+    only = {int(v) for v in a.only.split(",") if v.strip()} if a.only else None
+    skip = {int(v) for v in a.skip.split(",") if v.strip()} if a.skip else set()
+    hide_names = {n.strip() for n in a.hide_names.split(",") if n.strip()}
+
+    canvas, model, rows = render_bundle(Path(a.k2d), only, skip, hide_names)
+    W, H = model.get("size") or [2048, 2048]
 
     if a.list:
         for i, name, px, state in rows:

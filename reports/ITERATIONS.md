@@ -3,6 +3,26 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Visual regression baselines - first version covers ALL versions (2026-12-19)
+
+`scripts/visual_regression.py` renders each rigged character at rest (the same
+compositing as the stage), compares it with its own source artwork and gates against
+`reports/visual-baselines.json`. Baselines for every rigged character:
+
+| Character | Silhouette IoU | Face coverage | Face color MAE |
+|---|---|---|---|
+| knight_operator (V1) | 0.9851 | 0.991 | 6.5 |
+| knight_operator_v3 | **0.9901** | **0.993** | **5.2** |
+| knight_operator_v4 | 0.8274 | 0.961 | 6.9 |
+| knight_operator_v5 | 0.9686 | 0.968 | **15.3** |
+
+Audit reading: V3 is the best all-round rig. V4's low IoU is the known lower-body
+rendering defect (face is fine at 6.9). V5's face MAE is 2-3x every other version - the
+corrupted face is now measured, not just seen, and any future candidate that is worse is
+rejected by `--gate`. Accepting a baseline is a floor, not an approval: V5's entry is the
+current state and must be replaced by a better candidate once the mouth/P2L stack is fixed.
+second_char has no rigged bundle yet (skipped).
+
 ## Lessons - make the pipeline catch this class itself (2026-12-19)
 
 The V5 session hit one failure class repeatedly: a stage "succeeds" while a layer is

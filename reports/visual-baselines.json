@@ -1,0 +1,80 @@
+{
+  "characters": {
+    "knight_operator": {
+      "k2d_sha": "89d993d55d",
+      "source_sha": "5db945807f",
+      "iou": 0.9851,
+      "regions": {
+        "face": {
+          "coverage": 0.9905,
+          "mae": 6.46
+        },
+        "torso": {
+          "coverage": 0.9898,
+          "mae": 3.86
+        },
+        "legs": {
+          "coverage": 0.9784,
+          "mae": 3.99
+        }
+      }
+    },
+    "knight_operator_v3": {
+      "k2d_sha": "e7716e7ea9",
+      "source_sha": "b2cf7c8bb4",
+      "iou": 0.9901,
+      "regions": {
+        "face": {
+          "coverage": 0.9928,
+          "mae": 5.19
+        },
+        "torso": {
+          "coverage": 0.9932,
+          "mae": 1.95
+        },
+        "legs": {
+          "coverage": 0.9878,
+          "mae": 2.11
+        }
+      }
+    },
+    "knight_operator_v4": {
+      "k2d_sha": "4f0d4ad12d",
+      "source_sha": "5c40953b8c",
+      "iou": 0.8274,
+      "regions": {
+        "face": {
+          "coverage": 0.9612,
+          "mae": 6.92
+        },
+        "torso": {
+          "coverage": 0.8976,
+          "mae": 8.05
+        },
+        "legs": {
+          "coverage": 0.8776,
+          "mae": 4.18
+        }
+      }
+    },
+    "knight_operator_v5": {
+      "k2d_sha": "0d39b21fca",
+      "source_sha": "c875e01168",
+      "iou": 0.9686,
+      "regions": {
+        "face": {
+          "coverage": 0.9677,
+          "mae": 15.31
+        },
+        "torso": {
+          "coverage": 0.9833,
+          "mae": 1.84
+        },
+        "legs": {
+          "coverage": 0.9988,
+          "mae": 0.79
+        }
+      }
+    }
+  }
+}
