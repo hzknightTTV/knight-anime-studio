@@ -105,8 +105,8 @@ SDXL Base+Refiner black output was root-caused to the checkpoint VAE; use
 | Service | Endpoint | Persistence |
 |---|---|---|
 | ComfyUI | http://127.0.0.1:8188 | detached process (survives session) |
-| InvokeAI | http://127.0.0.1:9090 | Windows scheduled task `KnightInvokeAI` |
-| Workspace API | http://127.0.0.1:8801 | Windows scheduled task `KnightWorkspace` |
+| InvokeAI | http://127.0.0.1:9090 | detached process (session-independent; scheduled-task creation was access-denied here) |
+| Workspace API | http://127.0.0.1:8801 | detached process (session-independent) |
 | Forge stage | http://127.0.0.1:8798/stage/ | pre-existing persistent server |
 | HYDRA media | http://127.0.0.1:8099 | owned by HYDRA session |
 
