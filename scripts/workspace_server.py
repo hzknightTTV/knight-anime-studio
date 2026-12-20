@@ -1,0 +1,426 @@
+"""Interactive production workspace server for KNIGHT Anime Studio.
+
+Serves the generated review workspaces and exposes the real actions an
+artist or an agent needs while polishing a character:
+
+  status      editors, latest polish metrics, speech verification, jobs
+  versions    every k2d backup and manifest history entry, newest first
+  rollback    restore a version (current bundle is backed up first)
+  open        open a component in Krita, or upload it to InvokeAI
+  regenerate  run hair/component polishing as a background job
+  approve     promote a gated staged bundle through the same gate as the CLI
+  recipes     reproducible recipes written by every action
+  jobs        background job status and log path
+
+It is deliberately a thin control surface over the existing CLIs
+(``hair_polish.py``, ``component_polish.py``, ``studio.py``, ``editors.py``);
+no polishing logic is duplicated here.  Bound to 127.0.0.1 only.
+
+Usage:
+  python scripts/workspace_server.py --port 8801
+  (then open outputs/studio/<id>/sheets/index.html and use the Polish tab)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import threading
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+SCRIPTS = Path(__file__).resolve().parent
+LAB = SCRIPTS.parent
+OUT = LAB / "outputs" / "studio"
+STUDIO = LAB / "studio"
+
+_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+JOBS: dict[str, dict] = {}
+_JOBS_LOCK = threading.Lock()
+
+
+# ---------------------------------------------------------------- workspace
+def char_dir(cid: str, root: Path = OUT) -> Path:
+    if not _ID_RE.match(cid or ""):
+        raise ValueError("invalid character id")
+    d = root / cid
+    if not d.exists():
+        raise FileNotFoundError(f"unknown character {cid}")
+    return d
+
+
+def current_k2d(cid: str, root: Path = OUT) -> Path:
+    return char_dir(cid, root) / f"{cid}.k2d"
+
+
+def _sha10(path: Path) -> str | None:
+    try:
+        import hashlib
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:10]
+    except OSError:
+        return None
+
+
+def version_history(cid: str, root: Path = OUT, studio_root: Path = STUDIO) -> dict:
+    """All recoverable k2d versions plus the manifest's own history."""
+    d = char_dir(cid, root)
+    cur = current_k2d(cid, root)
+    entries = []
+    for p in sorted(d.glob("*.k2d*"), key=lambda q: q.stat().st_mtime, reverse=True):
+        if p == cur or p.suffix == ".json":
+            continue
+        if ".pre_" not in p.name and ".hairpolished" not in p.name:
+            continue
+        stamp = p.name.split(".pre_", 1)[1] if ".pre_" in p.name else "staged"
+        entries.append({"file": p.name, "stamp": stamp, "kind": "backup" if ".pre_" in p.name else "staged",
+                        "bytes": p.stat().st_size, "sha": _sha10(p),
+                        "mtime": time.strftime("%Y-%m-%d %H:%M:%S",
+                                               time.localtime(p.stat().st_mtime))})
+    manifest = {}
+    try:
+        manifest = json.loads((studio_root / cid / "character.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    hist = [h for h in (manifest.get("history") or [])
+            if h.get("stage") in ("hair_polish", "hybrid_bundle_patch", "rollback", "register")]
+    return {"current": {"sha": _sha10(cur) if cur.exists() else None,
+                        "bytes": cur.stat().st_size if cur.exists() else None},
+            "versions": entries, "manifest_history": hist[-20:]}
+
+
+def _record_recipe(cid: str, action: str, params: dict, result: dict,
+                   root: Path = OUT) -> str:
+    d = char_dir(cid, root) / "polish" / "recipes"
+    d.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    doc = {"schema": "knight_polish_recipe/1", "when": time.strftime("%Y-%m-%dT%H:%M:%S"),
+           "action": action, "character": cid, "params": params,
+           "engine": {"hair": "hair-polish-v2-flow-lic",
+                      "component": "component-polish-v1"},
+           "result": result}
+    p = d / f"recipe_{stamp}_{action}.json"
+    p.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
+    return str(p)
+
+
+def recipes(cid: str, root: Path = OUT) -> list[dict]:
+    d = char_dir(cid, root) / "polish" / "recipes"
+    out = []
+    for p in sorted(d.glob("recipe_*.json"), reverse=True) if d.exists() else []:
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+            doc["file"] = p.name
+            out.append(doc)
+        except (OSError, ValueError):
+            continue
+    return out[:30]
+
+
+def rollback(cid: str, version_file: str, root: Path = OUT,
+             studio_root: Path = STUDIO, register: bool = True) -> dict:
+    """Restore a previous k2d.  The current bundle is backed up first."""
+    d = char_dir(cid, root)
+    src = (d / version_file).resolve()
+    if d.resolve() not in src.parents or not src.exists():
+        return {"ok": False, "error": "version not found in this character"}
+    cur = current_k2d(cid, root)
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    safety = cur.with_name(f"{cid}.k2d.pre_rollback_{stamp}")
+    if cur.exists():
+        safety.write_bytes(cur.read_bytes())
+    cur.write_bytes(src.read_bytes())
+    sha = _sha10(cur)
+    try:
+        mp = studio_root / cid / "character.json"
+        m = json.loads(mp.read_text(encoding="utf-8"))
+        m.setdefault("rig", {})["sha256"] = sha
+        m.setdefault("history", []).append(
+            {"stage": "rollback", "when": stamp, "restored": version_file,
+             "safety_backup": safety.name, "sha256": sha})
+        mp.write_text(json.dumps(m, indent=2, ensure_ascii=False), encoding="utf-8")
+        if register:
+            subprocess.run([sys.executable, str(SCRIPTS / "studio.py"), "register", cid],
+                           cwd=str(LAB), capture_output=True, text=True, timeout=600)
+    except (OSError, ValueError) as exc:
+        return {"ok": False, "error": f"restored bundle but manifest update failed: {exc}"}
+    recipe = _record_recipe(cid, "rollback",
+                            {"restored": version_file, "safety_backup": safety.name},
+                            {"sha": sha}, root)
+    return {"ok": True, "restored": version_file, "safety_backup": safety.name,
+            "sha": sha, "recipe": recipe}
+
+
+# ---------------------------------------------------------------- jobs
+def start_job(cid: str, kind: str, params: dict, root: Path = OUT) -> dict:
+    d = char_dir(cid, root)
+    jid = f"{kind}_{time.strftime('%Y%m%d_%H%M%S')}_{int(time.time() * 1000) % 1000}"
+    log_dir = d / "polish" / "jobs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log = log_dir / f"{jid}.log"
+    if kind == "hair":
+        cmd = [sys.executable, str(SCRIPTS / "hair_polish.py"), "--id", cid, "--stage",
+               "--mode", params.get("mode", "full-hybrid"),
+               "--max-side", str(params.get("max_side", 1440))]
+        if params.get("model"):
+            cmd += ["--model", str(params["model"])]
+    elif kind == "component":
+        cmd = [sys.executable, str(SCRIPTS / "component_polish.py"), "--id", cid, "--stage"]
+        if params.get("layer"):
+            cmd += ["--layer", str(params["layer"])]
+        if params.get("diffusion"):
+            cmd += ["--diffusion"]
+    elif kind == "approve":
+        staged = params.get("staged")
+        if not staged:
+            return {"ok": False, "error": "approve needs a staged bundle"}
+        cmd = [sys.executable, str(SCRIPTS / "hair_polish.py"), "--id", cid, "--apply",
+               "--reuse-staged", str(staged)]
+    else:
+        return {"ok": False, "error": f"unknown job kind {kind}"}
+    f = open(log, "wb")
+    proc = subprocess.Popen(cmd, cwd=str(LAB), stdout=f, stderr=subprocess.STDOUT,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    job = {"id": jid, "kind": kind, "cid": cid, "pid": proc.pid, "cmd": cmd,
+           "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "status": "running",
+           "log": str(log), "params": params}
+    with _JOBS_LOCK:
+        JOBS[jid] = job
+    threading.Thread(target=_watch_job, args=(jid, proc), daemon=True).start()
+    return {"ok": True, **job}
+
+
+def _watch_job(jid: str, proc: subprocess.Popen) -> None:
+    rc = proc.wait()
+    with _JOBS_LOCK:
+        if jid in JOBS:
+            JOBS[jid].update({"status": "done" if rc == 0 else "failed",
+                              "returncode": rc,
+                              "finished": time.strftime("%Y-%m-%dT%H:%M:%S")})
+
+
+def jobs(cid: str | None = None) -> list[dict]:
+    with _JOBS_LOCK:
+        rows = list(JOBS.values())
+    return [j for j in rows if cid is None or j["cid"] == cid][::-1][:20]
+
+
+# ---------------------------------------------------------------- status
+def _latest_report(cid: str, pattern: str, root: Path = OUT) -> dict | None:
+    d = char_dir(cid, root)
+    files = sorted((d / "hair_polish").glob(pattern)) if (d / "hair_polish").exists() else []
+    if not files:
+        return None
+    try:
+        doc = json.loads(files[-1].read_text(encoding="utf-8"))
+        doc["_file"] = files[-1].name
+        return doc
+    except (OSError, ValueError):
+        return None
+
+
+def workspace_status(cid: str, root: Path = OUT) -> dict:
+    import editors
+    d = char_dir(cid, root)
+    hair = _latest_report(cid, "hair_polish_*.json", root) or {}
+    speech_p = d / "speech" / "verify.json"
+    speech = json.loads(speech_p.read_text(encoding="utf-8")) if speech_p.exists() else None
+    bench = sorted((d / "polish_bench").glob("*/bench.json")) if (d / "polish_bench").exists() else []
+    return {
+        "id": cid, "editors": editors.editors_status(),
+        "hair_report": {
+            "file": hair.get("_file"), "kept": hair.get("kept"),
+            "applied": hair.get("applied"), "mode": hair.get("requested_mode"),
+            "model": hair.get("model"),
+            "before_bundle": hair.get("before_bundle"),
+            "after_bundle": hair.get("after_bundle"),
+            "face_identity": hair.get("face_identity"),
+            "consistency": hair.get("consistency"),
+            "quality": hair.get("quality") or {},
+        } if hair else None,
+        "speech": speech and {"pass": speech.get("aperture", {}).get("pass"),
+                              "flags": speech.get("aperture", {}).get("flags"),
+                              "visemes": speech.get("viseme_matrix")},
+        "bench": json.loads(bench[-1].read_text(encoding="utf-8")) if bench else None,
+        "versions": version_history(cid, root),
+        "recipes": recipes(cid, root),
+        "jobs": jobs(cid),
+        "servers": {"comfyui": "127.0.0.1:8188", "invokeai": "127.0.0.1:9090",
+                    "stage": "127.0.0.1:8798"},
+    }
+
+
+# ---------------------------------------------------------------- actions
+def open_asset(cid: str, editor: str, file: str = "", root: Path = OUT) -> dict:
+    import editors
+    d = char_dir(cid, root)
+    if not file:
+        # default: the character's layered PSD if it exists, else its art
+        cands = [d / "full" / f"{cid}.psd", d / "art.png", d / "rgba.png"]
+        p = next((c for c in cands if c.exists()), None)
+    else:
+        p = (d / file).resolve()
+        if d.resolve() not in p.parents:
+            return {"ok": False, "error": "file must be inside the character folder"}
+    if p is None or not Path(p).exists():
+        return {"ok": False, "error": "no asset to open"}
+    if editor == "krita":
+        res = editors.launch_krita(p)
+    elif editor == "invokeai":
+        res = editors.upload_to_invokeai(p)
+    else:
+        return {"ok": False, "error": f"unknown editor {editor}"}
+    if res.get("ok"):
+        res["recipe"] = _record_recipe(cid, f"open_{editor}", {"file": str(p)},
+                                       {"ok": True}, root)
+    return res
+
+
+def approve(cid: str, staged: str, root: Path = OUT) -> dict:
+    d = char_dir(cid, root)
+    p = (d / staged).resolve()
+    if d.resolve() not in p.parents or not p.exists():
+        return {"ok": False, "error": "staged bundle not found"}
+    res = start_job(cid, "approve", {"staged": str(p)}, root)
+    if res.get("ok"):
+        res["recipe"] = _record_recipe(cid, "approve", {"staged": staged}, {"job": res["id"]}, root)
+    return res
+
+
+# ---------------------------------------------------------------- HTTP
+class Handler(BaseHTTPRequestHandler):
+    root: Path = OUT
+
+    def _cors(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "*")
+
+    def _json(self, code: int, doc) -> None:
+        data = json.dumps(doc, ensure_ascii=False, default=str).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _file(self, path: Path) -> None:
+        try:
+            data = path.read_bytes()
+        except OSError:
+            return self._json(404, {"ok": False, "error": "not found"})
+        self.send_response(200)
+        ctype = {".html": "text/html", ".json": "application/json", ".png": "image/png",
+                 ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".css": "text/css",
+                 ".js": "text/javascript", ".md": "text/markdown"}.get(
+                     path.suffix.lower(), "application/octet-stream")
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _body(self) -> dict:
+        n = int(self.headers.get("Content-Length") or 0)
+        if not n:
+            return {}
+        try:
+            return json.loads(self.rfile.read(n).decode("utf-8"))
+        except ValueError:
+            return {}
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._cors()
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        cid = (q.get("id") or [""])[0]
+        try:
+            if u.path in ("/", "/index.html"):
+                return self._json(200, {"ok": True, "service": "knight-anime-workspace",
+                                        "api": "/api/status?id=<character>"})
+            if u.path == "/api/status":
+                return self._json(200, workspace_status(cid, self.root))
+            if u.path == "/api/versions":
+                return self._json(200, version_history(cid, self.root))
+            if u.path == "/api/recipes":
+                return self._json(200, recipes(cid, self.root))
+            if u.path == "/api/jobs":
+                return self._json(200, jobs(cid or None))
+            if u.path.startswith("/workspace/"):
+                cid2 = u.path[len("/workspace/"):].strip("/")
+                return self._file(char_dir(cid2, self.root) / "sheets" / "index.html")
+            if u.path.startswith("/files/"):
+                rel = u.path[len("/files/"):]
+                parts = rel.split("/", 1)
+                if len(parts) != 2 or not _ID_RE.match(parts[0]):
+                    return self._json(400, {"ok": False, "error": "bad path"})
+                d = char_dir(parts[0], self.root).resolve()
+                p = (d / parts[1]).resolve()
+                if d not in p.parents:
+                    return self._json(403, {"ok": False, "error": "outside character"})
+                return self._file(p)
+            return self._json(404, {"ok": False, "error": "unknown path"})
+        except FileNotFoundError as exc:
+            return self._json(404, {"ok": False, "error": str(exc)})
+        except Exception as exc:
+            return self._json(500, {"ok": False, "error": str(exc),
+                                    "trace": traceback.format_exc()[-800:]})
+
+    def do_POST(self) -> None:
+        u = urlparse(self.path)
+        body = self._body()
+        cid = body.get("id", "")
+        try:
+            if u.path == "/api/open":
+                return self._json(200, open_asset(cid, body.get("editor", "krita"),
+                                                  body.get("file", ""), self.root))
+            if u.path == "/api/rollback":
+                return self._json(200, rollback(cid, body.get("version", ""), self.root))
+            if u.path == "/api/regenerate":
+                res = start_job(cid, body.get("kind", "hair"), body, self.root)
+                if res.get("ok"):
+                    res["recipe"] = _record_recipe(cid, "regenerate", body,
+                                                   {"job": res["id"]}, self.root)
+                return self._json(200, res)
+            if u.path == "/api/approve":
+                return self._json(200, approve(cid, body.get("staged", ""), self.root))
+            return self._json(404, {"ok": False, "error": "unknown path"})
+        except FileNotFoundError as exc:
+            return self._json(404, {"ok": False, "error": str(exc)})
+        except Exception as exc:
+            return self._json(500, {"ok": False, "error": str(exc),
+                                    "trace": traceback.format_exc()[-800:]})
+
+    def log_message(self, fmt: str, *args) -> None:
+        pass
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", type=int, default=8801)
+    ap.add_argument("--out-root", default=str(OUT))
+    a = ap.parse_args()
+    Handler.root = Path(a.out_root)
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    print(f"[workspace] http://127.0.0.1:{a.port} -> {Handler.root}", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

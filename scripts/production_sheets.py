@@ -37,7 +37,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 SCRIPTS = Path(__file__).resolve().parent
 LAB = SCRIPTS.parent
@@ -61,29 +61,95 @@ def fit(im: Image.Image, w: int, h: int) -> Image.Image:
     return im
 
 
-def tile_sheet(entries, cols=4, tile=300, label_h=22, bg=(24, 24, 28, 255)):
-    """entries: [(label, PIL image)] -> labelled contact sheet."""
+_FONT_CANDIDATES = [
+    Path(r"C:\Windows\Fonts\YuGothR.ttc"),
+    Path(r"C:\Windows\Fonts\meiryo.ttc"),
+    Path(r"C:\Windows\Fonts\msgothic.ttc"),
+    Path(r"C:\Windows\Fonts\segoeui.ttf"),
+]
+
+
+def label_font(size: int = 14):
+    """A font that can render the Japanese layer names (PIL's default cannot)."""
+    for p in _FONT_CANDIDATES:
+        if p.exists():
+            try:
+                return ImageFont.truetype(str(p), size)
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+def _wrap(text: str, font, max_width: int) -> list[str]:
+    words = str(text).split(" ")
+    lines, cur = [], ""
+    for w in words:
+        trial = (cur + " " + w).strip()
+        if font.getlength(trial) <= max_width or not cur:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    # hard-break very long single tokens (paths)
+    out = []
+    for ln in lines:
+        while font.getlength(ln) > max_width and len(ln) > 4:
+            cut = max(4, int(len(ln) * max_width / max(1, font.getlength(ln))))
+            out.append(ln[:cut])
+            ln = ln[cut:]
+        out.append(ln)
+    return out[:3]
+
+
+def tile_sheet(entries, cols=4, tile=300, label_h=40, bg=(24, 24, 28, 255)):
+    """entries: [(label, PIL image[, meta])] -> labelled contact sheet.
+
+    Labels use a CJK-capable font and wrap; ``meta`` may carry
+    ``{"hidden": True}`` to mark layers that are not part of the final
+    appearance (internal atlases) with a dimmed image and a badge.
+    """
     if not entries:
         return None
-    rows = (len(entries) + cols - 1) // cols
+    norm = []
+    for e in entries:
+        label, im = e[0], e[1]
+        meta = e[2] if len(e) > 2 else {}
+        norm.append((label, im, meta))
+    rows = (len(norm) + cols - 1) // cols
     sheet = Image.new("RGBA", (cols * (tile + 8) + 8, rows * (tile + label_h + 8) + 8), bg)
     draw = ImageDraw.Draw(sheet)
-    for i, (label, im) in enumerate(entries):
+    font = label_font(14)
+    badge_font = label_font(11)
+    for i, (label, im, meta) in enumerate(norm):
         im = fit(im, tile, tile)
-        x = 8 + (i % cols) * (tile + 8) + (tile - im.width) // 2
-        y = 8 + (i // cols) * (tile + label_h + 8) + (tile - im.height) // 2
+        cell_x = 8 + (i % cols) * (tile + 8)
+        cell_y = 8 + (i // cols) * (tile + label_h + 8)
+        x = cell_x + (tile - im.width) // 2
+        y = cell_y + (tile - im.height) // 2
         checker = Image.new("RGBA", (tile, tile), (0, 0, 0, 0))
         cd = ImageDraw.Draw(checker)
         for yy in range(0, tile, 16):
             for xx in range(0, tile, 16):
                 if (xx // 16 + yy // 16) % 2 == 0:
                     cd.rectangle([xx, yy, xx + 15, yy + 15], fill=(36, 36, 40, 255))
-        sheet.alpha_composite(checker, (8 + (i % cols) * (tile + 8),
-                                        8 + (i // cols) * (tile + label_h + 8)))
+        sheet.alpha_composite(checker, (cell_x, cell_y))
+        if meta.get("hidden"):
+            im = im.copy()
+            px = np.asarray(im).astype(np.float32)
+            px[..., 3] *= 0.35
+            im = Image.fromarray(px.astype(np.uint8))
         sheet.alpha_composite(im, (x, y))
-        draw.text((8 + (i % cols) * (tile + 8) + 4,
-                   8 + (i // cols) * (tile + label_h + 8) + tile + 4),
-                  label[:52], fill=(225, 225, 232, 255))
+        if meta.get("hidden"):
+            draw.rectangle([cell_x, cell_y, cell_x + tile - 1, cell_y + tile - 1],
+                           outline=(120, 90, 90, 255))
+            draw.text((cell_x + 6, cell_y + 6), "HIDDEN / INTERNAL", font=badge_font,
+                      fill=(255, 120, 120, 255))
+        ty = cell_y + tile + 4
+        for ln in _wrap(label, font, tile):
+            draw.text((cell_x + 4, ty), ln, font=font, fill=(225, 225, 232, 255))
+            ty += 16
     return sheet
 
 
@@ -203,7 +269,7 @@ def collect(cid: str) -> dict:
                     "reconstruction.png", "src_img.png", "src_head.png"):
                 continue
             comp_entries.append((f"{label}: {p.stem}", Image.open(p).convert("RGBA")))
-    doc["sheets"]["components"] = save(tile_sheet(comp_entries, cols=5, tile=240),
+    doc["sheets"]["components"] = save(tile_sheet(comp_entries, cols=4, tile=280),
                                       sheets / "components.png")
 
     # ---- facial sheet (close-ups)
@@ -220,11 +286,15 @@ def collect(cid: str) -> dict:
         face_tiles.append(("render face", Image.fromarray(rend).crop(box)))
     face_tiles.append(("source face", Image.fromarray(src).resize((W, H)).crop(box)))
     for L in (model or {}).get("layers", []):
-        if L.get("name") in ("輪郭ベース", "頬", "鼻", "白目R", "白目L", "瞳ベースR", "瞳ベースL",
-                             "上まつ毛R", "上まつ毛L", "下まつ毛R", "下まつ毛L", "眉R", "眉L", "口P2L_0"):
+        if (L.get("name") in ("輪郭ベース", "頬", "鼻", "白目R", "白目L", "瞳ベースR", "瞳ベースL",
+                             "上まつ毛R", "上まつ毛L", "下まつ毛R", "下まつ毛L", "眉R", "眉L", "口P2L_0")
+                or "P2L" in (L.get("name") or "")):
             try:
                 tex = Image.open(io.BytesIO(payload[L["off"]:L["off"] + L["len"]])).convert("RGBA")
-                face_tiles.append((L["name"], tex))
+                label = str(L["name"])
+                if "P2L" in label:
+                    label += " (mouth atlas)"
+                face_tiles.append((label, tex, {"hidden": bool(L.get("hidden"))}))
             except Exception:
                 pass
     doc["sheets"]["facial"] = save(tile_sheet(face_tiles, cols=4, tile=300),
@@ -236,7 +306,8 @@ def collect(cid: str) -> dict:
         if L.get("name") in ("後頭部", "後髪右束", "後髪左束", "前髪"):
             try:
                 tex = Image.open(io.BytesIO(payload[L["off"]:L["off"] + L["len"]])).convert("RGBA")
-                hair_entries.append((f"bundle: {L['name']}", tex))
+                hair_entries.append((f"bundle: {L['name']}", tex,
+                                     {"hidden": bool(L.get("hidden"))}))
             except Exception:
                 pass
     for label in ("full", "head"):
@@ -404,7 +475,7 @@ button.chip.on{background:var(--acc);border-color:var(--acc)}
 <main id="main"></main>
 <script>
 const D = __DATA__;
-const TABS = [["overview","Overview"],["master","Master"],["components","Components"],["facial","Facial"],["hair","Hair"],["rig","Rig"],["defects","Defects"],["hybrid","Evolution"],["motion","Motion"],["cinematic","Cinematic"],["performance","Performance"]];
+const TABS = [["overview","Overview"],["master","Master"],["components","Components"],["facial","Facial"],["hair","Hair"],["rig","Rig"],["defects","Defects"],["hybrid","Evolution"],["polish","Polish"],["motion","Motion"],["cinematic","Cinematic"],["performance","Performance"]];
 let sheetCache = {};
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function img(src, cls){return src?`<img class="${cls||''}" src="${src}">`:`<div style="color:#666;padding:30px;text-align:center">no image</div>`;}
@@ -510,7 +581,11 @@ comp.querySelector("#reset").onclick=()=>{on=new Set(layers.map(l=>l.idx)); ll.q
 function sheetPanel(id, title, key, extra=""){
   panel(id, `<h2>${title}</h2>${img(D.sheets[key],"sheetimg")}${extra}`);
 }
-sheetPanel("facial","facial detail, expressions and visemes","facial");
+sheetPanel("facial","facial detail, expressions and visemes","facial",
+  `<p style="color:var(--dim)">Mouth <code>P2L_*</code> entries are internal rig atlases: they are packed in
+   atlas space and mapped by the mouth mesh, so a raw texture can look vertically stretched without the
+   rendered mouth being stretched. <b>HIDDEN / INTERNAL</b> entries are not part of the final appearance.
+   The live mouth (closed / open) was verified on the stage.</p>`);
 sheetPanel("hair","hair separation, hidden-region reconstruction, textures","hair");
 sheetPanel("rig","rig - layer boxes, waist split, pivots and limits","rig",
   `<p style="color:var(--dim)">cyan: bundle layer boxes and names. magenta: waistY split line. Hidden layers are skipped.</p>`);
@@ -571,6 +646,124 @@ const perf = D.performance || {};
 panel("performance", `<h2>performance</h2>
   <table>${Object.entries(perf).map(([k,v])=>`<tr><th>${esc(k)}</th><td>${v && typeof v==="object"?`<table>${Object.entries(v).map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(typeof b==="object"?JSON.stringify(b):b)}</td></tr>`).join("")}</table>`:esc(v)}</td></tr>`).join("")}</table>
   ${img(D.sheets.performance,"sheetimg")}`);
+
+// ---------- polish workspace (served by scripts/workspace_server.py :8801) ----------
+const API = location.protocol === "http:" ? "" : "http://127.0.0.1:8801";
+const POLISH_FILES = ["rgba.png", "full/back hair.png", "full/front hair.png",
+  "full/face.png", "full/mouth.png", "full/topwear.png", "head/face.png"];
+let P = null;
+panel("polish", `<h2>AI-assisted polishing workspace</h2>
+  <div class="toolbar"><button class="chip" id="p-refresh">refresh</button>
+  <span class="badge" id="p-state">workspace server ?</span>
+  <a class="badge" href="${API}" target="_blank">server</a></div>
+  <div class="kpi" id="p-kpi"></div>
+  <h2 style="margin-top:14px">hair components - measured quality</h2>
+  <table id="p-quality"><tr><td style="color:var(--dim)">run the workspace server to load</td></tr></table>
+  <h2 style="margin-top:14px">editors and actions</h2>
+  <div class="toolbar">
+    <select id="p-file">${POLISH_FILES.map(f=>`<option>${f}</option>`).join("")}</select>
+    <button class="chip" id="p-krita">open in Krita</button>
+    <button class="chip" id="p-invoke">send to InvokeAI</button>
+    <button class="chip" id="p-regen">regenerate hair (full-hybrid)</button>
+    <button class="chip" id="p-approve">approve staged bundle</button>
+  </div>
+  <div id="p-action" style="color:var(--dim);margin:8px 0"></div>
+  <h2 style="margin-top:14px">speech verification</h2><table id="p-speech"></table>
+  <h2 style="margin-top:14px">version history - rollback is non-destructive</h2><table id="p-versions"></table>
+  <h2 style="margin-top:14px">reproducible recipes</h2><table id="p-recipes"></table>
+  <h2 style="margin-top:14px">background jobs</h2><table id="p-jobs"></table>`);
+async function pfetch(path, body){
+  const opt = body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {};
+  const r = await fetch(API + path, opt);
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  return await r.json();
+}
+function pAction(msg){ const el=document.getElementById("p-action"); if(el) el.textContent=msg; }
+async function refreshPolish(){
+  const st = document.getElementById("p-state");
+  try {
+    P = await pfetch("/api/status?id=" + encodeURIComponent(D.id));
+    st.textContent = "workspace server connected"; st.className = "badge good";
+  } catch(e) {
+    st.textContent = "workspace server offline - start scripts/workspace_server.py --port 8801";
+    st.className = "badge bad"; return;
+  }
+  const hr = P.hair_report || {};
+  const bb = hr.before_bundle || {}, ab = hr.after_bundle || {};
+  const idn = hr.face_identity || {};
+  const pw = hr.consistency?.pairwise_w1 || {};
+  const maxW1 = Object.values(pw).length ? Math.max(...Object.values(pw)) : "-";
+  document.getElementById("p-kpi").innerHTML = `
+    <div><b class="${ab.iou>=0.975?'good':'bad'}">${ab.iou??"-"}</b><span>bundle IoU</span></div>
+    <div><b class="${(ab.regions?.face?.mae??99)<=8.82?'good':'bad'}">${ab.regions?.face?.mae??"-"}</b><span>face band MAE (hair included)</span></div>
+    <div><b class="good">${idn.mean_diff??"-"}</b><span>face identity diff (skin)</span></div>
+    <div><b class="${maxW1!=="-"&&maxW1<=5?'good':'warn'}">${maxW1}</b><span>max pairwise material W1</span></div>
+    <div><b class="${hr.kept?'good':'warn'}">${hr.kept?"gated":"not gated"}</b><span>promotion gate</span></div>
+    <div><b>${hr.model??"-"}</b><span>diffusion preset</span></div>`;
+  const q = hr.quality || {};
+  const qrows = Object.entries(q).map(([n,v])=>`<tr><td>${esc(n)}</td>
+    <td>${esc(v.before?.detail_defect)} -> <b class="good">${esc(v.after?.detail_defect)}</b></td>
+    <td>${esc(v.before?.flat_frac_defect)} -> <b class="good">${esc(v.after?.flat_frac_defect)}</b></td>
+    <td>${esc(v.before?.material_w1)} -> <b class="good">${esc(v.after?.material_w1)}</b></td></tr>`);
+  document.getElementById("p-quality").innerHTML = qrows.length
+    ? `<tr><th>component</th><th>detail</th><th>flat fraction</th><th>material W1</th></tr>` + qrows.join("")
+    : `<tr><td style="color:var(--dim)">no hair polish report yet</td></tr>`;
+  const sp = P.speech || {};
+  document.getElementById("p-speech").innerHTML = sp.pass===undefined
+    ? `<tr><td style="color:var(--dim)">no speech verification yet (python scripts/speech_verify.py --id ${esc(D.id)} --write)</td></tr>`
+    : `<tr><th>pass</th><th>flags</th><th>visemes</th></tr><tr><td class="${sp.pass?'good':'bad'}">${sp.pass}</td>
+       <td>${esc((sp.flags||[]).join(", ")||"none")}</td>
+       <td>${esc((sp.visemes||[]).map(v=>v.viseme+":"+v.active_frames).join("  "))}</td></tr>`;
+  const versions = P.versions?.versions || [];
+  document.getElementById("p-versions").innerHTML = versions.length
+    ? `<tr><th>when</th><th>kind</th><th>sha</th><th>file</th><th></th></tr>` + versions.map(v=>`<tr>
+        <td>${esc(v.mtime)}</td><td>${esc(v.kind)}</td><td><code>${esc(v.sha)}</code></td>
+        <td>${esc(v.file)}</td><td><button class="chip" data-rb="${esc(v.file)}">rollback</button></td></tr>`).join("")
+    : `<tr><td style="color:var(--dim)">no versions</td></tr>`;
+  document.querySelectorAll("#p-versions button[data-rb]").forEach(b=>b.onclick=async()=>{
+    pAction("rolling back " + b.dataset.rb + " ...");
+    const r = await pfetch("/api/rollback", {id:D.id, version:b.dataset.rb});
+    pAction(r.ok ? "restored " + r.restored + " (safety backup " + r.safety_backup + ")" : "rollback failed: " + r.error);
+    refreshPolish();
+  });
+  const recs = P.recipes || [];
+  document.getElementById("p-recipes").innerHTML = recs.length
+    ? `<tr><th>when</th><th>action</th><th>params</th></tr>` + recs.slice(0,10).map(r=>`<tr>
+        <td>${esc(r.when)}</td><td>${esc(r.action)}</td><td><code>${esc(JSON.stringify(r.params).slice(0,160))}</code></td></tr>`).join("")
+    : `<tr><td style="color:var(--dim)">no recipes yet</td></tr>`;
+  const jobs_ = P.jobs || [];
+  document.getElementById("p-jobs").innerHTML = jobs_.length
+    ? `<tr><th>id</th><th>kind</th><th>status</th><th>log</th></tr>` + jobs_.map(j=>`<tr><td>${esc(j.id)}</td>
+        <td>${esc(j.kind)}</td><td class="${j.status==='done'?'good':j.status==='failed'?'bad':''}">${esc(j.status)}</td>
+        <td><code>${esc(j.log)}</code></td></tr>`).join("")
+    : `<tr><td style="color:var(--dim)">no jobs</td></tr>`;
+}
+document.getElementById("p-refresh").onclick = refreshPolish;
+document.getElementById("p-krita").onclick = async()=>{
+  pAction("opening in Krita ...");
+  const r = await pfetch("/api/open", {id:D.id, editor:"krita", file:document.getElementById("p-file").value});
+  pAction(r.ok ? "Krita opened " + r.file + " (pid " + r.pid + ")" : "Krita: " + r.error);
+};
+document.getElementById("p-invoke").onclick = async()=>{
+  pAction("sending to InvokeAI ...");
+  const r = await pfetch("/api/open", {id:D.id, editor:"invokeai", file:document.getElementById("p-file").value});
+  pAction(r.ok ? "InvokeAI: " + r.image_name + " on board " + r.board_id : "InvokeAI: " + r.error);
+};
+document.getElementById("p-regen").onclick = async()=>{
+  pAction("starting hair regeneration ...");
+  const r = await pfetch("/api/regenerate", {id:D.id, kind:"hair", mode:"full-hybrid", max_side:1440});
+  pAction(r.ok ? "job " + r.id + " running (log " + r.log + ")" : "regenerate: " + r.error);
+  refreshPolish();
+};
+document.getElementById("p-approve").onclick = async()=>{
+  const staged = (P?.versions?.versions || []).find(v=>v.kind==="staged");
+  if(!staged) return pAction("no staged bundle to approve");
+  pAction("approving " + staged.file + " ...");
+  const r = await pfetch("/api/approve", {id:D.id, staged:staged.file});
+  pAction(r.ok ? "approval job " + r.id + " started" : "approve: " + r.error);
+  refreshPolish();
+};
+refreshPolish();
 
 show("overview");
 </script></body></html>"""

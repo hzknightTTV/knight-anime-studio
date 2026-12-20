@@ -511,13 +511,13 @@ def pick_winner(scored: dict) -> tuple:
                  or base.get("solidity", 255) < 180
                  or (base.get("mae") or 0) > 12
                  or base.get("coverage", 1.0) < 0.85)
-    safe = [t for t in SAFE_TECHNIQUES if t in scored]
+    safe = [t for t in scored if t in SAFE_TECHNIQUES or t.startswith("polish-")]
     winner = max(safe, key=lambda t: sc(t)) if safe else "as-is"
     # recolor/alpha-fix must beat as-is by a hair to churn a file at all
     if winner != "as-is" and sc(winner) < sc("as-is") + 0.005:
         winner = "as-is"
     for tech, s in scored.items():
-        if tech in SAFE_TECHNIQUES or s.get("visible_px", 0) < 50:
+        if tech in SAFE_TECHNIQUES or tech.startswith("polish-") or s.get("visible_px", 0) < 50:
             continue
         margin = 0.03 if tech.startswith("alonso-legacy") else 0.08
         if tech in RESCUE_TECHNIQUES and not defective:
@@ -528,7 +528,7 @@ def pick_winner(scored: dict) -> tuple:
 
 
 def build_candidates(cid: str, extra_chars: list[str], gpu_refine: bool,
-                     provider: str) -> dict:
+                     provider: str, polish: bool = False) -> dict:
     """Score every component; return {label/name: {winner, candidates, ...}}."""
     char = OUT / cid
     source = load_rgba(char / "rgba.png")
@@ -575,6 +575,15 @@ def build_candidates(cid: str, extra_chars: list[str], gpu_refine: bool,
                 oc = tech_occlusion_recolor(base, src_l, occ)
                 if not np.array_equal(oc, base):
                     cands["occlusion-recolor"] = oc
+            if polish:
+                try:
+                    from component_polish import polish_component
+                    po, prep = polish_component(base, name, source=src_l,
+                                                occluders=occ if occ.any() else None)
+                    if prep.get("improved") and not np.array_equal(po, base):
+                        cands["polish-" + prep["profile"]] = po
+                except Exception as exc:  # a failing polish must never kill the engine
+                    print(f"[hybrid] polish unavailable for {name}: {exc}", flush=True)
             valid = ~dilate(occ, 2).astype(bool) if occ.any() else None
             gf = gap_fill_candidate(base, src_l, unc, name)
             if gf is not None:
@@ -1155,6 +1164,8 @@ def main() -> int:
     ap.add_argument("--candidate-char", action="append", default=[],
                     help="extra character id whose layers (e.g. an ALONSO legacy clone) join candidacy")
     ap.add_argument("--gpu-refine", action="store_true")
+    ap.add_argument("--polish", action="store_true",
+                    help="add local component-polish candidates")
     ap.add_argument("--provider", default="mock", choices=["mock", "alonso", "comfyui"])
     ap.add_argument("--out-dir", default="")
     ap.add_argument("--json", action="store_true")
@@ -1186,6 +1197,7 @@ def main() -> int:
                 inputs[f"cand:{xc}/{p.name}"] = p
     key = ac.cache_key(inputs, {"stage": "hybrid", "engine": ENGINE_VERSION,
                                 "gpu_refine": bool(a.gpu_refine), "provider": a.provider,
+                                "polish": bool(a.polish),
                                 "candidates": a.candidate_char})
     cache_hit = False
     winners = None
@@ -1207,7 +1219,8 @@ def main() -> int:
             print(f"[hybrid] cache hit {key[:12]} - reusing scored assembly", flush=True)
 
     if winners is None:
-        winners = build_candidates(cid, a.candidate_char, a.gpu_refine, a.provider)
+        winners = build_candidates(cid, a.candidate_char, a.gpu_refine, a.provider,
+                                   polish=a.polish)
 
     changed = {k: v for k, v in winners.items() if v["winner"] != "as-is"}
     print(f"[hybrid] {cid}: {len(winners)} components scored, "
