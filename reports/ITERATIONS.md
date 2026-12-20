@@ -3,6 +3,69 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Facial reconstruction and Celeste benchmark (2026-12-20)
+
+- `口P2L_0` vertical stretching investigated: it is an internal mouth atlas
+  (`hidden: true`) still sampled by the `p2lMouth` meshes - intentional rig
+  data, not a decomposition defect. The review sheet was misleading (raw atlas,
+  no mesh context, tofu labels).
+- `scripts/mouth_interior.py` (mesh-aware): decodes the mesh UV/rest geometry,
+  inverse-maps sampled texels and repaints a mouth interior only there. Applied
+  to V6: sampled-region detail 5.56 -> 15.88, chroma 11.8 -> 15.4; live stage
+  mouth now shows a warm interior instead of a flat black oval. Bundle backed
+  up (`pre_mouthinterior_*`), registered and synced.
+- Live stage verification at mouth 0 / 0.6 / 1 for V6 and Celeste; Celeste's
+  open mouth shows teeth, tongue and lip rim - the quality bar.
+- Celeste deep-dive (`reports/CELESTE-BENCHMARK.md`): 48 layers vs 31, with
+  painted blink, separate pupil/highlight, under-jaw and accessory physics;
+  `paintedBlink`, `faceOutlineless`, `faceCenterUV` set; browAmp 15 vs 8. The
+  stage engine already supports those semantics; our decomposition does not
+  emit those parts.
+- Review sheets: CJK-capable labels (Yu Gothic), wrapped two-line labels,
+  larger component tiles, hidden/atlas layers dimmed and badged.
+
+
+
+## POLISH - material reconstruction, editors, workspace (2026-12-20)
+
+Project POLISH phase: structure-aware hair/material reconstruction plus real
+editor integration. Living playbook: `reports/HYBRID-ENGINE.md` section 9.
+
+- **Hair engine** (`hair_polish.py`, `polish_core.py`): full/partial modes;
+  multi-scale structure tensor -> harmonic orientation propagation -> LIC
+  multi-octave synthesis -> DreamShaper/Illustrious/SDXL refine -> shared-palette
+  cohesion -> gate. Flagship V6 promoted: back-hair detail 4.0-4.8 -> 10-14,
+  flat fraction 31-43% -> 0-0.3%, material W1 7-8 -> 2-4, bundle IoU .9882
+  unchanged, face skin identity diff 0.002. Backup `pre_hairpolish_*`.
+- **Component engine** (`component_polish.py`): profiles for skin, eyes, mouth,
+  cloth, hair and generic components; local alpha hygiene, edge
+  decontamination, hidden-region fill, flow-guided detail, material match.
+- **Super-resolution** (`super_resolve.py`): tiled, alpha-preserving RealESRGAN
+  via ComfyUI; anime 6B preferred for line-art (4.7 s vs ~38 s generic for one
+  strand); report is honest about classical fallback.
+- **Sequence benchmark** (`polish_bench.py`): DreamShaper+SR measured best on
+  the right strand (detail 14.56, material 2.42, 19.2 s), full procedural+SR
+  14.11/4.39/4.7 s, DreamShaper alone 8.78/2.42/33.5 s, Illustrious alone
+  7.81/2.43/55.8 s. DreamShaper 6-step at 768x1440 = 32.2 s on RX 6700 XT.
+- **Editors**: Krita 5.3.5 installed, AI Diffusion 1.52.1 connected to the
+  studio ComfyUI; InvokeAI 7.0.1 runs as a persistent ROCm server on :9090,
+  with an admin user, a KNIGHT POLISH board and verified uploads.
+- **Workspace** (`workspace_server.py` :8801 + Polish tab): status, versions,
+  rollback, editors, regenerate, approve, recipes, jobs; speech verification and
+  viseme matrix. Tested: status/open actions, rollback with safety backup.
+- **Speech verification** (`speech_verify.py`): V6 aperture peaks 1.0,
+  correlation 0.985 with the strongest vowel, no flags; viseme matrix A/I/U/E/O.
+- **GPU coordination**: HYDRA-compatible leases (`gpu_lease.py`) around
+  ComfyUI jobs; InvokeAI and ComfyUI share the RX 6700 XT and are serialized.
+- **Forge recoverability**: `forge/` tracked overlay (state, patch, 16 archived
+  assets, manifest) + `restore_forge.ps1`; verified by restoring a fresh clone
+  and hash-checking every archived file.
+- Blocked in this session: ALONSO SSH unreachable (RTX 2060/4060 passes),
+  Vercel inference HTTP 402, Krita 6.x not available (plugin 1.52.1 instead of
+  2.0.1), SUPIR/DiffBIR weights not installed.
+
+
+
 ## Final navigation + naming (2026-12-20, end of session)
 
 - V2 check: no usable V2 rig exists (`second_char` was never decomposed,

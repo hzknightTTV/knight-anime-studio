@@ -30,7 +30,7 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\knight_operator_v6.k2d",
-    "sha256": "a3499348b6",
+    "sha256": "7ddfbfe1aa",
     "when": "2026-12-20 02:28:59",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\forge_work\\knight_operator_v6.psd",
     "strict_verify": false,
@@ -61,7 +61,7 @@
   },
   "stage": {
     "registered": true,
-    "when": "2026-12-20 02:30:22"
+    "when": "2026-12-20 06:01:03"
   },
   "history": [
     {
@@ -128,6 +128,52 @@
     {
       "stage": "register",
       "when": "2026-12-20 02:30:22"
+    },
+    {
+      "stage": "hair_polish",
+      "when": "20261220_051740",
+      "patched": [],
+      "mode": "partial",
+      "compare": false,
+      "iou": 0.9882
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-20 05:18:11"
+    },
+    {
+      "stage": "mouth_interior",
+      "when": "20261220_055835",
+      "sha256": "ce34db5ed0",
+      "metrics": {
+        "sampled_texels": 2109,
+        "mae": 16.508,
+        "chroma_before": 11.79,
+        "chroma_after": 15.42,
+        "detail_before": 5.557,
+        "detail_after": 15.881
+      }
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-20 05:58:38"
+    },
+    {
+      "stage": "mouth_interior",
+      "when": "20261220_060102",
+      "sha256": "7ddfbfe1aa",
+      "metrics": {
+        "sampled_texels": 2109,
+        "mae": 11.481,
+        "chroma_before": 15.42,
+        "chroma_after": 17.41,
+        "detail_before": 15.881,
+        "detail_after": 15.49
+      }
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-20 06:01:03"
     }
   ]
 }

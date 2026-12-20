@@ -146,4 +146,120 @@ by a better reviewed candidate.
   only be added where licensing permits (owner's NightCafe archive is eligible).
 - The review workspace could gain a viseme/expression matrix panel from the
   voice track JSON and an inline "regional regenerate" button wired to
-  `studio.py hybrid --apply`.
+  `studio.py hybrid --apply`. **Done:** the Polish tab now talks to
+  `scripts/workspace_server.py` (:8801) and exposes version history, rollback,
+  open-in-Krita/InvokeAI, regenerate, approve, recipes and jobs; the viseme
+  matrix and speech verification are shown from `speech/verify.json`.
+
+## 9. POLISH engine - structure-aware material reconstruction (2026-12-20)
+
+New layer above the hybrid engine: it fixes the *material* of a component
+without re-decomposing the character.
+
+| Tool | Responsibility |
+|---|---|
+| `scripts/polish_core.py` | shared Lab statistics, defect masks, structure tensor, harmonic fields, LIC, tracing, material metrics |
+| `scripts/hair_polish.py` | full/partial hair reconstruction, generative refine, cohesion pass, bundle gate/promotion |
+| `scripts/component_polish.py` | universal per-component polish (skin, eye, mouth, cloth, hair, generic) |
+| `scripts/super_resolve.py` | tiled alpha-preserving Real-ESRGAN through ComfyUI, honest classical fallback |
+| `scripts/polish_bench.py` | processing-sequence matrix with time/detail/material records |
+| `scripts/hair_gen_compare.py` | procedural base vs DreamShaper vs SDXL Base+Refiner at several denoise strengths |
+| `scripts/speech_verify.py` | mouth-aperture numbers, viseme matrix, captured-frame check |
+| `scripts/workspace_server.py` | interactive workspace API (versions, rollback, editors, jobs, recipes) |
+| `scripts/editors.py` | Krita launch / InvokeAI upload bridge |
+| `scripts/gpu_lease.py` | HYDRA-compatible GPU lease client |
+| `scripts/forge_capture.py` | tracked recovery overlay for the gitignored `forge-src/` |
+
+### 9.1 Hair defect classes and their repair
+
+| Defect | Measurement | Repair |
+|---|---|---|
+| Flat reconstructed mass (entire lower half) | local detail 1.5-4 vs intact 15-20; flat fraction 30-45% | full-mode target = whole opaque interior, multi-octave LIC along a harmonic flow field |
+| Randomly oriented strands | structure-tensor coherence; orientation propagated by nearest neighbour produced blocky patches | harmonic double-angle diffusion (coarse-to-fine) instead of nearest propagation |
+| Gray/green contamination from occluders | off-manifold Lab distance; source non-hair under strand alpha | rebuild from hair statistics, never copy the occluder; palette cohesion pass |
+| White patches / excessive highlights | near-white low-chroma blobs inside alpha | contamination mask includes white explicitly; quantile material match to the shared palette |
+| Inconsistent material across components | pairwise Wasserstein distance of Lab distributions | one shared reference (front hair weighted 2x) + per-component quantile match |
+| Artificial transition original/rebuilt | gradient step across the mask border | Laplacian pyramid blend + byte-identical outside the repair |
+
+### 9.2 Flagship V6 results (promoted)
+
+Measured on the three back-hair and one front-hair bundle textures:
+
+| Metric | Before | After |
+|---|---|---|
+| Detail (back hair) | 4.0-4.8 | 10.0-13.9 |
+| Flat fraction | 31-43% | 0.0-0.3% |
+| Material W1 vs shared palette | 7.2-8.3 | 2.1-4.1 |
+| Bundle IoU | .9882 | .9882 |
+| Face identity diff (skin pixels) | - | 0.002 |
+
+The bundle gate accepted it (`kept=True`) and it was promoted in place with a
+`pre_hairpolish_*` backup. The existing face-band MAE rises from 2.18 to 7.21
+because that band contains repainted hair; the rendered face itself is
+pixel-identical (skin-only A/B diff 0.002, p99 0.02). The baseline entry was
+therefore left unchanged pending human review - the floors still pass.
+
+### 9.3 Processing-sequence measurements (right back-hair strand, RX 6700 XT)
+
+| Sequence | Common detail | Material W1 | Time |
+|---|---|---|---|
+| partial procedural | 8.09 | 35.6 | 0.7 s |
+| full procedural | 8.20 | 5.66 | 1.0 s |
+| full procedural + SR (anime 6B) | **14.11** | 4.39 | 4.7 s |
+| DreamShaper XL Lightning (6 steps) | 8.78 | 2.42 | 33.5 s |
+| DreamShaper + SR | **14.56** | **2.42** | 19.2 s |
+| Illustrious XL (24 steps) | 7.81 | 2.43 | 55.8 s |
+
+DreamShaper Lightning is the fast quality model on this GPU; a 6-step pass at
+768x1440 costs ~32 s (the 9.7 s figure was RTX 2060 CUDA). The adaptive engine
+already refuses a diffusion pass that does not beat the procedural+SR result.
+
+### 9.4 Super-resolution
+
+`RealESRGAN_x4plus_anime_6B` restores detail at a fraction of the generic
+`x4plus` cost (4.7 s vs ~38 s for one 354x666 strand) and is preferred for
+anime line-art automatically. Alpha is preserved by premultiplied upscaling and
+recompositing; tiling is seam-free (Hanning overlap). A model is only reported
+as `genuine` when detail actually increases; the classical fallback is labelled.
+
+### 9.5 Gotchas added
+
+- `cv2.inpaint` over a huge region does not continue hair volume - it produced
+  a mid-gray field (L mean 132 vs 23). Harmonic fill seeded from the nearest
+  donor fixed it.
+- Diffusion on a nearly empty mask at extreme aspect can decode black; every
+  diffusion output is now rejected when degenerate or worse than the
+  procedural input, so a failed pass never replaces good art.
+- The face-band MAE is not a face metric. Judge identity on the face layer's
+  skin pixels; the band is dominated by hair.
+- RealESRGAN models must be chosen by material (anime vs generic); the first
+  registered model is not the right default.
+- GPU work takes a HYDRA lease (`%LOCALAPPDATA%/KNIGHT/gpu-leases`); the lease
+  is only valid while its owning PID lives.
+
+## 10. Facial atlases and the Celeste benchmark (2026-12-20)
+
+The mouth is drawn by `p2lMouth` meshes from atlas textures (`口P2L_0..3`).
+The atlas layer entries are `hidden: true`, yet the meshes still sample them -
+so they are internal rig data, not dead layers.  In the review sheet they look
+vertically stretched because they are atlases; the mesh maps a small UV region
+onto the mouth.
+
+- `scripts/mouth_interior.py`: inverse-maps every sampled texel through the
+  mesh's own rest geometry and repaints an anatomical interior only there
+  (cavity depth, teeth band with separations, tongue, gums, gloss). Measured on
+  the sampled region: detail 5.56 -> 15.88, chroma 11.8 -> 15.4. The bundle is
+  patched surgically, backed up, registered and synced.
+- Review sheets now label atlas layers `(mouth atlas)`, dim hidden layers and
+  draw a `HIDDEN / INTERNAL` badge; labels use a CJK-capable font (Yu Gothic)
+  and wrap, and component tiles are larger.
+- Celeste benchmark (`reports/CELESTE-BENCHMARK.md`): 48 layers vs 31, with
+  painted blink (`閉じ目`), separate `瞳孔` and `ハイライト1`, an `顎裏`, and
+  earring pendulum physics. `paintedBlink`, `faceOutlineless` and
+  `faceCenterUV` are set on her model but absent from ours; `browAmp` is 15 vs
+  8. The engine already supports all of these layer semantics - the gap is
+  that our decomposition does not produce those parts.
+- Next facial work: generate/extract pupil, highlight and closed-lid layers,
+  then re-rig; tune stage driver curves (blink anticipation, saccades, jaw and
+  brow coordination); add accessory physics. These are system-level changes,
+  not per-character repairs.
