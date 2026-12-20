@@ -12,6 +12,31 @@ run, not a plan. Keep adding here instead of scattered chat notes.
 - **PSD2Live 4.0.0** installed at `D:\ChatGPT-Work\Tools\psd2live\PSD2Live-headless` (release sha256 verified) and wired into OpenCode as a native MCP server (full profile, 379 tools discovered). On Claymore's PSD it auto-rigged 86 parameters, 28 deformers, 26 physics groups and 5 motions; renders, poses, a committed edit and `moc3`/PNG exports verified. The `p2lrt`/`web` export fails upstream on its own generated `ParamBrowLAngle`. Full record: `reports/PSD2LIVE-EVALUATION.md`.
 - **GPU note**: ALONSO SSH rejected this session's key (auth, not connectivity); connectivity was not modified. ComfyUI ran on the local RX 6700 XT under a `gpu_lease` wrapper, explicitly recorded - not a silent fallback.
 
+## Claymore hair semantic correction + ALONSO recovery (2026-12-20 continuation)
+
+- ALONSO access recovered: canonical `1@100.70.231.35` (the rejected address was
+  HZKNIGHT's own `100.100.107.71`). Existing OpenSSH identity works with
+  `BatchMode=yes`; RTX 2060 12 GB free, RTX 4060 6 GB free, torch 2.8.0+cu128.
+  Recovery notice published on NATS `knight.events.connectivity.alonso.recovered`.
+  Method documented in `reports/ALONSO-ACCESS.md`.
+- Claymore back-head hair reconstruction produced a face-shaped procedural
+  result and DreamShaper painted a face into the hair component. Root cause:
+  the back-head texture contains the face, and donors/targets were not
+  semantically separated.
+- Fixed: skin protection from face/head/neck/ear layers in every hair
+  component; donor/flow/palette from hair-manifold pixels only; detail-
+  preserving synthesis (keep authentic strands, repair only flat/foreign
+  pixels); semantic audit (skin/off-palette fractions) with candidate rejection.
+  Procedural detail on Claymore now 25.4 -> 24.4 rather than 25.4 -> 16.6.
+- Corrected Claymore back-hair promotion: detail 13.1 -> 20.1, 13.7 -> 20.7,
+  19.8 -> 20.5; material W1 16.5 -> 2.0, 16.5 -> 1.9, 23.9 -> 12.0; gate passed.
+- `hair_polish.py --inspect` added and registered as `enhance.hair_inspect`.
+- Live stage verified Claymore at rest and with mouth open + head turn.
+- Remaining: crown duplication/hairline, Forge `hair_white_fringe`/`bust_cups`,
+  auto_qa render-space mismatch, eye/mouth expression depth.
+
+
+
 ## Facial reconstruction and Celeste benchmark (2026-12-20)
 
 - `口P2L_0` vertical stretching investigated: it is an internal mouth atlas

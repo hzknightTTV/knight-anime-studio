@@ -43,15 +43,25 @@ DENOISES = (0.35, 0.5, 0.65)
 def _ref(cid: str) -> hp.HairReference:
     textures = hp._hair_textures(OUT / cid / f"{cid}.k2d")
     ordered = sorted(textures.items(), key=lambda kv: 0 if kv[1][0] == "前髪" else 1)
+    from k2d_bundle import read_bundle
+    _, _, model = read_bundle(OUT / cid / f"{cid}.k2d")
+    canvas = tuple(model.get("size") or [2048, 2048])
+    excludes = [hp.face_skin_mask(cid, (t[2][3], t[2][2]), t[2], canvas)
+                for _, t in ordered]
     return hp.build_reference([t for _, (_, t, _) in ordered],
-                              weights=[2.0 if n == "前髪" else 1.0 for _, (n, _, _) in ordered])
+                              weights=[2.0 if n == "前髪" else 1.0 for _, (n, _, _) in ordered],
+                              exclude=excludes)
 
 
-def _score(m: dict) -> float:
+def _score(m: dict, semantic: dict | None = None) -> float:
     d = m.get("detail_defect") or 0.0
     flat = m.get("flat_frac_defect")
     mat = m.get("material_w1")
-    return round(float(d - 3.0 * (flat or 0) - 0.08 * (mat or 0)), 3)
+    s = float(d - 3.0 * (flat or 0) - 0.08 * (mat or 0))
+    if semantic:
+        s -= 12.0 * (semantic.get("skin_frac") or 0.0)
+        s -= 2.0 * (semantic.get("off_palette_frac") or 0.0)
+    return round(s, 3)
 
 
 def _sheet(entries, path: Path, cols: int = 3, tile: int = 340) -> None:
@@ -74,29 +84,37 @@ def compare_component(cid: str, idx: int, name: str, tex: np.ndarray,
                       ref: hp.HairReference, out_dir: Path,
                       models=MODELS, denoises=DENOISES,
                       max_side: int = 1024, seed: int = 42) -> dict:
-    protect = hp.face_protect_mask(OUT / cid / f"{cid}.k2d") \
-        if name == "前髪" else None
-    if protect is not None:
-        # map the canvas protection into this texture's box
-        box = hp._hair_textures(OUT / cid / f"{cid}.k2d")[idx][2]
-        x, y, w, h = box
-        protect = protect[y:y + h, x:x + w]
+    from k2d_bundle import read_bundle
+    _, _, model = read_bundle(OUT / cid / f"{cid}.k2d")
+    canvas = tuple(model.get("size") or [2048, 2048])
+    box = hp._hair_textures(OUT / cid / f"{cid}.k2d")[idx][2]
+    x, y, w, h = box
+    # skin is protected in every hair component; the front hair also protects
+    # the face oval. This is what stops a hair pass from repainting a face.
+    protect = hp.face_skin_mask(cid, (h, w), box, canvas)
+    face_oval = hp.face_protect_mask(OUT / cid / f"{cid}.k2d")
+    if face_oval is not None and name == "前髪":
+        protect = protect | face_oval[y:y + h, x:x + w]
     target = hp.reconstruction_target(tex, ref, "full-hybrid")
-    if protect is not None:
-        target &= ~protect
-    donor = (tex[..., 3] > 180) & (pc.detail_map(tex[..., :3].astype(np.float32)) > 5)
+    target &= ~protect
+    manifold = pc.lab_distance(pc.to_lab(tex[..., :3]), ref.med, ref.scale) < 3.5
+    donor = ((tex[..., 3] > 180) & manifold
+             & (pc.detail_map(tex[..., :3].astype(np.float32)) > 5) & ~protect)
+    own_ref = pc.to_lab(tex[..., :3])[tex[..., 3] > 80] if name == "前髪" else None
     proc, prep = hp.polish_texture(tex, ref, mode="full-procedural", use_diffusion=False,
-                                  seed=seed, protect=protect)
+                                  seed=seed, protect=protect, material_ref=own_ref)
     entries = [("full procedural", Image.fromarray(proc))]
     results = {"full-procedural": {"score": _score(prep["after"]), "metrics": prep["after"],
-                                   "path": None}}
-    for model in models:
+                                   "semantic": prep.get("semantic_after"), "path": None}}
+    prompt, negative = hp.hair_prompt(ref)
+    for model_name in models:
         for dn in denoises:
-            tag = f"{model}@{dn:.2f}"
-            fp = out_dir / f"{idx}_{name}_{model}_{str(dn).replace('.', '')}.png"
+            tag = f"{model_name}@{dn:.2f}"
+            fp = out_dir / f"{idx}_{name}_{model_name}_{str(dn).replace('.', '')}.png"
             diff, timing = hp.diffusion_refine(
                 proc, target, fp.with_suffix(".diffused.png"), None, denoise=dn,
-                seed=seed, max_side=max_side, model=model)
+                seed=seed, max_side=max_side, model=model_name,
+                prompt=prompt, negative=negative)
             if diff is None:
                 results[tag] = {"rejected": "diffusion unavailable"}
                 continue
@@ -105,15 +123,17 @@ def compare_component(cid: str, idx: int, name: str, tex: np.ndarray,
                 results[tag] = {"rejected": "degenerate output", "timing": timing}
                 continue
             cand = hp.compose(tex, refined, target, ref, donor,
-                              match_samples=ref.lab_all)
+                              match_samples=own_ref or ref.lab_all)
             cand = hp.palette_match_full(cand, ref.lab_all, cand[..., 3] > 80)
-            if protect is not None:
-                cand[protect] = tex[protect]
+            cand[protect] = tex[protect]
             m = hp.evaluate(cand, ref, target, donor)
+            sem = hp.semantic_audit(cand, ref, target)
+            sem_ok = hp.semantic_ok(prep.get("semantic_after") or {}, sem)
             Image.fromarray(cand).save(fp)
-            results[tag] = {"score": _score(m), "metrics": m, "path": str(fp),
-                            "timing": timing}
-            entries.append((f"{tag} ({timing.get('seconds')}s)", Image.fromarray(cand)))
+            results[tag] = {"score": _score(m, sem), "metrics": m, "semantic": sem,
+                            "semantic_ok": sem_ok, "path": str(fp), "timing": timing}
+            entries.append((f"{tag} ({timing.get('seconds')}s){'' if sem_ok else ' SEM-FAIL'}",
+                            Image.fromarray(cand)))
     _sheet(entries, out_dir / f"compare_{idx}_{name}.png")
     best = max(results.items(), key=lambda kv: kv[1].get("score", -1e9))
     return {"component": name, "index": idx, "variants": results,
@@ -178,6 +198,7 @@ def main() -> int:
         base = variants.get("full-procedural", {}).get("metrics") or {}
         cand = variants.get(sug, {}).get("metrics") or {}
         better = bool(path
+                      and variants.get(sug, {}).get("semantic_ok", True)
                       and (cand.get("detail_defect") or 0) >= (base.get("detail_defect") or 0)
                       and (cand.get("flat_frac_defect") or 0) <= (base.get("flat_frac_defect") or 0))
         if better:

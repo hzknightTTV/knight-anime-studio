@@ -1,6 +1,6 @@
 {
   "schema": "knight_pipeline_registry/1",
-  "version": "2026-12-20.1",
+  "version": "2026-12-20.2",
   "title": "KNIGHT Anime Studio character production pipeline",
   "updated": "2026-12-20",
   "maintainer": "KNIGHT Anime Studio (opencode)",
@@ -477,6 +477,36 @@
       "evidence": "V6 promoted: back-hair detail 4.0-4.8 -> 10-14, flat 31-43% -> 0-0.3%, material W1 7-8 -> 2-4; Claymore: 3 back-hair textures promoted, front hair rejected (material W1 7.08 -> 61.76)",
       "chars_run": [
         "knight_operator_v6",
+        "claymore"
+      ]
+    },
+    {
+      "id": "enhance.hair_inspect",
+      "phase": "enhance",
+      "title": "Hair component inspection and flow diagnosis",
+      "script": "scripts/hair_polish.py --id <id> --inspect",
+      "execution": "conditional",
+      "trigger": "hair component suspected defective, or before a generative polish",
+      "inputs": [
+        "<id> k2d bundle",
+        "studio/<id>/character.json"
+      ],
+      "outputs": [
+        "outputs/studio/<id>/hair_inspect/<ts>/<component>/target_overlay.png",
+        "flow.png",
+        "procedural.png",
+        "inspect.json"
+      ],
+      "models": [],
+      "params": {
+        "semantic_gate": "skin/off-palette fraction must not increase",
+        "flow": "multi-scale structure tensor + harmonic double-angle propagation",
+        "source": "hair-manifold donor only; face/neck/ear layers protected"
+      },
+      "decision": "promote only components whose procedural detail does not drop and whose semantic audit gains no skin or foreign material",
+      "fallback": "read-only diagnosis; never modifies the bundle",
+      "evidence": "Claymore 2026-12-20: face-containing back-head texture protected; detail 25.4 -> 24.4 instead of being replaced; skin fraction 0",
+      "chars_run": [
         "claymore"
       ]
     },

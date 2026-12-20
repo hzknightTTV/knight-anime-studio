@@ -242,6 +242,8 @@ def start_job(cid: str, kind: str, params: dict, root: Path = OUT) -> dict:
             cmd += ["--layer", str(params["layer"])]
         if params.get("diffusion"):
             cmd += ["--diffusion"]
+    elif kind == "inspect":
+        cmd = [sys.executable, str(SCRIPTS / "hair_polish.py"), "--id", cid, "--inspect"]
     elif kind == "approve":
         staged = params.get("staged")
         if not staged:
@@ -323,6 +325,52 @@ def workspace_status(cid: str, root: Path = OUT) -> dict:
 
 
 # ---------------------------------------------------------------- actions
+def characters(root: Path = OUT) -> list[dict]:
+    """Every registered character, for the unified workspace switcher."""
+    rows = []
+    seen = set()
+    for mp in sorted((root.parent.parent / "studio").glob("*/character.json")):
+        try:
+            m = json.loads(mp.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        cid = m.get("id") or mp.parent.name
+        seen.add(cid)
+        rows.append({"id": cid, "title": m.get("title") or cid,
+                     "display": m.get("displayVersion"), "internal": m.get("internalId"),
+                     "rig_sha": (m.get("rig") or {}).get("sha256"),
+                     "workspace": (root / cid / "sheets" / "index.html").exists()})
+    for d in sorted(root.iterdir()) if root.exists() else []:
+        if d.name not in seen and (d / "sheets" / "index.html").exists():
+            rows.append({"id": d.name, "title": d.name, "display": None,
+                         "internal": None, "rig_sha": None, "workspace": True})
+    return rows
+
+
+def registry_path() -> Path:
+    return LAB / "workflows" / "pipeline_registry.json"
+
+
+def load_registry() -> dict:
+    import workflow_registry as wr
+    return wr.load(registry_path())
+
+
+def save_registry(doc: dict) -> dict:
+    """Validate, back up and write the editable workflow registry."""
+    import workflow_registry as wr
+    problems = wr.validate(doc)
+    if problems:
+        return {"ok": False, "errors": problems[:40]}
+    p = registry_path()
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    if p.exists():
+        (p.parent / f"pipeline_registry.{stamp}.bak.json").write_bytes(p.read_bytes())
+    p.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return {"ok": True, "path": str(p), "backup": f"pipeline_registry.{stamp}.bak.json",
+            "stages": len(doc.get("stages") or []), "recipes": len(doc.get("recipes") or [])}
+
+
 def open_asset(cid: str, editor: str, file: str = "", root: Path = OUT) -> dict:
     import editors
     d = char_dir(cid, root)
@@ -417,6 +465,13 @@ class Handler(BaseHTTPRequestHandler):
                                         "api": "/api/status?id=<character>"})
             if u.path == "/api/status":
                 return self._json(200, workspace_status(cid, self.root))
+            if u.path == "/api/characters":
+                return self._json(200, {"characters": characters(self.root)})
+            if u.path == "/api/workflows":
+                import workflow_registry as wr
+                doc = load_registry()
+                return self._json(200, {"registry": doc, "path": str(registry_path()),
+                                        "validation": wr.validate(doc)})
             if u.path == "/api/versions":
                 return self._json(200, version_history(cid, self.root))
             if u.path == "/api/recipes":
@@ -463,6 +518,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, res)
             if u.path == "/api/approve":
                 return self._json(200, approve(cid, body.get("staged", ""), self.root))
+            if u.path == "/api/workflow/save":
+                doc = body.get("registry")
+                if not isinstance(doc, dict):
+                    return self._json(400, {"ok": False, "error": "registry object required"})
+                res = save_registry(doc)
+                return self._json(200 if res.get("ok") else 400, res)
             if u.path == "/api/workflow/save":
                 return self._json(200, save_workflow(body.get("registry") or {}))
             if u.path == "/api/workflow/override":

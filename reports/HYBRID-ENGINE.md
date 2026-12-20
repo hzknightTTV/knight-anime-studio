@@ -273,6 +273,42 @@ not as the default.
   fast pass fails; keep the procedural result when the generative pass does
   not beat it. Results are content-hash cached.
 
+### 9.7 Semantic hair reconstruction (2026-12-20 continuation)
+
+A hair component is not a semantic island: Claymore's back-head texture
+contains the entire face, and a naive "rebuild everything" pass repainted it as
+silver hair. DreamShaper then invented a whole face inside the hair asset. The
+fixes are now part of the engine:
+
+- **Skin is protected in every hair component** (`face_skin_mask`): the
+  face/head/neck/ear layer alpha is mapped into the component's box and removed
+  from both the reconstruction target and the donor. Only the front hair also
+  protects the face ellipse.
+- **Donors come from valid hair only**: structure-tensor orientation, palette
+  and strand statistics use pixels that are on the hair colour manifold and not
+  protected. Facial/clothing pixels can no longer steer strand direction.
+- **Detail-preserving synthesis**: existing authentic high-detail strands are
+  kept; LIC synthesis only takes over flat, contaminated or missing pixels.
+  Measured on Claymore: 25.4 -> 24.4 instead of the earlier 25.4 -> 16.6.
+- **Semantic audit** (`semantic_audit` / `semantic_ok`): skin-chroma and
+  off-palette fractions inside the rebuilt region; a candidate that gains skin
+  or foreign material is rejected and penalised in the score, even if its
+  texture detail is higher.
+- **Adaptive generative pass**: the registry recipe selects model/denoise from
+  measured context; a generative candidate is kept only if it beats the
+  procedural result on quality *and* semantics. `hair_gen_compare` records the
+  semantic verdict per candidate.
+
+Result on Claymore's back hair through the corrected path: detail
+13.1 -> 20.1, 13.7 -> 20.7, 19.8 -> 20.5; material W1 16.5 -> 2.0,
+16.5 -> 1.9, 23.9 -> 12.0; bundle gate passed and was promoted. The face
+identity is preserved (skin A/B diff < 1).
+
+`hair_polish.py --inspect` is the read-only diagnosis entry point: target
+overlay, flow quiver, procedural preview and semantic report per component.
+It is registered as stage `enhance.hair_inspect` in
+`workflows/pipeline_registry.json`.
+
 ## 10. Facial atlases and the Celeste benchmark (2026-12-20)
 
 The mouth is drawn by `p2lMouth` meshes from atlas textures (`口P2L_0..3`).

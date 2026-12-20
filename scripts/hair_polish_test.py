@@ -199,3 +199,24 @@ def test_deartifact_removes_white_sliver():
     assert d_after < d_before * 0.5
     outside = ~region
     assert np.array_equal(clean[outside], dirty[outside])
+
+
+def test_semantic_audit_detects_skin_patch():
+    img = synthetic_hair(seed=14)
+    ref = hp.build_reference([synthetic_hair(seed=15)])
+    region = np.zeros(img.shape[:2], bool)
+    region[80:120, 80:120] = True
+    clean = hp.semantic_audit(img, ref, region)
+    dirty = img.copy()
+    dirty[80:120, 80:120, :3] = np.array([238, 206, 196], np.uint8)
+    dirty_audit = hp.semantic_audit(dirty, ref, region)
+    assert dirty_audit["skin_frac"] > clean["skin_frac"]
+    assert hp.semantic_ok(clean, dirty_audit) is False
+    assert hp.semantic_ok(clean, clean) is True
+
+
+def test_score_penalises_foreign_semantics():
+    m = {"detail_defect": 10.0, "flat_frac_defect": 0.0, "material_w1": 5.0}
+    clean = {"skin_frac": 0.0, "off_palette_frac": 0.0}
+    dirty = {"skin_frac": 0.5, "off_palette_frac": 0.4}
+    assert hp._score(m, dirty) < hp._score(m, clean)

@@ -241,29 +241,41 @@ def _palette(lab: np.ndarray) -> np.ndarray:
 
 
 def build_reference(textures: list[np.ndarray],
-                    weights: list[float] | None = None) -> HairReference:
+                    weights: list[float] | None = None,
+                    exclude: list[np.ndarray | None] | None = None) -> HairReference:
     """Collect intact-hair statistics from every hair texture of a character.
 
     Front hair is weighted higher when available: it is the most visible,
     most detailed part of the artwork and therefore the style anchor.
+    ``exclude`` masks (per texture, e.g. face/neck skin) are never treated as
+    hair reference, so strand direction and palette cannot be learned from
+    facial or clothing pixels.
     """
     weights = weights or [1.0] * len(textures)
     samples, details, coherences = [], [], []
     all_samples = []
     best_scale, best_coh = 7, -1.0
     rgb_best = donor_best = theta_best = None
-    for tex, weight in zip(textures, weights):
+    for ti, (tex, weight) in enumerate(zip(textures, weights)):
         rgb = tex[..., :3].astype(np.float32)
         a = tex[..., 3]
         alpha = a > 20
         det = pc.detail_map(rgb)
         donor = alpha & (det > 5.0) & (a > 180)
+        if exclude and ti < len(exclude) and exclude[ti] is not None:
+            ex = exclude[ti]
+            if ex.shape == donor.shape:
+                donor &= ~ex
         if donor.sum() < 100:
             continue
         lab = pc.to_lab(rgb)
         step = max(1, int(donor.sum() // max(1000, int(6000 * weight))))
         samples.append(lab[donor][::step])
         opaque = a > 80
+        if exclude and ti < len(exclude) and exclude[ti] is not None:
+            ex = exclude[ti]
+            if ex.shape == opaque.shape:
+                opaque &= ~ex
         all_samples.append(lab[opaque][:: max(1, int(opaque.sum() // 6000))])
         details.append(float(np.median(det[donor])))
         for scale in (3, 7, 15):
@@ -436,20 +448,26 @@ def lic(signal: np.ndarray, flow: dict, mask: np.ndarray,
 
 
 def synthesize(tex: np.ndarray, target: np.ndarray, ref: HairReference,
-               flow: dict, seed: int = 42) -> np.ndarray:
+               flow: dict, seed: int = 42,
+               protect: np.ndarray | None = None) -> np.ndarray:
     """Procedural flow-guided hair structure (no diffusion).
 
     Multi-octave noise is smeared along the flow (LIC) and matched to the
-    donor's strand statistics; low-frequency shading comes from the
+    donor's strand statistics; low-frequency shading is continued from the
     surrounding hair; colour is mapped through the donor's luminance->chroma
-    palette.  Works for straight, wavy and curly hair because only the flow
-    field changes, never the synthesis.
+    palette.  Existing valid strand detail is preserved: synthesis only takes
+    over where the source is flat, contaminated or missing, so a well-painted
+    silver strand is never churned into a softer one.
     """
     rng = np.random.default_rng(seed)
     rgb = tex[..., :3].astype(np.float32)
     a = tex[..., 3]
     alpha = a > 20
-    donor = alpha & (pc.detail_map(rgb) > 5.0) & (a > 180)
+    det = pc.detail_map(rgb)
+    manifold = pc.lab_distance(pc.to_lab(rgb), ref.med, ref.scale) < 3.5
+    if protect is not None:
+        manifold &= ~protect
+    donor = alpha & manifold & (det > 5.0) & (a > 180)
     lab = pc.to_lab(rgb)
     base = _harmonic_fill(_gauss(lab[..., 0], 6), donor, target)
     strand = np.zeros_like(base)
@@ -471,8 +489,13 @@ def synthesize(tex: np.ndarray, target: np.ndarray, ref: HairReference,
     idx = np.clip(np.digitize(new_l, np.linspace(0, 255, 17)) - 1, 0, 15)
     new_lab = np.stack([new_l, ref.palette[idx, 0], ref.palette[idx, 1]], -1)
     out = pc.from_lab(new_lab)
-    feather = cv2.GaussianBlur(target.astype(np.float32), (0, 0), 2.0)[..., None]
-    out = np.clip(rgb * (1 - feather) + out * feather, 0, 255)
+    # keep authentic detail: only flat / foreign / missing pixels are replaced
+    quality = _gauss((alpha & manifold & (det > 3.0)).astype(np.float32), 2.0)
+    w = np.clip(target.astype(np.float32) * (1.0 - np.clip(quality, 0, 1)), 0, 1)
+    w = _gauss(w, 1.0)[..., None]
+    out = np.clip(rgb * (1 - w) + out * w, 0, 255)
+    if protect is not None:
+        out[protect] = rgb[protect]
     res = tex.copy()
     res[..., :3] = out.astype(np.uint8)
     return res
@@ -620,6 +643,38 @@ def laplacian_blend(original: np.ndarray, reconstructed: np.ndarray,
     return res
 
 
+def semantic_audit(tex: np.ndarray, ref: HairReference, region: np.ndarray) -> dict:
+    """Detect non-hair semantics inside a hair component region.
+
+    Colour alone cannot prove "no face", but skin and off-palette material are
+    strong, cheap signals that a hair texture has absorbed facial, clothing or
+    armour pixels.  Combined with the HYDRA vision check and the face-identity
+    gate, this catches the failure where a generative model paints a face into
+    an isolated hair component.
+    """
+    alpha = tex[..., 3] > 20
+    m = region & alpha
+    n = max(1, int(m.sum()))
+    lab = pc.to_lab(tex[..., :3])
+    dist = pc.lab_distance(lab, ref.med, ref.scale)
+    warm = (lab[..., 1] > 134) & (lab[..., 2] > 134) & (lab[..., 0] > 80)
+    very_dark = lab[..., 0] < max(20.0, float(np.percentile(ref.lab_all[:, 0], 1))
+                                 if ref.lab_all is not None and len(ref.lab_all) else 20.0)
+    return {"region_px": int(m.sum()),
+            "skin_frac": round(float((m & warm).sum() / n), 4),
+            "off_palette_frac": round(float((m & (dist > 3.5)).sum() / n), 4),
+            "very_dark_frac": round(float((m & very_dark).sum() / n), 4),
+            "palette_distance_mean": round(float(dist[m].mean()), 2) if m.any() else None}
+
+
+def semantic_ok(before: dict, after: dict) -> bool:
+    """A polished hair component must not gain skin or foreign material."""
+    if not before or not after:
+        return True
+    return bool(after.get("skin_frac", 0) <= max(0.01, (before.get("skin_frac") or 0) * 1.2)
+                and after.get("off_palette_frac", 0) <= (before.get("off_palette_frac") or 0) + 0.05)
+
+
 def deartifact(tex: np.ndarray, ref: HairReference,
                region: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
     """Remove pale slivers / blown highlights that are off the hair palette.
@@ -754,16 +809,20 @@ def polish_texture(tex: np.ndarray, ref: HairReference, mode: str = "partial",
             protect = cv2.resize(protect.astype(np.uint8), (tex.shape[1], tex.shape[0]),
                                  interpolation=cv2.INTER_NEAREST).astype(bool)
         target &= ~protect
-    donor = alpha & (pc.detail_map(rgb) > 5.0) & (a > 180)
+    manifold = pc.lab_distance(pc.to_lab(rgb), ref.med, ref.scale) < 3.5
+    donor = alpha & manifold & (pc.detail_map(rgb) > 5.0) & (a > 180)
+    if protect is not None:
+        donor &= ~protect
     report = {"mode": mode, "target_px": int(target.sum()),
               "target_frac": round(float(target.sum() / max(1, alpha.sum())), 3),
-              "before": evaluate(tex, ref, target, donor)}
+              "before": evaluate(tex, ref, target, donor),
+              "semantic_before": semantic_audit(tex, ref, target)}
     flow = infer_flow(rgb, donor, target, ref)
     report["flow"] = {"tensor_scale": flow["tensor_scale"],
                       "curvature": flow["curvature"],
                       "coherence_target": round(float(flow["coherence"][target].mean()), 3)
                       if target.any() else None}
-    proc = synthesize(tex, target, ref, flow, seed=seed)
+    proc = synthesize(tex, target, ref, flow, seed=seed, protect=protect)
     sr_rep = None
     if use_sr:
         from super_resolve import super_resolve
@@ -816,13 +875,16 @@ def polish_texture(tex: np.ndarray, ref: HairReference, mode: str = "partial",
                 match_samples = ref.lab_all if (mode.startswith("full") and ref.lab_all is not None) else None
             candidate = compose(tex, refined, target, ref, donor, match_samples=match_samples)
             cand_metrics = evaluate(candidate, ref, target, donor)
-            if _score(cand_metrics) >= _score(report["procedural"]):
+            cand_sem = semantic_audit(candidate, ref, target)
+            report["semantic_candidate"] = cand_sem
+            if _score(cand_metrics, cand_sem) >= _score(report["procedural"],
+                                                       report["semantic_before"]):
                 final = candidate
                 report["diffusion"] = {"path": str(diff_path), "kept": True,
                                        **diff_timing}
             else:
                 report["diffusion"] = {"path": str(diff_path), "kept": False,
-                                       "rejected": "worse than procedural",
+                                       "rejected": "worse than procedural (quality or semantics)",
                                        **diff_timing}
     if mode.startswith("full") and ref.lab_all is not None:
         final = palette_match_full(final, ref.lab_all, final[..., 3] > 80)
@@ -833,7 +895,10 @@ def polish_texture(tex: np.ndarray, ref: HairReference, mode: str = "partial",
         final = final.copy()
         final[protect] = tex[protect]
     report["after"] = evaluate(final, ref, target, donor)
-    report["improved"] = _improved(report["before"], report["after"])
+    report["semantic_after"] = semantic_audit(final, ref, target)
+    report["semantic_ok"] = semantic_ok(report["semantic_before"], report["semantic_after"])
+    report["improved"] = bool(_improved(report["before"], report["after"])
+                              and report["semantic_ok"])
     return final, report
 
 
@@ -848,11 +913,15 @@ def _improved(before: dict, after: dict) -> bool:
     return bool(detail_gain >= 1.35 and flat_better and material_better)
 
 
-def _score(metrics: dict) -> float:
+def _score(metrics: dict, semantic: dict | None = None) -> float:
     detail = metrics.get("detail_defect") or 0.0
     flat = metrics.get("flat_frac_defect")
     mat = metrics.get("material_w1")
-    return float(detail - (flat or 0) * 4 - (mat or 0) * 0.15)
+    score = float(detail - (flat or 0) * 4 - (mat or 0) * 0.15)
+    if semantic:
+        score -= 12.0 * (semantic.get("skin_frac") or 0.0)
+        score -= 2.0 * (semantic.get("off_palette_frac") or 0.0)
+    return score
 
 
 # ---------------------------------------------------------------- bundle flow
@@ -878,9 +947,9 @@ def face_protect_mask(k2d: Path, grow: float = 0.9) -> np.ndarray | None:
 
     The face and the bangs immediately framing it are the character's identity.
     Reconstructing hair there changes visible pixels without improving anything
-    (the front hair is already the best-drawn part) and it makes the
-    face-region fidelity metric meaningless.  The ellipse comes from the rig's
-    contour layer, so it follows the actual character proportions.
+    and makes the face-region fidelity metric meaningless.  The ellipse comes
+    from the rig's contour layer, so it follows the actual character
+    proportions.
     """
     from k2d_bundle import read_bundle
     raw, jl, model = read_bundle(k2d)
@@ -897,6 +966,34 @@ def face_protect_mask(k2d: Path, grow: float = 0.9) -> np.ndarray | None:
     cv2.ellipse(mask, (int(x + w / 2), int(y + h / 2)),
                 (int(w * grow), int(h * grow)), 0, 0, 360, 1, -1)
     return mask
+
+
+def face_skin_mask(cid: str, shape: tuple[int, int], box: tuple,
+                   canvas: tuple[int, int], dilate: int = 4) -> np.ndarray:
+    """Skin owned by the face/neck layers, cropped into one hair texture's box.
+
+    Hair components can contain the whole face (the back-head texture often
+    does).  Repainting those pixels as hair destroys identity, while the hair
+    around them still needs reconstruction - so skin is protected, not the
+    whole component.
+    """
+    W, H = canvas
+    x, y, w, h = box
+    m = np.zeros((H, W), bool)
+    for n in ("face.png", "head.png", "neck.png", "ears.png"):
+        p = OUT / cid / "full" / cid / n
+        if not p.exists():
+            continue
+        a = np.asarray(Image.open(p).convert("RGBA"))[..., 3]
+        m |= cv2.resize(a, (W, H), interpolation=cv2.INTER_NEAREST) > 20
+    crop = m[y:y + h, x:x + w]
+    if crop.shape != shape:
+        crop = cv2.resize(crop.astype(np.uint8), (shape[1], shape[0]),
+                          interpolation=cv2.INTER_NEAREST).astype(bool)
+    if dilate:
+        crop = cv2.dilate(crop.astype(np.uint8), np.ones((2 * dilate + 1,) * 2,
+                                                        np.uint8)).astype(bool)
+    return crop
 
 
 def face_identity(before_k2d: Path, after_k2d: Path,
@@ -984,8 +1081,12 @@ def _hair_quality_pair(k2d: Path, staged: Path, ref: HairReference) -> dict:
         donor = (a[..., 3] > 180) & (pc.detail_map(a[..., :3].astype(np.float32)) > 5)
         out[name] = {"before": evaluate(a, ref, target, donor),
                      "after": evaluate(b, ref, target, donor),
+                     "semantic_before": semantic_audit(a, ref, target),
+                     "semantic_after": semantic_audit(b, ref, target),
                      "changed": bool(np.abs(a[..., :3].astype(np.float32)
                                             - b[..., :3].astype(np.float32)).mean() > 0.5)}
+        out[name]["semantic_ok"] = semantic_ok(out[name]["semantic_before"],
+                                               out[name]["semantic_after"])
     return out
 
 
@@ -1003,11 +1104,17 @@ def polish_bundle(cid: str, apply: bool = False, use_diffusion: bool = True,
     if not k2d.exists():
         return {"error": f"missing {k2d}"}
     textures = _hair_textures(k2d)
+    protect = face_protect_mask(k2d)
+    from k2d_bundle import read_bundle
+    _raw, _jl, _model = read_bundle(k2d)
+    CANVAS = tuple(_model.get("size") or [2048, 2048])
     # front hair first: it is the style anchor of the shared reference
     ordered = sorted(textures.items(), key=lambda kv: 0 if kv[1][0] == "前髪" else 1)
+    excludes = [face_skin_mask(cid, (t[2][3], t[2][2]), t[2], CANVAS)
+                for _, t in ordered]
     ref = build_reference([t for _, (_, t, _) in ordered],
-                          weights=[2.0 if n == "前髪" else 1.0 for _, (n, _, _) in ordered])
-    protect = face_protect_mask(k2d)
+                          weights=[2.0 if n == "前髪" else 1.0 for _, (n, _, _) in ordered],
+                          exclude=excludes)
     before_bundle = he.bundle_metrics(k2d, char / "rgba.png")
     if reuse_staged:
         staged = Path(reuse_staged)
@@ -1031,11 +1138,12 @@ def polish_bundle(cid: str, apply: bool = False, use_diffusion: bool = True,
             if not include:
                 continue
             x, y, w, h = box
-            # Only the front hair is protected around the face: it is the layer that
-            # actually frames the features. Back hair sits behind the face, so it is
-            # rebuilt and the face-identity check (rendered A/B) guards it instead.
-            protect_crop = (protect[y:y + h, x:x + w]
-                            if (protect is not None and name == "前髪") else None)
+            # Never repaint skin that belongs to the face/neck layers, whatever
+            # the hair component contains. The front hair also protects the
+            # face oval (bangs framing the features).
+            protect_crop = face_skin_mask(cid, (h, w), box, CANVAS)
+            if protect is not None and name == "前髪":
+                protect_crop = protect_crop | protect[y:y + h, x:x + w]
             # the style anchor keeps its own palette; other components match the set
             own_ref = pc.to_lab(tex[..., :3])[tex[..., 3] > 80] if name == "前髪" else None
             best, best_rep, best_mode = None, None, None
@@ -1080,9 +1188,11 @@ def polish_bundle(cid: str, apply: bool = False, use_diffusion: bool = True,
     mats = [(q["after"].get("material_w1") or 0) / max(q["before"].get("material_w1") or 1e-6, 1e-6)
             for q in changed_q if q["after"].get("material_w1") is not None
             and q["before"].get("material_w1") is not None]
+    semantic_all = all(q.get("semantic_ok", True) for q in changed_q)
     hair_improved = bool(gains and float(np.median(gains)) >= 1.15
                          and float(np.mean(flats)) <= 0.05
-                         and (not mats or float(np.median(mats)) <= 1.1))
+                         and (not mats or float(np.median(mats)) <= 1.1)
+                         and semantic_all)
     kept = bool(after_bundle["iou"] >= before_bundle["iou"] - 0.002 and not worse
                 and identity_ok and hair_improved)
     result = {"schema": "knight_hair_polish/2", "id": cid, "engine": ENGINE_VERSION,
@@ -1186,12 +1296,88 @@ def polish_layers(cid: str, out_dir: Path | None = None, use_diffusion: bool = T
     return report
 
 
+# ---------------------------------------------------------------- inspection
+def inspect_hair(cid: str, out_dir: Path | None = None) -> dict:
+    """Diagnose every hair component: defects, flow, semantics, preview.
+
+    Read-only: nothing is written back to the bundle.  The output is the
+    evidence pack an artist or agent reviews before choosing a reconstruction.
+    """
+    from k2d_bundle import read_bundle
+    char = OUT / cid
+    k2d = char / f"{cid}.k2d"
+    if not k2d.exists():
+        return {"error": f"missing {k2d}"}
+    out = Path(out_dir) if out_dir else (char / "hair_inspect" /
+                                        time.strftime("%Y%m%d_%H%M%S"))
+    out.mkdir(parents=True, exist_ok=True)
+    textures = _hair_textures(k2d)
+    _, _, model = read_bundle(k2d)
+    canvas = tuple(model.get("size") or [2048, 2048])
+    ordered = sorted(textures.items(), key=lambda kv: 0 if kv[1][0] == "前髪" else 1)
+    excludes = [face_skin_mask(cid, (t[2][3], t[2][2]), t[2], canvas) for _, t in ordered]
+    ref = build_reference([t for _, (_, t, _) in ordered],
+                          weights=[2.0 if n == "前髪" else 1.0 for _, (n, _, _) in ordered],
+                          exclude=excludes)
+    doc = {"schema": "knight_hair_inspect/1", "id": cid, "engine": ENGINE_VERSION,
+           "when": time.strftime("%Y-%m-%dT%H:%M:%S"), "reference": ref.as_dict(),
+           "components": {}}
+    for idx, (name, tex, box) in textures.items():
+        h, w = tex.shape[:2]
+        protect = face_skin_mask(cid, (h, w), box, canvas)
+        target = reconstruction_target(tex, ref, "full-hybrid") & ~protect
+        manifold = pc.lab_distance(pc.to_lab(tex[..., :3]), ref.med, ref.scale) < 3.5
+        donor = ((tex[..., 3] > 180) & manifold
+                 & (pc.detail_map(tex[..., :3].astype(np.float32)) > 5) & ~protect)
+        flow = infer_flow(tex[..., :3].astype(np.float32), donor, target, ref)
+        proc = synthesize(tex, target, ref, flow, protect=protect)
+        d = out / f"{idx}_{name}"
+        d.mkdir(exist_ok=True)
+        overlay = tex.copy()
+        overlay[target] = [255, 40, 80, 255]
+        Image.fromarray(overlay).save(d / "target_overlay.png")
+        quiver = tex[..., :3].copy()
+        step = max(10, min(h, w) // 24)
+        for yy in range(step // 2, h, step):
+            for xx in range(step // 2, w, step):
+                if not target[yy, xx] and not donor[yy, xx]:
+                    continue
+                dx, dy = flow["dx"][yy, xx], flow["dy"][yy, xx]
+                cv2.line(quiver, (xx, yy), (int(xx + dx * step * .7), int(yy + dy * step * .7)),
+                         (40, 255, 120), 1)
+        Image.fromarray(quiver).save(d / "flow.png")
+        Image.fromarray(proc).save(d / "procedural.png")
+        comp = {"box": list(box), "target_px": int(target.sum()),
+                "donor_px": int(donor.sum()),
+                "flow": {"tensor_scale": flow["tensor_scale"],
+                         "curvature": flow["curvature"],
+                         "coherence": round(float(flow["coherence"][target].mean()), 3)
+                         if target.any() else None},
+                "before": evaluate(tex, ref, target, donor),
+                "procedural": evaluate(proc, ref, target, donor),
+                "semantic_before": semantic_audit(tex, ref, target),
+                "semantic_after": semantic_audit(proc, ref, target)}
+        comp["semantic_ok"] = semantic_ok(comp["semantic_before"], comp["semantic_after"])
+        doc["components"][name] = comp
+        print(f"[inspect] {name:10s} target {comp['target_px']:6d} donor {comp['donor_px']:6d} "
+              f"detail {comp['before'].get('detail_defect')} -> "
+              f"{comp['procedural'].get('detail_defect')} "
+              f"skin {comp['semantic_before'].get('skin_frac')} -> "
+              f"{comp['semantic_after'].get('skin_frac')} ok={comp['semantic_ok']}", flush=True)
+    (out / "inspect.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False),
+                                     encoding="utf-8")
+    doc["dir"] = str(out)
+    return doc
+
+
 # ---------------------------------------------------------------- CLI
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--id", required=True)
     ap.add_argument("--audit", action="store_true", help="measure only, no writes")
+    ap.add_argument("--inspect", action="store_true",
+                    help="diagnose components (defects, flow, semantics, preview) without writes")
     ap.add_argument("--stage", action="store_true", help="polish and gate a staged bundle")
     ap.add_argument("--apply", action="store_true", help="promote the gated bundle")
     ap.add_argument("--layers", action="store_true", help="polish layer files non-destructively")
@@ -1218,6 +1404,8 @@ def main() -> int:
                             use_diffusion=use_diff, denoise=denoise, ckpt=a.ckpt or None,
                             seed=a.seed, mode=a.mode, diff_max_side=a.max_side,
                             model=a.model)
+    elif a.inspect:
+        rep = inspect_hair(a.id, Path(a.out_dir) if a.out_dir else None)
     elif a.stage or a.apply or a.audit:
         rep = polish_bundle(a.id, apply=a.apply, use_diffusion=use_diff,
                             denoise=denoise, ckpt=a.ckpt or None, seed=a.seed,
@@ -1232,3 +1420,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

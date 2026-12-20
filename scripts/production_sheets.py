@@ -470,7 +470,7 @@ figcaption{font-size:11px;color:var(--dim);margin-top:4px;overflow:hidden;text-o
 button.chip{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:4px 10px;cursor:pointer}
 button.chip.on{background:var(--acc);border-color:var(--acc)}
 </style></head><body>
-<header><h1>KNIGHT Anime Studio - review workspace</h1><span class="badge">__ID__</span>__STATUS__</header>
+<header><h1>KNIGHT Anime Studio - review workspace</h1><select id="char-switch" title="switch character" style="background:#1f1f28;color:#e6e6ee;border:1px solid #2c2c38;border-radius:8px;padding:4px 8px"><option>loading...</option></select><span class="badge">__ID__</span>__STATUS__</header>
 <nav id="nav"></nav>
 <main id="main"></main>
 <script>
@@ -649,6 +649,15 @@ panel("performance", `<h2>performance</h2>
 
 // ---------- polish workspace (served by scripts/workspace_server.py :8801) ----------
 const API = location.protocol === "http:" ? "" : "http://127.0.0.1:8801";
+// unified app: switch character without opening another application
+(async function loadCharacters(){
+  const sel = document.getElementById("char-switch");
+  try {
+    const r = await fetch(API + "/api/characters"); const d = await r.json();
+    sel.innerHTML = (d.characters||[]).map(c=>`<option value="${esc(c.id)}" ${c.id===D.id?"selected":""}>${esc(c.display||"")} ${esc(c.id)}</option>`).join("");
+    sel.onchange = ()=>{ location.href = API + "/workspace/" + encodeURIComponent(sel.value); };
+  } catch(e) { sel.innerHTML = "<option>workspace server offline</option>"; }
+})();
 const POLISH_FILES = ["rgba.png", "full/back hair.png", "full/front hair.png",
   "full/face.png", "full/mouth.png", "full/topwear.png", "head/face.png"];
 let P = null;

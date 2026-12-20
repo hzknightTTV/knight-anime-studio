@@ -167,3 +167,33 @@ New code: `multiview_extract.py`, `multiview_enhance.py`, `multiview_ingest.py`,
 `bundle_texture_restore.py`, `facial_layers.py` plus their tests.
 Manifest: `studio/claymore/character.json`. Evidence:
 `reports/claymore/2026-12-20/`, `reports/MULTIVIEW-INGESTION.md`.
+
+## 10. Continuation - semantic correction and ALONSO recovery
+
+- **ALONSO is reachable again** at the canonical `1@100.70.231.35` with the
+  existing OpenSSH identity (`BatchMode=yes` works). The earlier rejection came
+  from using `100.100.107.71`, which is HZKNIGHT's own Tailscale address.
+  RTX 2060 12 GB and RTX 4060 6 GB were idle, torch 2.8.0+cu128. Method:
+  `reports/ALONSO-ACCESS.md`; recovery notice on NATS
+  `knight.events.connectivity.alonso.recovered`.
+- **Face-in-hair failure root-caused**: the back-head texture contains the
+  whole face. Full reconstruction repainted it as silver hair and DreamShaper
+  then generated a face inside the hair asset.
+- **Engine corrections** (`hair_polish.py`):
+  - `face_skin_mask`: face/head/neck/ear layer alpha is protected in *every*
+    hair component (front hair additionally protects the face ellipse).
+  - Donors, flow orientation and palette come only from hair-manifold pixels.
+  - Detail-preserving synthesis: authentic strands are kept; LIC only fills
+    flat/contaminated/missing pixels. Claymore detail 25.4 -> 24.4 (was
+    25.4 -> 16.6).
+  - `semantic_audit` / `semantic_ok`: rejects candidates that gain skin or
+    off-palette material, regardless of texture detail.
+  - `--inspect` read-only diagnosis, registered as `enhance.hair_inspect`.
+- **Corrected Claymore back-hair promotion**: detail 13.1 -> 20.1,
+  13.7 -> 20.7, 19.8 -> 20.5; material W1 16.5 -> 2.0, 16.5 -> 1.9,
+  23.9 -> 12.0; bundle gate passed and the rig was updated.
+- **Live verification**: WebGPU stage `?char=claymore`, captured at rest and
+  with `mouth=0.9` + head turn; hair follows the head and the face is intact.
+- Remaining: crown duplication/hard hairline, Forge `hair_white_fringe` and
+  `bust_cups`, `auto_qa` render-space mismatch, eye/mouth expression depth.
+
