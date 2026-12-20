@@ -1,6 +1,6 @@
 {
   "schema": "knight_pipeline_registry/1",
-  "version": "2026-12-20.3",
+  "version": "2026-12-20.4",
   "title": "KNIGHT Anime Studio character production pipeline",
   "updated": "2026-12-20",
   "maintainer": "KNIGHT Anime Studio (opencode)",
@@ -1050,6 +1050,11 @@
       "item": "speech storyboard numeric verification",
       "status": "frames captured, aperture deltas not yet checked in production_sheets",
       "source": "reports/HYBRID-ENGINE.md#8"
+    },
+    {
+      "item": "local RTX 2060 on HZKNIGHT (Monday hardware upgrade)",
+      "status": "planned; not installed. Mixed ROCm/CUDA requires separate envs and processes; See-through stays off the RX 6700 XT",
+      "source": "reports/HARDWARE-UPGRADE-2026-12-23.md"
     }
   ],
   "quality_rules": {

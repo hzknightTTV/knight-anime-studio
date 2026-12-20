@@ -2,7 +2,7 @@
 
 Generated from `workflows/pipeline_registry.json` by `scripts/workflow_registry.py --render`. Do not edit by hand: edit the registry (or the Workflow tab in the review workspace) and re-render.
 
-Registry version: `2026-12-20.3` - updated 2026-12-20
+Registry version: `2026-12-20.4` - updated 2026-12-20
 
 > Execution fields describe what the code actually runs. A stage marked `documented` exists only as a capability note, never as executed work.
 
@@ -350,6 +350,7 @@ python scripts\polish_bench.py --id knight_operator_v6 --component "後髪右束
 - **evolve-refine / --gpu-refine** - implemented, never run with a real GPU provider (`reports/HYBRID-ENGINE.md#8`)
 - **motion storyboards for every character** - captured only where the stage was driven; V1 has none (`reports/HYBRID-ENGINE.md#8`)
 - **speech storyboard numeric verification** - frames captured, aperture deltas not yet checked in production_sheets (`reports/HYBRID-ENGINE.md#8`)
+- **local RTX 2060 on HZKNIGHT (Monday hardware upgrade)** - planned; not installed. Mixed ROCm/CUDA requires separate envs and processes; See-through stays off the RX 6700 XT (`reports/HARDWARE-UPGRADE-2026-12-23.md`)
 
 ## Quality rules
 
