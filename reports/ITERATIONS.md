@@ -5,6 +5,9 @@ run, not a plan. Keep adding here instead of scattered chat notes.
 
 ## Adaptive hybrid component engine + V6 (2026-12-20)
 
+Living playbook for this system (architecture, technique catalogue, defect
+classes, gotchas, open optimizations): `reports/HYBRID-ENGINE.md`.
+
 `scripts/hybrid_engine.py` (+ `hybrid_engine_test.py`, 8 tests): per-component
 candidate generation and selection instead of whole-character regeneration.
 Techniques per layer: as-is, recolor, alpha-fix (solidify translucent features,
