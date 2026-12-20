@@ -70,6 +70,52 @@ def bbox_affine(src_bbox, dst_bbox) -> np.ndarray:
     return np.array([[s, 0, tx], [0, s, ty]], np.float32)
 
 
+def skin_bbox(rgba: np.ndarray, alpha_min: int = 200) -> list[int] | None:
+    """Largest warm-skin connected component (the face), as an xyxy bbox.
+
+    Warm means R - B > 12 with a bright red channel; this is measured on the
+    artwork (silver hair is neutral, armour is darker).  The largest component
+    is used so stray warm highlights cannot move the anchor.
+    """
+    rgb = rgba[..., :3].astype(np.int16)
+    warm = (((rgb[..., 0] - rgb[..., 2]) > 12) & (rgb[..., 0] > 150)
+            & (rgba[..., 3] > alpha_min)).astype(np.uint8)
+    if warm.sum() < 100:
+        return None
+    n, _lab, stats, _cent = cv2.connectedComponentsWithStats(warm, 8)
+    if n < 2:
+        return None
+    best = max(range(1, n), key=lambda i: stats[i, 4])
+    x, y, w, h = (int(v) for v in stats[best, :4])
+    return [x, y, x + w, y + h]
+
+
+def face_anchored_affine(master: np.ndarray, face_tex: np.ndarray,
+                         face_xy: tuple[int, int], geom_bbox,
+                         master_bbox) -> tuple[np.ndarray, str]:
+    """Master->bundle affine anchored on the face skin, not on bbox centring.
+
+    The rig bbox is asymmetric (hair and arms extend further on one side), so
+    centring the master in it shifts the mapping by hundreds of pixels.  The
+    face skin bbox is symmetric and measurable in both images; the height ratio
+    of the two figures agrees with it (measured 1.22 vs 1.218 on Claymore).
+    Falls back to bbox centring when either face cannot be measured.
+    """
+    base = bbox_affine(master_bbox, geom_bbox)
+    mb = skin_bbox(master)
+    fb = skin_bbox(face_tex)
+    if mb is None or fb is None:
+        return base, "bbox"
+    ms = np.median([(mb[2] - mb[0]) / max(1.0, fb[2] - fb[0]),
+                    (mb[3] - mb[1]) / max(1.0, fb[3] - fb[1])])
+    s = float(1.0 / ms)  # master is smaller than the bundle: scale it up
+    if not (0.4 <= s / max(base[0, 0], 1e-6) <= 2.5):
+        return base, "bbox (face ratio implausible)"
+    tx = face_xy[0] + fb[0] - mb[0] * s
+    ty = face_xy[1] + fb[1] - mb[1] * s
+    return np.array([[s, 0, tx], [0, s, ty]], np.float32), "face"
+
+
 def warp_rgba(rgba: np.ndarray, M: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     """Warp RGBA to a canvas in premultiplied space (no coloured transparent fringe)."""
     a = rgba[..., 3:4].astype(np.float32) / 255.0
@@ -186,7 +232,15 @@ def restore_bundle(cid: str, master: Path, groups: list[str], apply: bool = Fals
     sb, gb = alpha_bbox(src), alpha_bbox(geom)
     if sb is None or gb is None:
         return {"error": "empty master or rig geometry"}
-    M = bbox_affine(sb, gb)
+    face_idx = next((i for i, L in enumerate(model["layers"])
+                     if L.get("name") == "輪郭ベース"), None)
+    if face_idx is not None:
+        FL = model["layers"][face_idx]
+        face_tex = layer_texture(model, payload, face_idx)
+        M, anchor = face_anchored_affine(src, face_tex,
+                                         (int(FL.get("x", 0)), int(FL.get("y", 0))), gb, sb)
+    else:
+        M, anchor = bbox_affine(sb, gb), "bbox (no face layer)"
     aligned = warp_rgba(src, M, (W, H))
     stage = out_dir or (char / "texture_restore" / time.strftime("stage_%Y%m%d_%H%M%S"))
     stage.mkdir(parents=True, exist_ok=True)
@@ -194,7 +248,7 @@ def restore_bundle(cid: str, master: Path, groups: list[str], apply: bool = Fals
     doc = {"schema": "knight_texture_restore/1", "id": cid, "master": str(master),
            "master_sha256": hashlib.sha256(Path(master).read_bytes()).hexdigest()[:10],
            "bundle_size": [W, H], "source_bbox": sb, "rig_bbox": gb,
-           "affine": M.tolist(), "groups": groups, "layers": {},
+           "affine": M.tolist(), "anchor": anchor, "groups": groups, "layers": {},
            "applied": False, "staged": str(stage)}
     patched: dict[int, Path] = {}
     for g in groups:

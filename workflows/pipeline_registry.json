@@ -1,0 +1,1026 @@
+{
+  "schema": "knight_pipeline_registry/1",
+  "version": "2026-12-20.1",
+  "title": "KNIGHT Anime Studio character production pipeline",
+  "updated": "2026-12-20",
+  "maintainer": "KNIGHT Anime Studio (opencode)",
+  "source_of_truth_note": "execution fields describe what the code actually runs; documented-only stages are marked status=documented. Evidence is from manifests (studio/<id>/character.json history), reports/ and measured runs - never from intent alone.",
+  "engines": {
+    "decompose": "see-through (pinned fc4440d)",
+    "rig": "live2d-forge / k2d_bundle",
+    "hybrid": "hybrid_engine",
+    "hair": "hair-polish-v2-flow-lic",
+    "component": "component-polish-v1",
+    "texture_restore": "mask-guided-2048-restore",
+    "stage": "forge stage (WebGPU)",
+    "psd2live": "psd2live 4.0.0 (evaluated, MCP-integrated)"
+  },
+  "phases": [
+    "ingest",
+    "prepare",
+    "decompose",
+    "assemble",
+    "rig",
+    "publish",
+    "enhance",
+    "animate",
+    "verify"
+  ],
+  "stages": [
+    {
+      "id": "ingest.multiview",
+      "phase": "ingest",
+      "title": "Multiview extraction + adaptive source enhancement",
+      "script": "scripts/multiview_ingest.py",
+      "doc": "reports/MULTIVIEW-INGESTION.md",
+      "execution": "conditional",
+      "trigger": "master artwork contains more than one view (front / three-quarter / back)",
+      "inputs": [
+        "master sheet RGBA",
+        "identity id"
+      ],
+      "outputs": [
+        "studio/<id>/views/*.png native crops",
+        "views.json",
+        "enhanced/master xN.png",
+        "enhanced/views/*",
+        "ingest.json",
+        "enhancement.json"
+      ],
+      "models": [
+        "RealESRGAN_x4plus.pth",
+        "RealESRGAN_x4plus_anime_6B.pth"
+      ],
+      "params": {
+        "target_scale": "1.6 x decomposition resolution (1024 -> 1638 px long side), snapped to half steps, capped at 2.5x, skipped below 1.15x",
+        "cache_key": "source RGBA content hash + model + target scale + tile + overlap + policy version"
+      },
+      "decision": "enhance the master ONCE (cross-view identity consistency), then extract views; model chosen by score = 0.45*SSIM(masked) + 0.3*(1-labMAE/255) + 0.15*edge_corr + 0.1*sharpness_ratio, eligible only with SSIM>=0.85, Lab MAE<=7, edge corr>=0.93, alpha IoU>=0.98",
+      "fallback": "classical Lanczos + restrained unsharp is measured as a floor but deliberately not production-eligible",
+      "evidence": "Claymore: native views 298x830 / 296x839 / 292x823, selected RealESRGAN x4plus at 2.0x (score .8368 vs anime .8230); enhanced master 2304x1728 sha c199fddfbb",
+      "chars_run": [
+        "claymore"
+      ]
+    },
+    {
+      "id": "prepare.prep",
+      "phase": "prepare",
+      "title": "Artwork preparation (matte, RGBA, composition check)",
+      "script": "scripts/studio.py prep",
+      "helpers": [
+        "scripts/matte_birefnet.py",
+        "scripts/matte_rembg.py",
+        "scripts/key_white_bg.py",
+        "scripts/validate_composition.py"
+      ],
+      "execution": "automatic",
+      "trigger": "new artwork",
+      "inputs": [
+        "art.png"
+      ],
+      "outputs": [
+        "rgba.png",
+        "prep.json",
+        "manifest prep entry"
+      ],
+      "params": {},
+      "decision": "matte the artwork and validate composition (full body expected); the original art is never overwritten",
+      "fallback": "none recorded",
+      "chars_run": [
+        "claymore",
+        "knight_operator",
+        "knight_operator_v3",
+        "knight_operator_v4",
+        "knight_operator_v5",
+        "knight_operator_v6",
+        "second_char"
+      ]
+    },
+    {
+      "id": "decompose.seethrough",
+      "phase": "decompose",
+      "title": "Semantic layer decomposition (See-through)",
+      "script": "scripts/studio.py decompose",
+      "helpers": [
+        "scripts/run_decompose.py",
+        "scripts/head_layers.py"
+      ],
+      "doc": "reports/HYBRID-ENGINE.md, reports/RESUME-REPORT.md",
+      "execution": "automatic",
+      "trigger": "prepared RGBA and no cache hit",
+      "inputs": [
+        "rgba.png"
+      ],
+      "outputs": [
+        "full/<id>/*.png + <id>.psd",
+        "head/<id>/*.png + <id>.psd",
+        "<id>_depth.psd",
+        "metrics.json",
+        "manifest decompose entry"
+      ],
+      "models": [
+        "LayerDiff3D seethroughv0.0.2",
+        "Marigold depth seethroughv0.0.1"
+      ],
+      "params": {
+        "profile": "balanced (default)",
+        "inference_resolution": 1024,
+        "input_cap": "hard 1024 square fit - the dominant resolution bottleneck (measured)",
+        "structure_opt": "optional flag, one UNet group per pass + merge (1.73-1.92x speedup)",
+        "device": "auto policy: ALONSO RTX 2060 for the 10.4 GiB full pass; RX 6700 XT reserved unless --device local"
+      },
+      "decision": "content-addressed cache (input sha + profile + params + stage version) skips the run on a hit; device ranking through gpu_scheduler under the owner policy; never See-through on the HZKNIGHT RX 6700 XT",
+      "fallback": "none - a failed remote run can be retried locally only with explicit --device local (policy-forbidden for decomposition)",
+      "evidence": "Claymore: 509.1 s on ALONSO RTX 2060, 49 layers, structure-opt, peak 10.34 GB. V6: 1142.9 s legacy path, 50 layers. V5 structure-opt: 427.1 s total vs 821.7 s without (1.92x).",
+      "chars_run": [
+        "claymore",
+        "knight_operator",
+        "knight_operator_v3",
+        "knight_operator_v4",
+        "knight_operator_v5",
+        "knight_operator_v5legacy",
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "assemble.repair",
+      "phase": "assemble",
+      "title": "Layer hygiene repair",
+      "script": "scripts/studio.py repair",
+      "helpers": [
+        "scripts/repair_layers.py"
+      ],
+      "execution": "conditional",
+      "trigger": "translucent face layer (median alpha < 160), eyewhite bleed, mouth guard starvation",
+      "inputs": [
+        "decomposed layers"
+      ],
+      "outputs": [
+        "repaired layer PNGs in place (logged in manifest)"
+      ],
+      "params": {
+        "face_opacity_rule": "alpha > 24 becomes opaque when median solid alpha < 160"
+      },
+      "decision": "only defective layers are rewritten; V4-style solid faces stay byte-identical",
+      "evidence": "V5 face median alpha 56 -> mouth guard 235 -> 2959 px; composite MAE 6.01 -> 2.76",
+      "chars_run": [
+        "knight_operator",
+        "knight_operator_v3",
+        "knight_operator_v4",
+        "knight_operator_v5"
+      ],
+      "not_run_on": [
+        "claymore",
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "assemble.open_mouth",
+      "phase": "assemble",
+      "title": "Open-mouth artwork + mouth layers",
+      "script": "scripts/studio.py open-mouth",
+      "helpers": [
+        "scripts/make_open_mouth.py"
+      ],
+      "execution": "automatic",
+      "trigger": "after decomposition/repair, before rig",
+      "inputs": [
+        "face layer",
+        "mouth layer"
+      ],
+      "outputs": [
+        "open_mouth.png",
+        "open_mouth.default.png",
+        "mouth P2L layers"
+      ],
+      "params": {
+        "face_matte_erosion": "13 px at alpha > 200"
+      },
+      "decision": "regenerate whenever face/mouth layers change; after layer hygiene, never before",
+      "chars_run": [
+        "claymore",
+        "knight_operator",
+        "knight_operator_v3",
+        "knight_operator_v4",
+        "knight_operator_v5",
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "assemble.hybrid",
+      "phase": "assemble",
+      "title": "Adaptive hybrid component engine",
+      "script": "scripts/studio.py hybrid",
+      "helpers": [
+        "scripts/hybrid_engine.py"
+      ],
+      "doc": "reports/HYBRID-ENGINE.md",
+      "execution": "conditional",
+      "trigger": "a component fails the visual floors or the bundle audit",
+      "inputs": [
+        "full/ + head/ layer PNGs",
+        "rgba.png",
+        "optional legacy decomposition"
+      ],
+      "outputs": [
+        "staged rig + gate report",
+        "promoted bundle with *.pre_hybrid_* backups"
+      ],
+      "params": {
+        "techniques": [
+          "as-is",
+          "recolor",
+          "alpha-fix",
+          "occlusion-recolor",
+          "gap-fill",
+          "leg-source",
+          "cross-dir",
+          "alonso-legacy",
+          "evolve-refine"
+        ],
+        "score": "0.42 coverage + 0.28 (1-MAE/30) + 0.12 solidity + 0.08 (1-spill) + 0.10 centroid",
+        "winner_margins": "safe techniques 0.005; rescue techniques need a defective as-is and 0.08 (0.03 fresh ALONSO)"
+      },
+      "decision": "per component: candidates -> score vs own source -> winner -> stage -> rig -> gate -> promote only if the gate passes",
+      "fallback": "keep as-is when no candidate beats the margin",
+      "evidence": "V4 .8274/.6.9/.8776 -> .9777/1.6/.9949; V5 .9686/15.3/.9988 -> .9890/1.5/.999; V6 first pass bundle patch (21).",
+      "chars_run": [
+        "knight_operator_v4",
+        "knight_operator_v5",
+        "knight_operator_v6",
+        "claymore"
+      ],
+      "caveat": "Claymore's recorded hybrid run produced ZERO candidates and was never applied (history: hybrid rc=0 apply=false candidates=[]) - the engine ran but had no effect."
+    },
+    {
+      "id": "rig.forge",
+      "phase": "rig",
+      "title": "Forge K2D bundle",
+      "script": "scripts/studio.py rig",
+      "helpers": [
+        "scripts/k2d_bundle.py",
+        "forge-src live2d-forge"
+      ],
+      "execution": "automatic",
+      "trigger": "PSD assembly ready",
+      "inputs": [
+        "full/ + head/ layers",
+        "open_mouth.png",
+        "rgba.png",
+        "forge_work PSD assembly"
+      ],
+      "outputs": [
+        "<id>.k2d",
+        "forge_work/<id>.psd",
+        "<id>.k2d.build.json",
+        "manifest rig entry (sha, visual metrics)"
+      ],
+      "params": {
+        "cache": "content hash of every rig input",
+        "fix_mouth": "always after build",
+        "visual_gate": "--visual-gate fails hard; default warns"
+      },
+      "decision": "identical sha is warned loudly (identical_sha=true); a rig that breaches the floors is recorded with visual_problems; CHARACTERS THAT PASS THE FLOORS ARE NOT CHURNED",
+      "fallback": "none - the bundle is the production artifact",
+      "evidence": "Claymore: 3 rig attempts, final IoU .9876 face MAE 5.79 legs .9945; V4 best chin MAE 2.12; V3 IoU .9901.",
+      "chars_run": [
+        "claymore",
+        "knight_operator",
+        "knight_operator_v3",
+        "knight_operator_v4",
+        "knight_operator_v5",
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "publish.register",
+      "phase": "publish",
+      "title": "Register in the live stage",
+      "script": "scripts/studio.py register",
+      "helpers": [
+        "scripts/register_stage_char.py",
+        "forge-src site sync"
+      ],
+      "execution": "automatic",
+      "trigger": "after every bundle/manifest change",
+      "inputs": [
+        "<id>.k2d",
+        "character.json"
+      ],
+      "outputs": [
+        "stage manifest entry",
+        "pages_dist synced"
+      ],
+      "params": {},
+      "decision": "register now runs site sync so the served stage cannot drift from the bundle (measured twice as a real bug)",
+      "chars_run": [
+        "claymore",
+        "knight_operator",
+        "knight_operator_v3",
+        "knight_operator_v4",
+        "knight_operator_v5",
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "enhance.texture_restore",
+      "phase": "enhance",
+      "title": "Mask-guided 2048 texture restore from the enhanced master",
+      "script": "scripts/bundle_texture_restore.py",
+      "doc": "reports/HYBRID-ENGINE.md#11",
+      "execution": "conditional",
+      "trigger": "an enhanced master exists AND the K2D texture canvas is 2048",
+      "inputs": [
+        "<id>.k2d",
+        "enhanced front view"
+      ],
+      "outputs": [
+        "staged before/after textures",
+        "report.json",
+        "patched bundle + backup (--apply)"
+      ],
+      "params": {
+        "min_alpha": 32,
+        "groups": [
+          "face",
+          "eyes",
+          "all-face"
+        ]
+      },
+      "decision": "align master to rig geometry bbox; replace only RGB inside each layer's alpha; accept a layer when mask_px>=40 AND detail_gain>=1.10 AND (SSIM vs master>=0.80 OR detail_before<8 with SSIM>=0.60); alpha/offsets/geometry untouched",
+      "fallback": "keep the original texture for rejected layers",
+      "evidence": "Claymore face/eye layers: 14 measured, 8 accepted, mean detail gain 5.21x. DreamShaper @.30 on the same face was rejected (5.43 -> 5.68).",
+      "chars_run": [
+        "claymore"
+      ],
+      "limitation": "only RGB is restored and only for the groups listed above. After the face-anchored alignment fix (2026-12-20) the master maps to the bundle at only 1.22x, so small features (eyes, lashes) have NO extra information in the master - they are already higher-resolution in the bundle. The earlier '8 layers accepted, mean gain 5.21x' came from a mis-centred mapping and must not be trusted; restore is useful for large regions (face contour, hair mass), not for small features."
+    },
+    {
+      "id": "enhance.mouth_interior",
+      "phase": "enhance",
+      "title": "Mesh-aware mouth interior reconstruction",
+      "script": "scripts/mouth_interior.py",
+      "doc": "reports/CELESTE-BENCHMARK.md",
+      "execution": "conditional",
+      "trigger": "the rig has p2lMouth meshes with atlas textures",
+      "inputs": [
+        "<id>.k2d (p2lMouth meshes + 口P2L_* atlases)"
+      ],
+      "outputs": [
+        "patched mouth atlas textures in the bundle + backup",
+        "audit report"
+      ],
+      "params": {
+        "paint": "cavity depth, teeth band with separations, tongue, gums, gloss only on sampled texels"
+      },
+      "decision": "inverse-map every sampled texel through the mesh rest geometry; paint only there; other atlas texels stay byte-identical",
+      "evidence": "V6 sampled-region detail 5.56 -> 15.88, chroma 11.8 -> 15.4; Claymore 4.01 -> 12.39, chroma 11.79 -> 17.48",
+      "chars_run": [
+        "knight_operator_v6",
+        "claymore"
+      ]
+    },
+    {
+      "id": "enhance.facial_layers",
+      "phase": "enhance",
+      "title": "Semantic facial layers the engine animates",
+      "script": "scripts/facial_layers.py",
+      "doc": "reports/CELESTE-BENCHMARK.md",
+      "execution": "conditional",
+      "trigger": "the rig lacks 瞳孔 / ハイライト / 閉じ目 / 顎裏",
+      "inputs": [
+        "<id>.k2d"
+      ],
+      "outputs": [
+        "new layers 瞳孔R/L, ハイライト1R/L, 閉じ目R/L, 顎裏",
+        "paintedBlink, browAmp, eye curve C",
+        "staged bundle + backup"
+      ],
+      "params": {
+        "browAmp": 15
+      },
+      "decision": "lift the pupil and glint from the iris, inpaint the iris base so it is not double-darkened, paint the closed lid from lid skin + lash colours, derive the under-jaw shadow from neck/face",
+      "fallback": "paintedBlink is only set after the stage A/B passes at blink 0 / 0.5 / 1",
+      "chars_run": [
+        "claymore"
+      ],
+      "not_backported": [
+        "knight_operator_v6 is still missing these parts"
+      ]
+    },
+    {
+      "id": "enhance.hair_polish",
+      "phase": "enhance",
+      "title": "Structure-aware hair/material reconstruction",
+      "script": "scripts/hair_polish.py",
+      "helpers": [
+        "scripts/polish_core.py"
+      ],
+      "doc": "reports/HYBRID-ENGINE.md#9",
+      "execution": "conditional",
+      "trigger": "a hair component is flat / detail-poor / material-drifted",
+      "inputs": [
+        "<id>.k2d hair textures",
+        "rgba.png"
+      ],
+      "outputs": [
+        "staged <id>.hairpolished.k2d",
+        "report JSON",
+        "bundle backup + promoted bundle when the gate passes"
+      ],
+      "models": [
+        "dreamshaper-xl-lightning",
+        "Illustrious-XL-v2.0",
+        "sd_xl_base_1.0 (+ refiner, sdxl-vae-fp16-fix)",
+        "crystalClearXL",
+        "RealESRGAN anime 6B (optional SR)"
+      ],
+      "params": {
+        "modes": [
+          "partial",
+          "full-procedural",
+          "full-hybrid",
+          "full-diffusion"
+        ],
+        "model_presets": {
+          "dreamshaper-lightning": {
+            "denoise": 0.5,
+            "steps": 6
+          },
+          "illustrious-xl": {
+            "denoise": 0.55
+          },
+          "sdxl-base": {
+            "denoise": 0.45
+          },
+          "crystal-clear-xl": {
+            "denoise": 0.5
+          },
+          "sdxl-base-refiner": {
+            "denoise": 0.5
+          }
+        },
+        "cli_defaults": {
+          "model": "illustrious-xl",
+          "denoise": "0.55 for full modes, 0.45 for partial"
+        },
+        "procedural": "multi-scale structure tensor -> harmonic double-angle orientation -> multi-octave LIC -> palette cohesion -> deartifact"
+      },
+      "decision": "procedural first; diffusion candidate is kept only when its score >= the procedural score; deartifact always; per mode when --compare",
+      "gate": {
+        "bundle_iou": "after >= before - 0.002",
+        "regions": "no region MAE > 1.25x before + 2 and no coverage drop > 0.05 (face MAE exempted when face identity is OK)",
+        "face_identity": "mean_diff <= 1.0 and changed_gt5_frac <= 0.05",
+        "hair_improved": "median detail gain >= 1.15 AND mean flat fraction <= 0.05 AND median material W1 ratio <= 1.1"
+      },
+      "fallback": "keep the procedural result when diffusion does not beat it; keep the original component when the bundle gate fails",
+      "evidence": "V6 promoted: back-hair detail 4.0-4.8 -> 10-14, flat 31-43% -> 0-0.3%, material W1 7-8 -> 2-4; Claymore: 3 back-hair textures promoted, front hair rejected (material W1 7.08 -> 61.76)",
+      "chars_run": [
+        "knight_operator_v6",
+        "claymore"
+      ]
+    },
+    {
+      "id": "enhance.component_polish",
+      "phase": "enhance",
+      "title": "Universal per-component polish",
+      "script": "scripts/component_polish.py",
+      "execution": "conditional",
+      "trigger": "a non-hair component needs material repair",
+      "inputs": [
+        "layer PNGs of a character"
+      ],
+      "outputs": [
+        "staged polished textures + report"
+      ],
+      "params": {
+        "profiles": [
+          "skin",
+          "eye",
+          "mouth",
+          "cloth",
+          "hair",
+          "generic"
+        ],
+        "diffusion": "optional (--diffusion)"
+      },
+      "decision": "profile chosen by component semantics; local alpha hygiene, edge decontamination, hidden-region fill, flow-guided detail, material match",
+      "chars_run": []
+    },
+    {
+      "id": "enhance.super_resolve",
+      "phase": "enhance",
+      "title": "Tiled alpha-preserving super-resolution",
+      "script": "scripts/super_resolve.py",
+      "execution": "manual/utility",
+      "trigger": "line-art or texture needs more effective resolution",
+      "inputs": [
+        "RGBA image"
+      ],
+      "outputs": [
+        "upscaled RGBA image + JSON report"
+      ],
+      "models": [
+        "RealESRGAN anime 6B (preferred for anime line art)",
+        "RealESRGAN x4plus",
+        "classical fallback"
+      ],
+      "params": {
+        "tile": 512,
+        "overlap": 64,
+        "keep_size": "optional"
+      },
+      "decision": "a model is reported genuine only when detail actually increases; otherwise the classical result is labelled",
+      "evidence": "anime 6B 4.7 s vs x4plus ~38 s for one 354x666 strand",
+      "chars_run": []
+    },
+    {
+      "id": "verify.semantic_qa",
+      "phase": "verify",
+      "title": "Semantic QA through HYDRA vision",
+      "script": "scripts/semantic_qa.py",
+      "execution": "manual",
+      "trigger": "after a visual change, as an independent judgement",
+      "inputs": [
+        "component or render PNG"
+      ],
+      "outputs": [
+        "verdict JSON with defects"
+      ],
+      "models": [
+        "HYDRA vision capability (GOAT provider, deepseek-v4-flash-vision-exp)"
+      ],
+      "decision": "advisory, not a hard gate (it still rejects the lower-third flatness that the numbers also show)",
+      "chars_run": [
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "verify.auto_qa",
+      "phase": "verify",
+      "title": "Automated character QA + repair routing",
+      "script": "scripts/auto_qa.py",
+      "helpers": [
+        "scripts/render_qa.py",
+        "scripts/render_k2d.py",
+        "scripts/image_router.py"
+      ],
+      "execution": "manual",
+      "trigger": "before declaring a character done",
+      "inputs": [
+        "<id>.k2d + source artwork"
+      ],
+      "outputs": [
+        "defect list (critical/major/low) + repair routing JSON",
+        "optional QA copy repairs"
+      ],
+      "decision": "routes anime defects to comfyui/illustrious_xl_v2; repairs only in a QA copy unless --apply",
+      "known_issue": "render-relative geometry compares a 2048 bundle against the 1024 source and does not know the new facial layers - it blocks Claymore while the rig visual gate and the live stage pass. Tool mismatch, not a hidden defect.",
+      "chars_run": [
+        "knight_operator_v4",
+        "claymore"
+      ]
+    },
+    {
+      "id": "verify.visual_regression",
+      "phase": "verify",
+      "title": "Visual regression floors",
+      "script": "scripts/visual_regression.py",
+      "doc": "reports/visual-baselines.json",
+      "execution": "manual",
+      "trigger": "after a rig or any facial/hair change",
+      "inputs": [
+        "<id>.k2d + its source"
+      ],
+      "outputs": [
+        "rest render vs source metrics (IoU, face MAE, legs coverage)",
+        "baseline update only with --accept/--force-reviewed"
+      ],
+      "decision": "V3-derived floors; a baseline marked defective is never used as the bar; --accept refuses floor failures (exit 2)",
+      "known_issue": "Claymore has no accepted baseline entry yet; the gate is not recorded in its manifest",
+      "chars_run": [
+        "knight_operator",
+        "knight_operator_v3",
+        "knight_operator_v4",
+        "knight_operator_v5"
+      ]
+    },
+    {
+      "id": "verify.speech",
+      "phase": "verify",
+      "title": "Speech / viseme verification",
+      "script": "scripts/speech_verify.py",
+      "execution": "manual",
+      "trigger": "after a voice track exists",
+      "inputs": [
+        "voice WAV + viseme track"
+      ],
+      "outputs": [
+        "speech/verify.json (aperture peaks, correlation, viseme matrix)"
+      ],
+      "decision": "aperture must correlate with the strongest vowel and have no flags",
+      "evidence": "V6: peaks 1.0, correlation 0.985, no flags",
+      "chars_run": [
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "verify.stage",
+      "phase": "verify",
+      "title": "Live stage visual verification",
+      "script": "forge stage at http://127.0.0.1:8798/stage/?char=<id>",
+      "execution": "manual",
+      "trigger": "after register - the assembled character is the primary quality test",
+      "inputs": [
+        "registered bundle"
+      ],
+      "outputs": [
+        "screenshots / motion frames captured to reports or outputs"
+      ],
+      "decision": "blink at 1 / 0.5 / 0, mouth 0 / 0.6 / 1, head turn and hair follow; numerical improvements alone are insufficient when the visible result is defective",
+      "chars_run": [
+        "claymore",
+        "knight_operator_v6",
+        "knight_operator",
+        "knight_operator_v3",
+        "knight_operator_v4",
+        "knight_operator_v5"
+      ]
+    },
+    {
+      "id": "publish.review_workspace",
+      "phase": "publish",
+      "title": "Review workspace generation + actions",
+      "script": "scripts/production_sheets.py",
+      "helpers": [
+        "scripts/workspace_server.py",
+        "scripts/motion_capture.py"
+      ],
+      "execution": "manual",
+      "trigger": "after a production step",
+      "inputs": [
+        "character outputs + manifest + metrics"
+      ],
+      "outputs": [
+        "outputs/studio/<id>/sheets/index.html + sheets/*.png",
+        "workspace API on :8801"
+      ],
+      "params": {
+        "tabs": [
+          "Overview",
+          "Master",
+          "Components",
+          "Facial",
+          "Hair",
+          "Rig",
+          "Defects",
+          "Evolution",
+          "Polish",
+          "Workflow",
+          "Motion",
+          "Cinematic",
+          "Performance"
+        ]
+      },
+      "decision": "the Polish tab talks to workspace_server (:8801) for versions, rollback, editors, regenerate, approve, recipes and jobs",
+      "chars_run": [
+        "claymore",
+        "knight_operator_v6",
+        "knight_operator",
+        "knight_operator_v3",
+        "knight_operator_v4",
+        "knight_operator_v5"
+      ]
+    },
+    {
+      "id": "publish.psd2live",
+      "phase": "rig",
+      "title": "PSD2Live alternative authoring/rig path (evaluated)",
+      "script": "external: PSD2Live 4.0.0 headless + native MCP",
+      "doc": "reports/PSD2LIVE-EVALUATION.md",
+      "execution": "experimental",
+      "trigger": "explicit request - compares automatic rigging/articulation against Forge",
+      "inputs": [
+        "layered PSD"
+      ],
+      "outputs": [
+        ".psd2live project",
+        ".p2lrt / .moc3 / .cmo3 / PSD / web exports"
+      ],
+      "params": {
+        "tool_profile": "full (flat shape, scope all)",
+        "auth": "local bearer token in the instance registry"
+      },
+      "decision": "integrate only capabilities that substantially improve the existing pipeline; do not duplicate working Forge functionality",
+      "evidence": "Claymore PSD imported: 25 layers, 86 parameters, 26 meshes, 28 deformers, 26 physics groups, 5 motions generated automatically; rest and 9-pose renders verified; an edit committed through history; exports moc3 and png-sequence completed; p2lrt and web failed with upstream 'Unknown parameter: ParamBrowLAngle'",
+      "chars_run": [
+        "claymore"
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "hair.dreamshaper65.backstrand",
+      "component": "hair",
+      "params": {
+        "model": "dreamshaper-lightning",
+        "denoise": 0.65,
+        "max_side": 1024
+      },
+      "selection": {
+        "domain": "hair",
+        "priority": 10,
+        "applies_when": {
+          "detail_ratio": {
+            "lt": 0.75
+          }
+        },
+        "reason": "procedural detail below 75% of the intact donor: one fast DreamShaper pass at the strength that won the V6 comparison"
+      },
+      "measured": {
+        "detail": "selected visually over SDXL Base+Refiner",
+        "time_s": 14.1
+      },
+      "status": "verified",
+      "source": "reports/polish/2026-12-20/INDEX.md"
+    },
+    {
+      "id": "hair.dreamshaper65.escalation",
+      "component": "hair",
+      "params": {
+        "model": "dreamshaper-lightning",
+        "denoise": 0.65,
+        "sr": "RealESRGAN_x4plus_anime_6B"
+      },
+      "selection": {
+        "domain": "hair",
+        "priority": 20,
+        "applies_when": {
+          "detail_ratio": {
+            "lt": 0.9
+          }
+        },
+        "reason": "defect between 75% and 90% of the donor: DreamShaper plus super-resolution was the best measured sequence"
+      },
+      "measured": {
+        "detail": 14.56,
+        "material_w1": 2.42,
+        "time_s": 19.2
+      },
+      "status": "verified",
+      "source": "reports/HYBRID-ENGINE.md#9.3"
+    },
+    {
+      "id": "hair.procedural_only",
+      "component": "hair",
+      "params": {},
+      "selection": {
+        "domain": "hair",
+        "priority": 90,
+        "applies_when": {
+          "any": true
+        },
+        "reason": "detail already at donor level: no generative pass, the procedural result stands"
+      },
+      "measured": {
+        "detail": 8.2,
+        "material_w1": 5.66,
+        "time_s": 1.0
+      },
+      "status": "verified",
+      "source": "reports/HYBRID-ENGINE.md#9.3"
+    },
+    {
+      "id": "hair.dreamshaper_sr",
+      "component": "hair",
+      "params": {
+        "sequence": "DreamShaper Lightning 6 steps + RealESRGAN anime 6B"
+      },
+      "measured": {
+        "detail": 14.56,
+        "material_w1": 2.42,
+        "time_s": 19.2
+      },
+      "status": "verified",
+      "source": "reports/HYBRID-ENGINE.md#9.3"
+    },
+    {
+      "id": "hair.procedural_sr",
+      "component": "hair",
+      "params": {
+        "sequence": "full procedural + RealESRGAN anime 6B"
+      },
+      "measured": {
+        "detail": 14.11,
+        "material_w1": 4.39,
+        "time_s": 4.7
+      },
+      "status": "verified",
+      "source": "reports/HYBRID-ENGINE.md#9.3"
+    },
+    {
+      "id": "face.texture_restore_2048",
+      "component": "face",
+      "params": {
+        "master": "enhanced front 2x",
+        "layers": "face,eyes"
+      },
+      "measured": {
+        "detail": 16.93,
+        "ssim_vs_original": 0.666,
+        "mean_gain": "5.21x",
+        "time": "seconds, no model"
+      },
+      "status": "verified",
+      "source": "reports/CLAYMORE-POLISH-2026-12-20.md#4"
+    },
+    {
+      "id": "mouth.mesh_aware_interior",
+      "component": "mouth",
+      "params": {
+        "script": "mouth_interior.py"
+      },
+      "measured": {
+        "v6_detail": "5.56 -> 15.88",
+        "claymore_detail": "4.01 -> 12.39"
+      },
+      "status": "verified",
+      "source": "reports/CELESTE-BENCHMARK.md"
+    },
+    {
+      "id": "sdxl.fp16_fix_vae",
+      "component": "generative",
+      "params": {
+        "vae": "sdxl-vae-fp16-fix for encode AND decode"
+      },
+      "measured": {
+        "fix": "black output on gfx1031 with the checkpoint VAE"
+      },
+      "status": "verified",
+      "source": "reports/HYBRID-ENGINE.md#9.6"
+    },
+    {
+      "id": "decompose.structure_opt",
+      "component": "decompose",
+      "params": {
+        "flag": "--structure-opt"
+      },
+      "measured": {
+        "speedup": "1.73x warm (524.3 -> 302.5 s), 1.92x vs V4 path"
+      },
+      "status": "verified",
+      "source": "reports/ITERATIONS.md"
+    }
+  ],
+  "character_sequences": {
+    "claymore": {
+      "manifest": "studio/claymore/character.json",
+      "commit": "90c7687",
+      "executed": [
+        "init",
+        "prep",
+        "decompose",
+        "hybrid (0 candidates, not applied)",
+        "open_mouth",
+        "rig",
+        "rig (3 visual problems)",
+        "rig",
+        "texture_restore (8 layers)",
+        "mouth_interior",
+        "register",
+        "hair_polish_selective (DreamShaper .5, 3 back-hair layers)",
+        "facial_layers",
+        "register",
+        "painted_blink_curve",
+        "register"
+      ],
+      "hair_commands_recovered": {
+        "report": "reports/CLAYMORE-POLISH-2026-12-20.md#5",
+        "described": "hair_polish.py in full-hybrid mode, DreamShaper XL Lightning @0.5, max side 1440, then only the 3 back-hair textures were patched from the staged bundle",
+        "note": "the selective promotion is a MANUAL step - the manifest records hair_polish_selective, the CLI has no selective flag"
+      }
+    },
+    "knight_operator_v6": {
+      "manifest": "studio/knight_operator_v6/character.json",
+      "executed": [
+        "init",
+        "prep",
+        "decompose (1142.9 s, 50 layers, legacy full path)",
+        "open_mouth",
+        "rig",
+        "hybrid_bundle_patch",
+        "register",
+        "hair_polish (partial)",
+        "register",
+        "mouth_interior",
+        "register",
+        "mouth_interior",
+        "register",
+        "hair_polish (partial)",
+        "register"
+      ],
+      "hair_commands_recovered": {
+        "source": "reports/HANDOFF-2026-12-20-POLISH.md#3",
+        "commands": [
+          "python scripts\\hair_polish.py --id knight_operator_v6 --stage --no-diffusion",
+          "python scripts\\hair_polish.py --id knight_operator_v6 --stage --mode full-hybrid --max-side 1440",
+          "python scripts\\hair_polish.py --id knight_operator_v6 --apply --reuse-staged <bundle.k2d>",
+          "python scripts\\hair_gen_compare.py --id knight_operator_v6 --component \"後髪右束\" --models dreamshaper-lightning,sdxl-base-refiner --denoise 0.5,0.65 --max-side 1024",
+          "python scripts\\polish_bench.py --id knight_operator_v6 --component \"後髪右束\" --max-side 1440"
+        ]
+      }
+    }
+  },
+  "bypassed_findings": [
+    {
+      "finding": "Hybrid per-component selection is the promoted technique for V4/V5/V6, but Claymore's hybrid run produced zero candidates and was never applied.",
+      "evidence": "claymore manifest history: hybrid rc=0 apply=false candidates=[]",
+      "impact": "the headline 'adaptive component engine' did not touch Claymore"
+    },
+    {
+      "finding": "DreamShaper XL Lightning @0.65 was the preferred hair experiment (14.1 s), but Claymore's hair pass used 0.5 with no recorded re-measurement.",
+      "evidence": "reports/polish/2026-12-20/INDEX.md vs claymore manifest hair_polish_selective denoise=0.5",
+      "impact": "possibly under-refined hair; the adaptive rule says choose by defect severity, which was not measured"
+    },
+    {
+      "finding": "The 1024-cap bypass (mask-guided 2048 restore) is applied only to face/eye groups although the enhanced master covers hair, armor and clothing.",
+      "evidence": "bundle_texture_restore groups face/eyes/all-face; claymore history texture_restore layers 8",
+      "impact": "hair and armor keep 1024-era detail"
+    },
+    {
+      "finding": "Front hair was rejected on material drift and the defective original was kept; no reconstruction from the enhanced master was attempted.",
+      "evidence": "reports/CLAYMORE-POLISH-2026-12-20.md#5",
+      "impact": "the known crown/hairline defect survived"
+    },
+    {
+      "finding": "Celeste-style semantic facial layers were built only for Claymore; the flagship V6 still lacks painted blink, pupil, highlight and under-jaw.",
+      "evidence": "facial_layers chars_run=[claymore]; V6 manifest has no facial_layers stage",
+      "impact": "blink quality remains below the benchmark on the flagship"
+    },
+    {
+      "finding": "auto_qa is not part of any recorded stage sequence, and for Claymore its render-space checks contradict the rig gate and live stage.",
+      "evidence": "no auto_qa stage in any manifest; reports/CLAYMORE-POLISH-2026-12-20.md#7",
+      "impact": "QA either not run or producing false blockers"
+    },
+    {
+      "keyword": "visual_regression",
+      "finding": "The visual regression gate is never recorded in Claymore's manifest and Claymore has no accepted baseline entry.",
+      "evidence": "claymore history has no visual_regression stage; reports/visual-baselines.json",
+      "impact": "no regression protection for the newest character"
+    },
+    {
+      "finding": "The repair stage was skipped for Claymore although Forge verify later flagged hair_white_fringe and bust_cups.",
+      "evidence": "claymore history lacks repair; reports/CLAYMORE-POLISH-2026-12-20.md#7",
+      "impact": "known gates not cleared"
+    },
+    {
+      "finding": "The sequence benchmark says DreamShaper+SR is the best hair sequence (detail 14.56), but Claymore's hair pass used DreamShaper without super-resolution.",
+      "evidence": "reports/HYBRID-ENGINE.md#9.3 vs claymore hair stage",
+      "impact": "lower detail than the measured optimum"
+    },
+    {
+      "finding": "Celeste's faceOutlineless and faceCenterUV semantics are supported by the engine but still absent from our bundle JSON.",
+      "evidence": "reports/CELESTE-BENCHMARK.md section 2",
+      "impact": "feature registration under head rotation remains weaker"
+    },
+    {
+      "finding": "PSD2Live generates whole hair chains, physics groups, blink and mouth blend shapes automatically on PSD import, while our K2D rig relies on the stage-side animation and has no generated hair physics.",
+      "evidence": "PSD2Live import of the Claymore PSD: 26 physics groups, 5 motions, 86 parameters",
+      "impact": "candidate capability source for hair physics / facial articulation"
+    },
+    {
+      "finding": "The evolve-refine hybrid candidate (--gpu-refine) is implemented but has never been exercised with a real GPU provider.",
+      "evidence": "reports/HYBRID-ENGINE.md#8",
+      "impact": "documented capability, unverified"
+    }
+  ],
+  "documented_only": [
+    {
+      "item": "two-GPU parallel head pass",
+      "status": "code path exists, does not fit the RTX 4060 (OOM at model load)",
+      "source": "reports/ITERATIONS.md"
+    },
+    {
+      "item": "evolve-refine / --gpu-refine",
+      "status": "implemented, never run with a real GPU provider",
+      "source": "reports/HYBRID-ENGINE.md#8"
+    },
+    {
+      "item": "motion storyboards for every character",
+      "status": "captured only where the stage was driven; V1 has none",
+      "source": "reports/HYBRID-ENGINE.md#8"
+    },
+    {
+      "item": "speech storyboard numeric verification",
+      "status": "frames captured, aperture deltas not yet checked in production_sheets",
+      "source": "reports/HYBRID-ENGINE.md#8"
+    }
+  ],
+  "quality_rules": {
+    "never_accept_defective_baseline": true,
+    "repair_failing_do_not_churn_passing": true,
+    "numerical_improvement_is_insufficient_without_visual_verification": true,
+    "gpu_policy": "See-through never on the HZKNIGHT RX 6700 XT; ALONSO RTX 2060 for the full pass; RTX 4060 only for small workloads",
+    "preserve_history_and_originals": "backups before every bundle promotion (*.pre_<stage>_<ts>); original artwork never overwritten"
+  }
+}

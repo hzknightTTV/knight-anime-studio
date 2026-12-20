@@ -38,6 +38,7 @@ SCRIPTS = Path(__file__).resolve().parent
 LAB = SCRIPTS.parent
 OUT = LAB / "outputs" / "studio"
 STUDIO = LAB / "studio"
+REGISTRY = LAB / "workflows" / "pipeline_registry.json"
 
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 JOBS: dict[str, dict] = {}
@@ -153,6 +154,73 @@ def rollback(cid: str, version_file: str, root: Path = OUT,
                             {"sha": sha}, root)
     return {"ok": True, "restored": version_file, "safety_backup": safety.name,
             "sha": sha, "recipe": recipe}
+
+
+# ---------------------------------------------------------------- workflow
+def workflow_doc(cid: str, root: Path = OUT, registry: Path = REGISTRY) -> dict:
+    """Registry + per-character override + what actually ran for this character."""
+    import workflow_registry as wr
+    doc = wr.load(registry)
+    problems = wr.validate(doc)
+    override_p = char_dir(cid, root) / "workflow_override.json"
+    override = None
+    if override_p.exists():
+        try:
+            override = json.loads(override_p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            override = {"error": "unreadable override"}
+    executed = []
+    try:
+        m = json.loads((STUDIO / cid / "character.json").read_text(encoding="utf-8"))
+        executed = [{"when": h.get("when"), "stage": h.get("stage"),
+                     "detail": {k: v for k, v in h.items() if k not in ("stage", "when")}}
+                    for h in (m.get("history") or [])]
+    except (OSError, ValueError):
+        pass
+    return {"ok": True, "id": cid, "registry": doc, "registry_file": str(registry),
+            "problems": problems, "override": override,
+            "override_file": str(override_p) if override_p.exists() else None,
+            "executed": executed,
+            "rendered": str(LAB / "reports" / "WORKFLOW.md")}
+
+
+def save_workflow(doc: dict, registry: Path = REGISTRY, report: Path | None = None) -> dict:
+    """Validate and persist an edited registry (a timestamped backup is kept)."""
+    import workflow_registry as wr
+    if not isinstance(doc, dict) or doc.get("schema") != "knight_pipeline_registry/1":
+        return {"ok": False, "error": "expected a knight_pipeline_registry/1 document"}
+    problems = wr.validate(doc)
+    if problems:
+        return {"ok": False, "error": "registry invalid", "problems": problems}
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    backup = registry.with_name(f"pipeline_registry.{stamp}.bak.json")
+    if registry.exists():
+        backup.write_bytes(registry.read_bytes())
+    registry.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    render = None
+    report = report or (LAB / "reports" / "WORKFLOW.md")
+    try:
+        report.write_text(wr.render(doc), encoding="utf-8")
+        render = str(report)
+    except OSError:
+        pass
+    return {"ok": True, "file": str(registry), "backup": str(backup), "rendered": render,
+            "stages": len(doc.get("stages") or [])}
+
+
+def save_workflow_override(cid: str, override: dict, root: Path = OUT) -> dict:
+    """Per-character adjustments without touching the shared registry."""
+    d = char_dir(cid, root)
+    p = d / "workflow_override.json"
+    if override in (None, {}):
+        if p.exists():
+            p.unlink()
+        return {"ok": True, "file": str(p), "removed": True}
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    if p.exists():
+        (d / f"workflow_override.{stamp}.json").write_bytes(p.read_bytes())
+    p.write_text(json.dumps(override, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return {"ok": True, "file": str(p), "removed": False}
 
 
 # ---------------------------------------------------------------- jobs
@@ -355,6 +423,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, recipes(cid, self.root))
             if u.path == "/api/jobs":
                 return self._json(200, jobs(cid or None))
+            if u.path == "/api/workflow":
+                return self._json(200, workflow_doc(cid, self.root))
             if u.path.startswith("/workspace/"):
                 cid2 = u.path[len("/workspace/"):].strip("/")
                 return self._file(char_dir(cid2, self.root) / "sheets" / "index.html")
@@ -393,6 +463,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, res)
             if u.path == "/api/approve":
                 return self._json(200, approve(cid, body.get("staged", ""), self.root))
+            if u.path == "/api/workflow/save":
+                return self._json(200, save_workflow(body.get("registry") or {}))
+            if u.path == "/api/workflow/override":
+                return self._json(200, save_workflow_override(cid, body.get("override"), self.root))
             return self._json(404, {"ok": False, "error": "unknown path"})
         except FileNotFoundError as exc:
             return self._json(404, {"ok": False, "error": str(exc)})

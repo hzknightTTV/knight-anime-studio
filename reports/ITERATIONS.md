@@ -3,6 +3,15 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Pipeline consolidation + PSD2Live + Claymore crown (2026-12-20, later session)
+
+- **Workflow registry**: `workflows/pipeline_registry.json` is now the single machine-readable source of the pipeline (21 stages with script, execution mode, params, decision, gate, fallback; 9 recipes; 12 bypassed findings). `scripts/workflow_registry.py --render` writes `reports/WORKFLOW.md`; the review workspace gained a **Workflow** tab backed by `workspace_server.py` `/api/workflow` (+ save/override endpoints). Edits are validated before saving and a backup is kept.
+- **Coordinate bug (root-caused)**: `bundle_texture_restore` aligned the enhanced master by centring its bbox in the rig geometry bbox. The rig bbox is asymmetric (hair/arms extend further on one side), so the mapping was off by ~320 px horizontally. Alignment is now anchored on the face skin bbox (measured in both images): scale 1.22 on Claymore, matching the body height ratio 1.218. Verified by overlay - eyes, nose, lips and chin coincide.
+- **Claymore crown reconstructed**: with the verified mapping, the front-hair crown hole was filled from the enhanced master (hair/skin separated by warmth R-B; only above the measured hairline). Applied through a bundle gate (IoU 0.9808 unchanged, all region coverage preserved), bundle sha `7626023460`, backup `claymore.k2d.pre_reconstruct_20261220_103905`, registered and verified in the live WebGPU stage: single crown, clean centre part, no doubled shell.
+- **Recovered hair recipe now drives execution**: `hair_polish.py` selects verified recipes from the registry (`hair.procedural_only`, `hair.dreamshaper65.backstrand`, `hair.dreamshaper65.escalation`) from measured per-component facts, and the generative prompt now adapts to the character's hair palette (the old dark-hair prompt had a "white patches" negative that fights silver hair). A re-run on Claymore chose `procedural_only` for 3 of 4 components and DreamShaper @0.65 for the front hair; the bundle gate **rejected** promotion (median detail gain 0.97): re-polishing already-polished hair is over-processing, and the system now says so instead of silently degrading it. Nothing was promoted.
+- **PSD2Live 4.0.0** installed at `D:\ChatGPT-Work\Tools\psd2live\PSD2Live-headless` (release sha256 verified) and wired into OpenCode as a native MCP server (full profile, 379 tools discovered). On Claymore's PSD it auto-rigged 86 parameters, 28 deformers, 26 physics groups and 5 motions; renders, poses, a committed edit and `moc3`/PNG exports verified. The `p2lrt`/`web` export fails upstream on its own generated `ParamBrowLAngle`. Full record: `reports/PSD2LIVE-EVALUATION.md`.
+- **GPU note**: ALONSO SSH rejected this session's key (auth, not connectivity); connectivity was not modified. ComfyUI ran on the local RX 6700 XT under a `gpu_lease` wrapper, explicitly recorded - not a silent fallback.
+
 ## Facial reconstruction and Celeste benchmark (2026-12-20)
 
 - `口P2L_0` vertical stretching investigated: it is an internal mouth atlas

@@ -25,3 +25,5 @@ hybrid/build/
 # forge/ is the tracked recovery overlay for the gitignored forge-src clone;
 # its archived probe bundles must survive the global *.k2d rule.
 !forge/archive/**/*.k2d
+
+workflows/*.bak.json

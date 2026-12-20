@@ -81,6 +81,89 @@ HAIR_NEGATIVE = ("flat, blurry, gray, white patches, skin, face, clothing, armor
                  "text, watermark, low quality, inconsistent style")
 
 
+def hair_prompt(ref: "HairReference") -> tuple[str, str]:
+    """Adapt the generative prompt to the character's actual hair palette.
+
+    The original prompt was written for the dark-haired flagship ("long black
+    anime hair", negative "white patches").  Applied to a silver-haired
+    character both clauses fight the artwork: the negative suppresses exactly
+    the highlights silver hair is made of.  Colour comes from the measured
+    reference, never from a hardcoded character name.
+    """
+    l = float(ref.med[0])
+    chroma = float(np.hypot(ref.med[1] - 128.0, ref.med[2] - 128.0))
+    if l >= 105 and chroma < 14:
+        colour, light = "silver white", True
+    elif l >= 80:
+        colour, light = "light", True
+    elif l <= 45:
+        colour, light = "black", False
+    else:
+        colour, light = "dark", False
+    prompt = ("masterpiece, best quality, long " + colour + " anime hair, detailed individual "
+              "hair strands, glossy highlights, soft shadows, flowing hair, dark fantasy anime "
+              "illustration, consistent lighting")
+    negative = HAIR_NEGATIVE
+    if light:
+        # near-white hair is the subject, not an artifact
+        negative = negative.replace("white patches, ", "")
+    return prompt, negative
+
+
+REGISTRY = LAB / "workflows" / "pipeline_registry.json"
+
+
+def _selection_recipes(domain: str) -> list[dict]:
+    """Verified registry recipes that declare an automatic selection, by priority."""
+    try:
+        import workflow_registry as wr
+        doc = wr.load(REGISTRY)
+    except (OSError, ValueError, ImportError):
+        return []
+    rows = []
+    for r in doc.get("recipes") or []:
+        sel = r.get("selection") or {}
+        if sel.get("domain") == domain and r.get("status") == "verified":
+            rows.append(r)
+    return sorted(rows, key=lambda r: (r.get("selection") or {}).get("priority", 100))
+
+
+def _cond_match(cond: dict, ctx: dict) -> bool:
+    for key, spec in (cond or {}).items():
+        if key == "any":
+            return True
+        val = ctx.get(key)
+        if not isinstance(spec, dict):
+            if val != spec:
+                return False
+            continue
+        if val is None:
+            return False
+        if "lt" in spec and not val < spec["lt"]:
+            return False
+        if "gt" in spec and not val > spec["gt"]:
+            return False
+        if "min" in spec and not val >= spec["min"]:
+            return False
+        if "max" in spec and not val <= spec["max"]:
+            return False
+    return True
+
+
+def select_hair_recipe(ctx: dict) -> dict | None:
+    """First verified registry recipe whose selection conditions match.
+
+    This is what makes the registry influence execution: the chosen recipe
+    supplies the diffusion model and denoise instead of the hardcoded CLI
+    default.  ``ctx`` carries measured component facts (detail_ratio,
+    flat_frac, hair_lightness, ...).
+    """
+    for r in _selection_recipes("hair"):
+        if _cond_match((r.get("selection") or {}).get("applies_when") or {}, ctx):
+            return r
+    return None
+
+
 # ---------------------------------------------------------------- reference
 @dataclass
 class HairReference:
@@ -422,7 +505,7 @@ def diffusion_refine(image: np.ndarray, mask: np.ndarray, out_path: Path,
                      cfg: float | None = None, seed: int = 42,
                      prompt: str = HAIR_PROMPT, negative: str = HAIR_NEGATIVE,
                      timeout: int = 1800, max_side: int = 1024,
-                     model: str = "illustrious-xl") -> tuple[Path | None, dict]:
+                     model: str | None = None) -> tuple[Path | None, dict]:
     """Optional ComfyUI refinement of a procedural result (masked img2img).
 
     Reuses the studio's ComfyUI client and masked-refine workflow; the
@@ -659,7 +742,7 @@ def polish_texture(tex: np.ndarray, ref: HairReference, mode: str = "partial",
                    diff_max_side: int = 1024,
                    protect: np.ndarray | None = None,
                    material_ref: np.ndarray | None = None,
-                   model: str = "illustrious-xl",
+                   model: str | None = None,
                    use_sr: bool = False, sr_model: str | None = None) -> tuple[np.ndarray, dict]:
     """Polish one hair texture through the full pipeline; returns (image, report)."""
     rgb = tex[..., :3].astype(np.float32)
@@ -693,11 +776,33 @@ def polish_texture(tex: np.ndarray, ref: HairReference, mode: str = "partial",
     if want_diff and target.any():
         wd = work_dir or (OUT / "_hair_tmp")
         wd.mkdir(parents=True, exist_ok=True)
-        d = denoise if mode != "full-diffusion" else max(denoise or 0.55, 0.55)
-        max_side = diff_max_side if alpha.sum() >= 100_000 else min(diff_max_side, 1024)
-        diff_path, diff_timing = diffusion_refine(
-            proc, target, wd / f"{tag}_diffused.png", ckpt, denoise=d, seed=seed,
-            max_side=max_side, model=model)
+        # adaptive recipe selection from the workflow registry (measured facts)
+        pm = report["procedural"]
+        ratio = float(pm.get("detail_defect") or 0.0) / max(float(pm.get("detail_donor") or 1e-6), 1e-6)
+        sel = select_hair_recipe({"detail_ratio": ratio,
+                                  "flat_frac": float(pm.get("flat_frac_defect") or 0.0),
+                                  "hair_lightness": float(ref.med[0])})
+        if sel is not None:
+            rp = sel.get("params") or {}
+            chosen_model = model or rp.get("model")
+            if denoise is None:
+                denoise = rp.get("denoise")
+            report["recipe"] = {"id": sel.get("id"), "params": rp,
+                                "context": {"detail_ratio": round(ratio, 3)}}
+            if chosen_model is None:
+                want_diff = False  # the registry says procedural is sufficient here
+        else:
+            chosen_model = model or "illustrious-xl"
+        if denoise is None:
+            denoise = 0.55 if mode.startswith("full") else 0.45
+        if want_diff:
+            d = denoise if mode != "full-diffusion" else max(denoise or 0.55, 0.55)
+            max_side = diff_max_side if alpha.sum() >= 100_000 else min(diff_max_side, 1024)
+            prompt, negative = hair_prompt(ref)
+            diff_path, diff_timing = diffusion_refine(
+                proc, target, wd / f"{tag}_diffused.png", ckpt, denoise=d, seed=seed,
+                max_side=max_side, model=chosen_model or "illustrious-xl",
+                prompt=prompt, negative=negative)
     if diff_path is not None:
         refined = np.asarray(Image.open(diff_path).convert("RGB"))
         degenerate = bool(refined.std() < 2.0 or refined.mean() < 2.0)
@@ -887,7 +992,7 @@ def _hair_quality_pair(k2d: Path, staged: Path, ref: HairReference) -> dict:
 def polish_bundle(cid: str, apply: bool = False, use_diffusion: bool = True,
                   denoise: float = 0.45, ckpt: str | None = None,
                   seed: int = 42, mode: str = "partial", compare: bool = False,
-                  diff_max_side: int = 1024, model: str = "illustrious-xl",
+                  diff_max_side: int = 1024, model: str | None = None,
                   reuse_staged: str | None = None) -> dict:
     """Polish every hair texture of a bundle, gate it, optionally promote it."""
     import hybrid_engine as he
@@ -1044,7 +1149,7 @@ def polish_bundle(cid: str, apply: bool = False, use_diffusion: bool = True,
 def polish_layers(cid: str, out_dir: Path | None = None, use_diffusion: bool = True,
                   denoise: float = 0.45, ckpt: str | None = None,
                   seed: int = 42, mode: str = "partial", diff_max_side: int = 1024,
-                  model: str = "illustrious-xl") -> dict:
+                  model: str | None = None) -> dict:
     """Polish hair layer files non-destructively into a staging directory."""
     char = OUT / cid
     files = []
@@ -1096,8 +1201,9 @@ def main() -> int:
     ap.add_argument("--denoise", type=float, default=None)
     ap.add_argument("--max-side", type=int, default=1024)
     ap.add_argument("--ckpt", default="")
-    ap.add_argument("--model", default="illustrious-xl",
-                    help="diffusion preset: " + ", ".join(MODEL_PRESETS))
+    ap.add_argument("--model", default=None,
+                    help="diffusion preset (default: automatic from the workflow registry): "
+                         + ", ".join(MODEL_PRESETS))
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out-dir", default="")
     ap.add_argument("--reuse-staged", default="",
@@ -1105,7 +1211,8 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     use_diff = not a.no_diffusion
-    denoise = a.denoise if a.denoise is not None else (0.55 if a.mode.startswith("full") else 0.45)
+    # None -> the registry recipe decides; the mode default is the last resort
+    denoise = a.denoise
     if a.layers:
         rep = polish_layers(a.id, Path(a.out_dir) if a.out_dir else None,
                             use_diffusion=use_diff, denoise=denoise, ckpt=a.ckpt or None,

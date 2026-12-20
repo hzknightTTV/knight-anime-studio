@@ -475,7 +475,7 @@ button.chip.on{background:var(--acc);border-color:var(--acc)}
 <main id="main"></main>
 <script>
 const D = __DATA__;
-const TABS = [["overview","Overview"],["master","Master"],["components","Components"],["facial","Facial"],["hair","Hair"],["rig","Rig"],["defects","Defects"],["hybrid","Evolution"],["polish","Polish"],["motion","Motion"],["cinematic","Cinematic"],["performance","Performance"]];
+const TABS = [["overview","Overview"],["master","Master"],["components","Components"],["facial","Facial"],["hair","Hair"],["rig","Rig"],["defects","Defects"],["hybrid","Evolution"],["polish","Polish"],["workflow","Workflow"],["motion","Motion"],["cinematic","Cinematic"],["performance","Performance"]];
 let sheetCache = {};
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function img(src, cls){return src?`<img class="${cls||''}" src="${src}">`:`<div style="color:#666;padding:30px;text-align:center">no image</div>`;}
@@ -764,6 +764,106 @@ document.getElementById("p-approve").onclick = async()=>{
   refreshPolish();
 };
 refreshPolish();
+
+// ---------- workflow inspector / editor (registry served by workspace_server) ----------
+let W = null, wsel = null;
+const WEXEC = {automatic:["#1f6f43","automatic"],conditional:["#8a5a12","conditional"],manual:["#1d4f77","manual"],"manual/utility":["#1d4f77","manual"],experimental:["#5b2d6e","experimental"]};
+panel("workflow", `<h2>production workflow - the pipeline as code, inspectable and editable</h2>
+  <p style="color:var(--dim)">Source of truth: <code>workflows/pipeline_registry.json</code>. The registry records what the code actually runs
+  (automatic / conditional / manual / experimental), each stage's script, parameters, decision logic, gates and fallbacks,
+  plus verified recipes and findings earlier sessions bypassed. Edits are validated before they are saved.</p>
+  <div class="toolbar"><button class="chip" id="w-refresh">refresh</button>
+  <button class="chip" id="w-save">save registry</button>
+  <button class="chip" id="w-save-override">save character override</button>
+  <span class="badge" id="w-state">workspace server ?</span></div>
+  <div id="w-action" style="color:var(--dim);margin:6px 0"></div>
+  <h2 style="margin-top:12px">diagram - click a stage to edit</h2>
+  <div id="w-diagram" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start"></div>
+  <h2 style="margin-top:14px">stage editor</h2>
+  <div id="w-editor" style="color:var(--dim)">select a stage in the diagram</div>
+  <h2 style="margin-top:14px">verified recipes available to future agents</h2>
+  <table id="w-recipes"></table>
+  <h2 style="margin-top:14px">executed for this character (manifest history)</h2>
+  <table id="w-executed"></table>
+  <h2 style="margin-top:14px">findings bypassed or misapplied</h2>
+  <table id="w-bypassed"></table>
+  <h2 style="margin-top:14px">per-character override (JSON) - stage order, disabled stages, technique preferences, parameter and quality overrides</h2>
+  <textarea id="w-override" rows="10" style="width:100%;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;font-family:monospace"></textarea>`);
+function wAction(msg){ const el=document.getElementById("w-action"); if(el) el.textContent=msg; }
+function wDiagram(){
+  const host=document.getElementById("w-diagram"); host.innerHTML="";
+  const reg=W.registry, phases=reg.phases||[], stages=reg.stages||[];
+  phases.forEach(ph=>{
+    const group=stages.filter(s=>s.phase===ph); if(!group.length) return;
+    const col=document.createElement("div");
+    col.style.cssText="min-width:220px;max-width:280px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--panel2)";
+    col.innerHTML=`<div style="font-weight:600;margin-bottom:6px;text-transform:uppercase;font-size:11px;letter-spacing:1px;color:var(--dim)">${esc(ph)}</div>`;
+    group.forEach(s=>{
+      const [c,label]=WEXEC[s.execution]||["#444",s.execution];
+      const b=document.createElement("div");
+      b.style.cssText=`margin:5px 0;padding:6px 8px;border-radius:8px;background:${c};color:#fff;cursor:pointer;font-size:12px;border:2px solid ${wsel===s.id?"#fff":"transparent"}`;
+      b.innerHTML=`<b>${esc(s.title)}</b><br><span style="opacity:.8">${esc(s.id)} - ${esc(label)}</span>`;
+      b.onclick=()=>{ wsel=s.id; wDiagram(); wEditor(); };
+      col.appendChild(b);
+    });
+    host.appendChild(col);
+  });
+}
+function wEditor(){
+  const s=(W.registry.stages||[]).find(x=>x.id===wsel); const host=document.getElementById("w-editor");
+  if(!s){ host.textContent="select a stage in the diagram"; return; }
+  const idx=W.registry.stages.indexOf(s);
+  host.innerHTML=`<table>
+    <tr><th>id</th><td><code>${esc(s.id)}</code> <button class="chip" id="w-up">move up</button> <button class="chip" id="w-down">move down</button></td></tr>
+    <tr><th>title</th><td><input id="w-f-title" style="width:60%" value="${esc(s.title)}"></td></tr>
+    <tr><th>execution</th><td><select id="w-f-exec">${Object.keys(WEXEC).map(k=>`<option ${k===s.execution?"selected":""}>${esc(k)}</option>`).join("")}</select></td></tr>
+    <tr><th>trigger</th><td><input id="w-f-trigger" style="width:80%" value="${esc(s.trigger||"")}"></td></tr>
+    <tr><th>params (JSON)</th><td><textarea id="w-f-params" rows="5" style="width:90%;font-family:monospace">${esc(JSON.stringify(s.params||{},null,1))}</textarea></td></tr>
+    <tr><th>gate (JSON)</th><td><textarea id="w-f-gate" rows="4" style="width:90%;font-family:monospace">${esc(JSON.stringify(s.gate||{},null,1))}</textarea></td></tr>
+    <tr><th>fallback</th><td><textarea id="w-f-fallback" rows="2" style="width:90%">${esc(s.fallback||"")}</textarea></td></tr>
+    <tr><th>decision</th><td><textarea id="w-f-decision" rows="3" style="width:90%">${esc(s.decision||"")}</textarea></td></tr>
+  </table>`;
+  document.getElementById("w-up").onclick=()=>{ if(idx>0){ W.registry.stages.splice(idx,1); W.registry.stages.splice(idx-1,0,s); wDiagram(); wEditor(); } };
+  document.getElementById("w-down").onclick=()=>{ if(idx<W.registry.stages.length-1){ W.registry.stages.splice(idx,1); W.registry.stages.splice(idx+1,0,s); wDiagram(); wEditor(); } };
+  function commit(){
+    s.title=document.getElementById("w-f-title").value;
+    s.execution=document.getElementById("w-f-exec").value;
+    s.trigger=document.getElementById("w-f-trigger").value;
+    s.fallback=document.getElementById("w-f-fallback").value;
+    s.decision=document.getElementById("w-f-decision").value;
+    try{ s.params=JSON.parse(document.getElementById("w-f-params").value||"{}"); }catch(e){ wAction("params is not valid JSON - not saved"); throw e; }
+    try{ s.gate=JSON.parse(document.getElementById("w-f-gate").value||"{}"); }catch(e){ wAction("gate is not valid JSON - not saved"); throw e; }
+  }
+  const save=()=>{ try{ commit(); wDiagram(); wAction("edited locally - press 'save registry' to persist"); }catch(e){} };
+  ["w-f-title","w-f-exec","w-f-trigger","w-f-fallback","w-f-decision","w-f-params","w-f-gate"].forEach(id=>document.getElementById(id).onchange=save);
+}
+async function refreshWorkflow(){
+  const st=document.getElementById("w-state");
+  try{ W=await pfetch("/api/workflow?id="+encodeURIComponent(D.id)); st.textContent="registry v"+(W.registry?.version||"?"); st.className="badge good"; }
+  catch(e){ st.textContent="workspace server offline - start scripts/workspace_server.py --port 8801"; st.className="badge bad"; return; }
+  if(W.problems&&W.problems.length) wAction("registry problems: "+W.problems.join("; "));
+  wDiagram(); wEditor();
+  document.getElementById("w-recipes").innerHTML=`<tr><th>id</th><th>component</th><th>params</th><th>measured</th><th>status</th></tr>`+
+    (W.registry.recipes||[]).map(r=>`<tr><td><code>${esc(r.id)}</code></td><td>${esc(r.component)}</td><td><code>${esc(JSON.stringify(r.params))}</code></td><td><code>${esc(JSON.stringify(r.measured))}</code></td><td class="${r.status==="verified"?"good":"warn"}">${esc(r.status)}</td></tr>`).join("");
+  document.getElementById("w-executed").innerHTML=`<tr><th>when</th><th>stage</th><th>detail</th></tr>`+
+    (W.executed||[]).map(h=>`<tr><td>${esc(h.when)}</td><td>${esc(h.stage)}</td><td><code>${esc(JSON.stringify(h.detail).slice(0,220))}</code></td></tr>`).join("");
+  document.getElementById("w-bypassed").innerHTML=`<tr><th>finding</th><th>evidence</th><th>impact</th></tr>`+
+    (W.registry.bypassed_findings||[]).map(b=>`<tr><td>${esc(b.finding)}</td><td><code>${esc(b.evidence)}</code></td><td>${esc(b.impact)}</td></tr>`).join("");
+  document.getElementById("w-override").value=JSON.stringify(W.override??{disabled_stages:[],order:[],technique_preferences:{},params:{},quality:{}},null,1);
+}
+document.getElementById("w-refresh").onclick=refreshWorkflow;
+document.getElementById("w-save").onclick=async()=>{
+  wAction("saving registry ...");
+  const r=await pfetch("/api/workflow/save",{registry:W.registry});
+  wAction(r.ok?`saved ${r.file} (backup ${r.backup}; rendered ${r.rendered})`:"save failed: "+(r.error||"")+" "+(r.problems||[]).join("; "));
+  if(r.ok) refreshWorkflow();
+};
+document.getElementById("w-save-override").onclick=async()=>{
+  let ov; try{ ov=JSON.parse(document.getElementById("w-override").value||"{}"); }catch(e){ return wAction("override is not valid JSON"); }
+  const r=await pfetch("/api/workflow/override",{id:D.id,override:ov});
+  wAction(r.ok?"override saved to "+r.file:"override failed: "+(r.error||""));
+};
+refreshWorkflow();
 
 show("overview");
 </script></body></html>"""
