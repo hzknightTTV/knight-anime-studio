@@ -1,6 +1,6 @@
 {
   "schema": "knight_pipeline_registry/1",
-  "version": "2026-12-20.2",
+  "version": "2026-12-20.3",
   "title": "KNIGHT Anime Studio character production pipeline",
   "updated": "2026-12-20",
   "maintainer": "KNIGHT Anime Studio (opencode)",
@@ -693,6 +693,7 @@
       ],
       "outputs": [
         "outputs/studio/<id>/sheets/index.html + sheets/*.png",
+        "unified character library at http://127.0.0.1:8801/ (auto-discovered characters + versions)",
         "workspace API on :8801"
       ],
       "params": {
@@ -710,9 +711,14 @@
           "Motion",
           "Cinematic",
           "Performance"
-        ]
+        ],
+        "library": "characters discovered from studio/*/character.json and outputs/studio/*/sheets; Celeste is included as a forge demo",
+        "version_selector": "current + every k2d backup/staged bundle; rendered preview and non-destructive rollback",
+        "component_actions": "open in Krita, send to InvokeAI, hair inspect, hair repair (full-hybrid)",
+        "workflow_scope": "global registry editing plus per-character override JSON (validated, backed up)",
+        "thumbnails": "/api/thumbnail (cached); version previews /api/version_preview (rendered and cached)"
       },
-      "decision": "the Polish tab talks to workspace_server (:8801) for versions, rollback, editors, regenerate, approve, recipes and jobs",
+      "decision": "one production application: the Polish tab talks to workspace_server (:8801) for status, versions, rollback, editors, regenerate, approve, recipes and jobs; the Workflow tab edits the global registry and the per-character override; reusable hair capabilities are available from the component panel",
       "chars_run": [
         "claymore",
         "knight_operator_v6",

@@ -2,7 +2,7 @@
 
 Generated from `workflows/pipeline_registry.json` by `scripts/workflow_registry.py --render`. Do not edit by hand: edit the registry (or the Workflow tab in the review workspace) and re-render.
 
-Registry version: `2026-12-20.1` - updated 2026-12-20
+Registry version: `2026-12-20.3` - updated 2026-12-20
 
 > Execution fields describe what the code actually runs. A stage marked `documented` exists only as a capability note, never as executed work.
 
@@ -41,12 +41,14 @@ flowchart TB
     s_enhance_mouth_interior["Mesh-aware mouth interior reconstruction"]
     s_enhance_facial_layers["Semantic facial layers the engine animates"]
     s_enhance_hair_polish["Structure-aware hair/material reconstruction"]
+    s_enhance_hair_inspect["Hair component inspection and flow diagnosis"]
     s_enhance_component_polish["Universal per-component polish"]
     s_enhance_super_resolve["Tiled alpha-preserving super-resolution"]
     s_enhance_texture_restore --> s_enhance_mouth_interior
     s_enhance_mouth_interior --> s_enhance_facial_layers
     s_enhance_facial_layers --> s_enhance_hair_polish
-    s_enhance_hair_polish --> s_enhance_component_polish
+    s_enhance_hair_polish --> s_enhance_hair_inspect
+    s_enhance_hair_inspect --> s_enhance_component_polish
     s_enhance_component_polish --> s_enhance_super_resolve
   end
   subgraph P_verify[verify]
@@ -70,7 +72,7 @@ flowchart TB
   classDef c_automatic fill:#1f6f43,color:#fff
   class s_prepare_prep,s_decompose_seethrough,s_assemble_open_mouth,s_rig_forge,s_publish_register c_automatic
   classDef c_conditional fill:#8a5a12,color:#fff
-  class s_ingest_multiview,s_assemble_repair,s_assemble_hybrid,s_enhance_texture_restore,s_enhance_mouth_interior,s_enhance_facial_layers,s_enhance_hair_polish,s_enhance_component_polish c_conditional
+  class s_ingest_multiview,s_assemble_repair,s_assemble_hybrid,s_enhance_texture_restore,s_enhance_mouth_interior,s_enhance_facial_layers,s_enhance_hair_polish,s_enhance_hair_inspect,s_enhance_component_polish c_conditional
   classDef c_manual fill:#1d4f77,color:#fff
   class s_verify_semantic_qa,s_verify_auto_qa,s_verify_visual_regression,s_verify_speech,s_verify_stage,s_publish_review_workspace c_manual
   classDef c_manual_utility fill:#1d4f77,color:#fff
@@ -79,7 +81,7 @@ flowchart TB
   class s_publish_psd2live c_experimental
 ```
 
-Execution mix: **automatic** 5, **conditional** 8, **experimental** 1, **manual** 6, **manual/utility** 1 (21 stages).
+Execution mix: **automatic** 5, **conditional** 9, **experimental** 1, **manual** 6, **manual/utility** 1 (22 stages).
 
 ## Stages
 
@@ -131,6 +133,7 @@ Execution mix: **automatic** 5, **conditional** 8, **experimental** 1, **manual*
 | `enhance.mouth_interior` | Mesh-aware mouth interior reconstruction | `scripts/mouth_interior.py` | conditional | the rig has p2lMouth meshes with atlas textures | V6 sampled-region detail 5.56 -> 15.88, chroma 11.8 -> 15.4; Claymore 4.01 -> 12.39, chroma 11.79 -> 17.48 |
 | `enhance.facial_layers` | Semantic facial layers the engine animates | `scripts/facial_layers.py` | conditional | the rig lacks 瞳孔 / ハイライト / 閉じ目 / 顎裏 | - |
 | `enhance.hair_polish` | Structure-aware hair/material reconstruction | `scripts/hair_polish.py` | conditional | a hair component is flat / detail-poor / material-drifted | V6 promoted: back-hair detail 4.0-4.8 -> 10-14, flat 31-43% -> 0-0.3%, material W1 7-8 -> 2-4; Claymore: 3 back-hair textures promoted, front hair rejected (material W1 7.08 -> 61.76) |
+| `enhance.hair_inspect` | Hair component inspection and flow diagnosis | `scripts/hair_polish.py --id <id> --inspect` | conditional | hair component suspected defective, or before a generative polish | Claymore 2026-12-20: face-containing back-head texture protected; detail 25.4 -> 24.4 instead of being replaced; skin fraction 0 |
 | `enhance.component_polish` | Universal per-component polish | `scripts/component_polish.py` | conditional | a non-hair component needs material repair | - |
 | `enhance.super_resolve` | Tiled alpha-preserving super-resolution | `scripts/super_resolve.py` | manual/utility | line-art or texture needs more effective resolution | anime 6B 4.7 s vs x4plus ~38 s for one 354x666 strand |
 
@@ -214,6 +217,12 @@ Execution mix: **automatic** 5, **conditional** 8, **experimental** 1, **manual*
 - **Gate**: `{"bundle_iou": "after >= before - 0.002", "regions": "no region MAE > 1.25x before + 2 and no coverage drop > 0.05 (face MAE exempted when face identity is OK)", "face_identity": "mean_diff <= 1.0 and changed_gt5_frac <= 0.05", "hair_improved": "median detail gain >= 1.15 AND mean flat fraction <= 0.05 AND median material W1 ratio <= 1.1"}`
 - **Fallback**: keep the procedural result when diffusion does not beat it; keep the original component when the bundle gate fails
 
+#### `enhance.hair_inspect` - Hair component inspection and flow diagnosis
+
+- **Parameters**: `{"semantic_gate": "skin/off-palette fraction must not increase", "flow": "multi-scale structure tensor + harmonic double-angle propagation", "source": "hair-manifold donor only; face/neck/ear layers protected"}`
+- **Decision logic**: promote only components whose procedural detail does not drop and whose semantic audit gains no skin or foreign material
+- **Fallback**: read-only diagnosis; never modifies the bundle
+
 #### `enhance.component_polish` - Universal per-component polish
 
 - **Parameters**: `{"profiles": ["skin", "eye", "mouth", "cloth", "hair", "generic"], "diffusion": "optional (--diffusion)"}`
@@ -248,8 +257,8 @@ Execution mix: **automatic** 5, **conditional** 8, **experimental** 1, **manual*
 
 #### `publish.review_workspace` - Review workspace generation + actions
 
-- **Parameters**: `{"tabs": ["Overview", "Master", "Components", "Facial", "Hair", "Rig", "Defects", "Evolution", "Polish", "Workflow", "Motion", "Cinematic", "Performance"]}`
-- **Decision logic**: the Polish tab talks to workspace_server (:8801) for versions, rollback, editors, regenerate, approve, recipes and jobs
+- **Parameters**: `{"tabs": ["Overview", "Master", "Components", "Facial", "Hair", "Rig", "Defects", "Evolution", "Polish", "Workflow", "Motion", "Cinematic", "Performance"], "library": "characters discovered from studio/*/character.json and outputs/studio/*/sheets; Celeste is included as a forge demo", "version_selector": "current + every k2d backup/staged bundle; rendered preview and non-destructive rollback", "component_actions": "open in Krita, send to InvokeAI, hair inspect, hair repair (full-hybrid)", "workflow_scope": "global registry editing plus per-character override JSON (validated, backed up)", "thumbnails": "/api/thumbnail (cached); version previews /api/version_preview (rendered and cached)"}`
+- **Decision logic**: one production application: the Polish tab talks to workspace_server (:8801) for status, versions, rollback, editors, regenerate, approve, recipes and jobs; the Workflow tab edits the global registry and the per-character override; reusable hair capabilities are available from the component panel
 
 #### `publish.psd2live` - PSD2Live alternative authoring/rig path (evaluated)
 

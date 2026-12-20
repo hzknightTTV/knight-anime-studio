@@ -470,7 +470,7 @@ figcaption{font-size:11px;color:var(--dim);margin-top:4px;overflow:hidden;text-o
 button.chip{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:4px 10px;cursor:pointer}
 button.chip.on{background:var(--acc);border-color:var(--acc)}
 </style></head><body>
-<header><h1>KNIGHT Anime Studio - review workspace</h1><select id="char-switch" title="switch character" style="background:#1f1f28;color:#e6e6ee;border:1px solid #2c2c38;border-radius:8px;padding:4px 8px"><option>loading...</option></select><span class="badge">__ID__</span>__STATUS__</header>
+<header><h1>KNIGHT Anime Studio - review workspace</h1><img id="char-thumb" alt="" style="height:34px;width:34px;object-fit:cover;border-radius:8px;border:1px solid #2c2c38;background:#0a0a0e"><select id="char-switch" title="switch character" style="background:#1f1f28;color:#e6e6ee;border:1px solid #2c2c38;border-radius:8px;padding:4px 8px"><option>loading...</option></select><select id="version-switch" title="inspect a stored version" style="background:#1f1f28;color:#e6e6ee;border:1px solid #2c2c38;border-radius:8px;padding:4px 8px"><option value="">current</option></select><span class="badge">__ID__</span>__STATUS__</header>
 <nav id="nav"></nav>
 <main id="main"></main>
 <script>
@@ -569,7 +569,27 @@ layers.forEach(L=>{ const d=document.createElement("div");
   d.querySelector("input").onchange=e=>{ e.target.checked?on.add(L.idx):on.delete(L.idx); renderComp(); };
   ll.appendChild(d); });
 function isolate(L){ const iso=comp.querySelector("#isolated");
-  iso.innerHTML=`<figure><img src="${L.file}"><figcaption>${esc(L.name)} - box ${L.box.join(",")}</figcaption></figure>`;
+  const isHair = /髪|hair/i.test((L.name||"") + " " + (L.path||""));
+  iso.innerHTML=`<figure><img src="${L.file}"><figcaption>${esc(L.name)} - box ${L.box.join(",")}</figcaption></figure>
+    <div class="toolbar">
+      <button class="chip" data-act="krita">open in Krita</button>
+      <button class="chip" data-act="invokeai">send to InvokeAI</button>
+      ${isHair?`<button class="chip" data-act="hair">repair hair (full-hybrid)</button>`:""}
+      <button class="chip" data-act="inspect">inspect hair</button>
+    </div><div id="iso-state" style="color:var(--dim);font-size:11px"></div>`;
+  iso.querySelectorAll("button[data-act]").forEach(b=>b.onclick=async()=>{
+    const st=iso.querySelector("#iso-state"); st.textContent=b.dataset.act+" ...";
+    try {
+      if(b.dataset.act==="krita"||b.dataset.act==="invokeai"){
+        const r=await pfetch("/api/open",{id:D.id,editor:b.dataset.act,file:"sheets/"+L.file});
+        st.textContent=r.ok?("opened: "+(r.file||r.image_name||"")):("failed: "+r.error);
+      } else {
+        const kind=b.dataset.act==="hair"?"hair":"inspect";
+        const r=await pfetch("/api/regenerate",{id:D.id,kind:kind,mode:"full-hybrid",max_side:1440});
+        st.textContent=r.ok?("job "+r.id+" running: "+r.log):("failed: "+r.error);
+      }
+    } catch(e){ st.textContent="workspace server unavailable"; }
+  });
   vc.setLayers([L.file]); }
 function renderComp(){ const files=layers.filter(l=>on.has(l.idx)).map(l=>l.file); vc.setLayers(files); }
 const vc = viewer(comp.querySelector("#v-comp"), layers.map(l=>l.file));
@@ -649,14 +669,57 @@ panel("performance", `<h2>performance</h2>
 
 // ---------- polish workspace (served by scripts/workspace_server.py :8801) ----------
 const API = location.protocol === "http:" ? "" : "http://127.0.0.1:8801";
-// unified app: switch character without opening another application
-(async function loadCharacters(){
+// unified app: switch character / version without opening another application
+let LIB = [];
+function showVersionOverlay(v, cur){
+  const old = document.getElementById("version-overlay"); if(old) old.remove();
+  const ov = document.createElement("div");
+  ov.id = "version-overlay";
+  ov.style.cssText = "position:fixed;inset:0;background:#000c;z-index:80;display:flex;align-items:center;justify-content:center;padding:24px";
+  const curPreview = API + "/api/version_preview?id=" + encodeURIComponent(D.id) + "&version=" + encodeURIComponent(D.id + ".k2d");
+  const newPreview = API + "/api/version_preview?id=" + encodeURIComponent(D.id) + "&version=" + encodeURIComponent(v.file);
+  ov.innerHTML = `<div style="background:#17171e;border:1px solid #2c2c38;border-radius:14px;padding:14px;max-width:92vw;max-height:92vh;overflow:auto">
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <figure style="margin:0"><img src="${curPreview}" style="max-height:60vh;max-width:40vw;background:#0a0a0e;border:1px solid #2c2c38;border-radius:8px"><figcaption style="color:#9a9aa8;font-size:11px">current (${esc(D.id)})</figcaption></figure>
+      <figure style="margin:0"><img src="${newPreview}" style="max-height:60vh;max-width:40vw;background:#0a0a0e;border:1px solid #2c2c38;border-radius:8px"><figcaption style="color:#9a9aa8;font-size:11px">${esc(v.kind)} ${esc(v.stamp)} · sha ${esc(v.sha||"-")} · ${esc(v.mtime||"")}</figcaption></figure>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+      <button class="chip" id="v-restore">restore this version</button>
+      <button class="chip" id="v-close">close</button>
+      <span id="v-state" style="color:#9a9aa8"></span>
+    </div></div>`;
+  document.body.appendChild(ov);
+  document.getElementById("v-close").onclick = () => ov.remove();
+  document.getElementById("v-restore").onclick = async () => {
+    if(!confirm("Restore " + v.file + "? The current bundle is backed up first.")) return;
+    document.getElementById("v-state").textContent = "restoring ...";
+    const r = await (await fetch(API + "/api/rollback", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id:D.id, version:v.file})})).json();
+    document.getElementById("v-state").textContent = r.ok ? "restored - reloading" : ("failed: " + (r.error||""));
+    if(r.ok) setTimeout(()=>location.reload(), 800);
+  };
+}
+(async function loadLibrary(){
   const sel = document.getElementById("char-switch");
+  const vsel = document.getElementById("version-switch");
+  const thumb = document.getElementById("char-thumb");
   try {
-    const r = await fetch(API + "/api/characters"); const d = await r.json();
-    sel.innerHTML = (d.characters||[]).map(c=>`<option value="${esc(c.id)}" ${c.id===D.id?"selected":""}>${esc(c.display||"")} ${esc(c.id)}</option>`).join("");
-    sel.onchange = ()=>{ location.href = API + "/workspace/" + encodeURIComponent(sel.value); };
-  } catch(e) { sel.innerHTML = "<option>workspace server offline</option>"; }
+    const d = await (await fetch(API + "/api/library")).json(); LIB = d.characters || [];
+    sel.innerHTML = LIB.map(c=>`<option value="${esc(c.id)}" ${c.id===D.id?"selected":""}>${esc(c.display||"")} ${esc(c.title||c.id)}</option>`).join("");
+    const cur = LIB.find(c=>c.id===D.id);
+    if(cur){
+      if(thumb && cur.thumbnail) thumb.src = API + cur.thumbnail;
+      const vs = cur.versions || [];
+      vsel.innerHTML = `<option value="">current (${esc(cur.current_sha||"-")})</option>` +
+        vs.map(v=>`<option value="${esc(v.file)}">${esc(v.kind)} ${esc(v.stamp)} · ${esc(v.sha||"")}</option>`).join("");
+      vsel.onchange = ()=>{ const v = vs.find(x=>x.file===vsel.value); if(v) showVersionOverlay(v, cur); vsel.value=""; };
+    }
+    sel.onchange = ()=>{ const c = LIB.find(x=>x.id===sel.value); if(!c) return;
+      if(c.kind === "forge-demo" && c.stage_url) location.href = c.stage_url;
+      else location.href = API + "/workspace/" + encodeURIComponent(c.id); };
+  } catch(e) {
+    sel.innerHTML = "<option>workspace server offline</option>";
+    vsel.innerHTML = "<option>current</option>";
+  }
 })();
 const POLISH_FILES = ["rgba.png", "full/back hair.png", "full/front hair.png",
   "full/face.png", "full/mouth.png", "full/topwear.png", "head/face.png"];

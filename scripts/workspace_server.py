@@ -34,6 +34,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from PIL import Image
+import numpy as np
+
 SCRIPTS = Path(__file__).resolve().parent
 LAB = SCRIPTS.parent
 OUT = LAB / "outputs" / "studio"
@@ -347,28 +350,113 @@ def characters(root: Path = OUT) -> list[dict]:
     return rows
 
 
-def registry_path() -> Path:
-    return LAB / "workflows" / "pipeline_registry.json"
+def _thumb_dir() -> Path:
+    d = LAB / "outputs" / "_workspace_thumbs"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
-def load_registry() -> dict:
-    import workflow_registry as wr
-    return wr.load(registry_path())
+def thumbnail(cid: str, root: Path = OUT, cache_dir: Path | None = None) -> Path | None:
+    """Cached character thumbnail (art if present, else rendered demo bundle)."""
+    base = Path(cache_dir) if cache_dir is not None else _thumb_dir()
+    base.mkdir(parents=True, exist_ok=True)
+    out = base / f"{cid}.png"
+    if out.exists():
+        return out
+    d = root / cid
+    src = next((p for p in (d / "art.png", d / "rgba.png") if p.exists()), None)
+    if src is not None:
+        im = Image.open(src).convert("RGBA")
+        im.thumbnail((320, 320), Image.Resampling.LANCZOS)
+        bg = Image.new("RGBA", im.size, (24, 24, 30, 255))
+        bg.alpha_composite(im)
+        bg.convert("RGB").save(out, quality=92)
+        return out
+    demo = LAB / "forge-src" / "stage" / f"{cid}.k2d"
+    if demo.exists():
+        try:
+            from render_k2d import render_bundle
+            canvas, model, _ = render_bundle(demo)
+            im = Image.fromarray((canvas * 255).astype(np.uint8))
+            im.thumbnail((320, 320), Image.Resampling.LANCZOS)
+            bg = Image.new("RGBA", im.size, (24, 24, 30, 255))
+            bg.alpha_composite(im)
+            bg.convert("RGB").save(out, quality=92)
+            return out
+        except Exception:
+            return None
+    return None
 
 
-def save_registry(doc: dict) -> dict:
-    """Validate, back up and write the editable workflow registry."""
-    import workflow_registry as wr
-    problems = wr.validate(doc)
-    if problems:
-        return {"ok": False, "errors": problems[:40]}
-    p = registry_path()
-    stamp = time.strftime("%Y%m%d_%H%M%S")
-    if p.exists():
-        (p.parent / f"pipeline_registry.{stamp}.bak.json").write_bytes(p.read_bytes())
-    p.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return {"ok": True, "path": str(p), "backup": f"pipeline_registry.{stamp}.bak.json",
-            "stages": len(doc.get("stages") or []), "recipes": len(doc.get("recipes") or [])}
+def version_preview(cid: str, version: str, root: Path = OUT) -> Path:
+    """Render a stored k2d version to a cached preview PNG."""
+    d = char_dir(cid, root)
+    src = (d / version).resolve()
+    if d.resolve() not in src.parents or not src.exists():
+        raise FileNotFoundError("version not found in this character")
+    cache = LAB / "outputs" / "_version_previews" / cid / f"{version}.png"
+    if cache.exists():
+        return cache
+    from render_k2d import render_bundle
+    canvas, model, _ = render_bundle(src)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray((canvas * 255).astype(np.uint8)).save(cache)
+    return cache
+
+
+def library(root: Path = OUT, include_demo: bool = True) -> list[dict]:
+    """Unified character library: every character and its versions."""
+    rows = characters(root)
+    by_id = {r["id"]: r for r in rows}
+    studio_root = root.parent.parent / "studio"
+    for r in rows:
+        try:
+            vh = version_history(r["id"], root, studio_root)
+            r["versions"] = [{"file": v["file"], "kind": v["kind"], "sha": v["sha"],
+                              "mtime": v["mtime"], "stamp": v["stamp"]}
+                             for v in vh["versions"]]
+            r["current_sha"] = vh["current"]["sha"]
+        except Exception:
+            r["versions"] = []
+            r["current_sha"] = None
+        r["thumbnail"] = f"/api/thumbnail?id={r['id']}"
+        r["kind"] = "studio"
+    celeste = LAB / "forge-src" / "stage" / "oc_celeste.k2d"
+    if include_demo and celeste.exists() and "oc_celeste" not in by_id:
+        rows.append({"id": "oc_celeste", "title": "Celeste", "display": "demo",
+                     "internal": "oc_celeste", "rig_sha": None, "workspace": False,
+                     "kind": "forge-demo", "thumbnail": "/api/thumbnail?id=oc_celeste",
+                     "stage_url": "http://127.0.0.1:8798/stage/?char=oc_celeste",
+                     "versions": [{"file": "oc_celeste.k2d", "kind": "current",
+                                   "sha": None, "mtime": None, "stamp": "current"}],
+                     "current_sha": None})
+    return rows
+
+
+def library_html(root: Path = OUT) -> str:
+    """Self-updating character library page - new characters appear automatically."""
+    rows = library(root)
+    cards = []
+    for r in rows:
+        href = f"/workspace/{r['id']}" if r.get("workspace") or r.get("kind") == "studio" else r.get("stage_url") or "#"
+        vers = len(r.get("versions") or [])
+        cards.append(
+            f'<a class="card" href="{href}">'
+            f'<img loading="lazy" src="{r["thumbnail"]}" alt="">'
+            f'<div class="meta"><b>{r["title"]}</b><span>{r.get("display") or ""} '
+            f'&middot; {r["id"]}</span><span>{vers} version(s) &middot; sha '
+            f'{r.get("current_sha") or "-"}</span></div></a>')
+    return f"""<!doctype html><html><head><meta charset="utf-8">
+<title>KNIGHT Anime Studio - character library</title>
+<style>body{{margin:0;background:#0e0e12;color:#e6e6ee;font:13px/1.4 "Segoe UI",system-ui,sans-serif}}
+header{{padding:14px 18px;border-bottom:1px solid #2c2c38;font-size:16px;font-weight:600}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;padding:16px}}
+.card{{background:#17171e;border:1px solid #2c2c38;border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;display:block}}
+.card:hover{{border-color:#ff3d6e}}.card img{{width:100%;aspect-ratio:1/1;object-fit:contain;background:#0a0a0e}}
+.meta{{padding:8px 10px;display:grid;gap:2px}}.meta b{{font-size:13px}}.meta span{{color:#9a9aa8;font-size:11px}}
+</style></head><body><header>KNIGHT Anime Studio &middot; character library
+<span style="color:#9a9aa8;font-weight:400;font-size:12px">({len(rows)} characters, auto-discovered)</span></header>
+<div class="grid">{''.join(cards)}</div></body></html>"""
 
 
 def open_asset(cid: str, editor: str, file: str = "", root: Path = OUT) -> dict:
@@ -425,6 +513,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _html(self, text: str, code: int = 200) -> None:
+        data = text.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(data)
+
     def _file(self, path: Path) -> None:
         try:
             data = path.read_bytes()
@@ -461,17 +558,21 @@ class Handler(BaseHTTPRequestHandler):
         cid = (q.get("id") or [""])[0]
         try:
             if u.path in ("/", "/index.html"):
-                return self._json(200, {"ok": True, "service": "knight-anime-workspace",
-                                        "api": "/api/status?id=<character>"})
+                return self._html(library_html(self.root))
             if u.path == "/api/status":
                 return self._json(200, workspace_status(cid, self.root))
             if u.path == "/api/characters":
                 return self._json(200, {"characters": characters(self.root)})
-            if u.path == "/api/workflows":
-                import workflow_registry as wr
-                doc = load_registry()
-                return self._json(200, {"registry": doc, "path": str(registry_path()),
-                                        "validation": wr.validate(doc)})
+            if u.path == "/api/library":
+                return self._json(200, {"characters": library(self.root)})
+            if u.path == "/api/thumbnail":
+                p = thumbnail(cid, self.root)
+                if p is None:
+                    return self._json(404, {"ok": False, "error": "no thumbnail"})
+                return self._file(p)
+            if u.path == "/api/version_preview":
+                version = (q.get("version") or [""])[0]
+                return self._file(version_preview(cid, version, self.root))
             if u.path == "/api/versions":
                 return self._json(200, version_history(cid, self.root))
             if u.path == "/api/recipes":
@@ -518,12 +619,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, res)
             if u.path == "/api/approve":
                 return self._json(200, approve(cid, body.get("staged", ""), self.root))
-            if u.path == "/api/workflow/save":
-                doc = body.get("registry")
-                if not isinstance(doc, dict):
-                    return self._json(400, {"ok": False, "error": "registry object required"})
-                res = save_registry(doc)
-                return self._json(200 if res.get("ok") else 400, res)
             if u.path == "/api/workflow/save":
                 return self._json(200, save_workflow(body.get("registry") or {}))
             if u.path == "/api/workflow/override":

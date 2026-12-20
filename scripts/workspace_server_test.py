@@ -1,4 +1,4 @@
-"""Tests for the production workspace server (no GPU, no network)."""
+﻿"""Tests for the production workspace server (no GPU, no network)."""
 import json
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ import workspace_server as ws  # noqa: E402
 
 
 def make_char(tmp_path: Path):
-    root = tmp_path / "outputs"
+    root = tmp_path / "outputs" / "studio"
     studio = tmp_path / "studio"
     cid = "test_char"
     d = root / cid
@@ -90,3 +90,39 @@ def test_jobs_filter_by_character():
     assert [j["id"] for j in ws.jobs("x")] == ["a"]
     assert len(ws.jobs()) == 2
     ws.JOBS.clear()
+
+
+def test_library_discovers_character_and_versions(tmp_path):
+    root, studio, cid = make_char(tmp_path)
+    (root / cid / "sheets").mkdir()
+    (root / cid / "sheets" / "index.html").write_text("<html></html>", encoding="utf-8")
+    lib = ws.library(root, include_demo=False)
+    row = next(c for c in lib if c["id"] == cid)
+    assert row["workspace"] is True
+    assert row["versions"] and any(v["kind"] == "backup" for v in row["versions"])
+    assert row["thumbnail"].startswith("/api/thumbnail")
+    assert row["current_sha"]
+
+
+def test_thumbnail_from_artwork(tmp_path):
+    import numpy as np
+    from PIL import Image
+    root, studio, cid = make_char(tmp_path)
+    img = np.zeros((64, 64, 4), np.uint8)
+    img[..., :3] = 120
+    img[..., 3] = 255
+    Image.fromarray(img).save(root / cid / "art.png")
+    p = ws.thumbnail(cid, root, cache_dir=tmp_path / "thumbs")
+    assert p is not None and p.exists()
+    # cached on the second call
+    p2 = ws.thumbnail(cid, root, cache_dir=tmp_path / "thumbs")
+    assert p == p2
+
+
+def test_library_html_lists_every_character(tmp_path):
+    root, studio, cid = make_char(tmp_path)
+    html = ws.library_html(root)
+    assert cid in html
+    assert "character library" in html
+    assert "/api/thumbnail" in html
+
