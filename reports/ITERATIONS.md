@@ -3,6 +3,29 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Lessons - make the pipeline catch this class itself (2026-12-19)
+
+The V5 session hit one failure class repeatedly: a stage "succeeds" while a layer is
+silently wrong. Rule going forward: every new defect class gets (a) a measured root
+cause, (b) a guard or test in the pipeline, (c) a line here.
+
+- Head layers in the wrong space (split head pass writes full canvas, PSD assembly reads
+  head-crop square) -> fixed in run_decompose + rebase helper extracted to
+  `scripts/head_layers.py` with unit tests (`head_layers_test.py`).
+- Translucent face layer starved the mouth guard -> repair_layers normalizes it
+  (`repair_layers_test.py`).
+- Eyewhite bled to the chest and broke the eye assembly (Law9) -> repair_layers clips it
+  to the irides-anchored box (`repair_layers_test.py`).
+- A rebuild that reproduces the previous k2d sha (changed inputs never reached the
+  bundle) -> `studio.py rig` now warns loudly and records `identical_sha` in the
+  manifest/history (`studio_integration_test.py`).
+- `studio.py qa` failed with "fs_read failed" because site commands ran from the lab
+  root instead of forge-src -> serve/qa now run with cwd=forge-src.
+- "The stage renders something weird" can be the backdrop: hide every character layer
+  first (the white veil was the Balcony curtain).
+- Layer hygiene order matters: recolor -> clip -> alpha fixes, then re-run
+  open-mouth; never trust a layer name (V4 lesson) or a single-frame visual A/B.
+
 ## Stage white veil RESOLVED - it is the Balcony backdrop, not a renderer defect (2026-12-19)
 
 - With EVERY character layer hidden (opacity 0) the "white dress" is still there, in the

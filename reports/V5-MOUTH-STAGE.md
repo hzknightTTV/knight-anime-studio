@@ -48,7 +48,12 @@ from the face layer); the mouth group carries upper lip, lower lip and oral cavi
 - A third layer defect was found afterwards: V5's eyewhite covered 166x223 px down to the
   chest (V4: 56x9). The eye assembly produced a 237x183 px right eye group, failing k2d-live
   Law9. `repair_layers.py::clip_eyewhite()` clips it to the irides-anchored box; V5 then
-  passes k2d-live and en-audit (bundle 0d39b21fca).
+  passes k2d-live and en-audit.
+- Visual follow-up: the face texture itself carried a gray "mask" over the eyes and a pale
+  oval at the mouth. Replacing the eye area with source skin (punched to the eye layers) and
+  pasting the source into the lower face removed the mask and the sticker look. A rig after
+  a face change can reproduce the previous sha - `studio.py rig` now warns on that
+  (identical-sha guard) instead of shipping silently.
 - The legacy non-split decomposition was tried for comparison but its head pass took 58 min;
   the job was stopped after it sat idle for 45 min following its PSD writes.
 - forge-src is gitignored; the exe is built with `scripts/build-forge.sh` via Git Bash.

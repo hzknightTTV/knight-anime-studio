@@ -243,6 +243,31 @@ class StudioCacheTests(unittest.TestCase):
         history = [h for h in self.manifest(cid)["history"] if h["stage"] == "rig"]
         self.assertEqual([h["cache"] for h in history], ["miss", "hit", "miss"])
 
+    def test_rig_warns_when_rebuild_reproduces_the_previous_sha(self):
+        # Documented failure mode (V3/V4/V5): a "successful" rebuild ships the
+        # previous bundle because a changed input never reached the assembly.
+        cid, d = self.make_character()
+        self.rig_character(cid)
+
+        def fake_run(cmd, cwd=None, env=None, timeout=None):
+            cmd = [str(c) for c in cmd]
+            if cmd[0] == str(studio.FORGE_EXE) and len(cmd) > 1 and cmd[1] == "run":
+                work = Path(cmd[cmd.index("--work-dir") + 1])
+                work.mkdir(parents=True, exist_ok=True)
+                (work / f"{cid}.psd").write_bytes(b"psd")
+                (d / f"{cid}.k2d").write_bytes(b"same-bundle")
+            return 0
+
+        args = Namespace(id=cid, no_hair_finish=False, no_cache=False)
+        with mock.patch.object(studio, "run", side_effect=fake_run):
+            studio.cmd_rig(args)
+            (d / "open_mouth.png").write_bytes(b"new-mouth")  # input changed -> cache miss
+            studio.cmd_rig(args)
+        history = [h for h in self.manifest(cid)["history"] if h["stage"] == "rig"]
+        self.assertFalse(history[0].get("identical_sha"))
+        self.assertTrue(history[-1].get("identical_sha"))
+        self.assertTrue(self.manifest(cid)["rig"].get("identical_sha_warning"))
+
     # -- maintenance -------------------------------------------------------
     def test_cache_status_and_gc(self):
         src = self.tmp / "src"

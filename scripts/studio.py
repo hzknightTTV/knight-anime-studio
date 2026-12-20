@@ -890,9 +890,20 @@ def cmd_rig(args) -> None:
             _cache_store(key, {f"forge_work/{args.id}.psd": psd, f"{args.id}.k2d": k2d},
                          d / ".cache-payload",
                          extra={"rig.json": {"strict_verify": verify_ok}})
+    prev_sha = (m.get("rig") or {}).get("sha256")
     m["rig"] = {"k2d": str(k2d), "sha256": sha256(k2d), "when": now(),
                 "psd": str(psd), "strict_verify": verify_ok, "cache": cache_state}
-    record(m, "rig", k2d=str(k2d), sha256=m["rig"]["sha256"], cache=cache_state)
+    # Identical-sha guard: the V3/V4/V5 sessions repeatedly found that a
+    # "successful" rebuild can ship the previous bundle when a changed input
+    # never reaches the assembly. A rebuild whose inputs changed must not
+    # reproduce the old sha silently.
+    if cache_state != "hit" and prev_sha and m["rig"]["sha256"] == prev_sha:
+        print(f"[studio] WARNING: k2d sha unchanged ({prev_sha}) after a rebuild - "
+              "a changed input may not have reached the bundle; verify the PSD and layers "
+              "before shipping (see reports/ITERATIONS.md identical-sha lesson)", flush=True)
+        m["rig"]["identical_sha_warning"] = True
+    record(m, "rig", k2d=str(k2d), sha256=m["rig"]["sha256"], cache=cache_state,
+           identical_sha=bool(m["rig"].get("identical_sha_warning")))
     save_manifest(args.id, m)
     print(f"[studio] rig -> {k2d}")
 
