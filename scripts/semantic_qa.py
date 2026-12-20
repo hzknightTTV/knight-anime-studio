@@ -122,14 +122,21 @@ def _extract_text(doc) -> str | None:
 
 
 def hydra_vision(image, prompt: str = HAIR_QA_PROMPT, backend: str | None = None,
-                 timeout: float = 240) -> dict:
+                 timeout: float = 240, model: str | None = None,
+                 max_tokens: int = 1500) -> dict:
     """Ask HYDRA's vision capability about one image.
 
-    Returns {ok, text, backend, detail, raw}.  A transport failure is reported,
-    never raised, so the caller can keep the pixel-metric decision.
+    Returns {ok, text, backend, model, seconds, raw}.  A transport failure is
+    reported, never raised, so the caller can keep the pixel-metric decision.
+    ``hydra/vision`` lets HYDRA route; ``hydra/goat-vision`` pins the GOAT
+    backend.  The model is a reasoning model, so max_tokens must stay well
+    above HYDRA's 800 floor (1200-2500 for detailed critique).
     """
     payload = {"capability": "vision", "prompt": prompt,
-               "image": _image_data_url(image), "response_format": "text"}
+               "image": _image_data_url(image), "response_format": "text",
+               "max_tokens": int(max_tokens)}
+    if model:
+        payload["model"] = model
     if backend:
         payload["backend"] = backend
     try:
@@ -175,13 +182,18 @@ def main() -> int:
     ap.add_argument("--image", required=True)
     ap.add_argument("--prompt", default=HAIR_QA_PROMPT)
     ap.add_argument("--backend", default="")
+    ap.add_argument("--model", default="",
+                    help="optional model pin forwarded to HYDRA (the media endpoint "
+                         "routes vision automatically; a model pin may return 502)")
+    ap.add_argument("--max-tokens", type=int, default=1500)
     ap.add_argument("--caps", action="store_true")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     if a.caps:
         print(json.dumps(hydra_capabilities(), indent=2)[:4000])
         return 0
-    rep = hydra_vision(a.image, a.prompt, backend=a.backend or None)
+    rep = hydra_vision(a.image, a.prompt, backend=a.backend or None,
+                       model=a.model or None, max_tokens=a.max_tokens)
     rep["verdict"] = verdict(rep.get("text"))
     if a.json:
         print(json.dumps(rep, indent=2, ensure_ascii=False))
