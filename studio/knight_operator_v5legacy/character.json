@@ -44,5 +44,19 @@
     "layers": 50,
     "structure_opt": false,
     "cache": "off"
-  }
+  },
+  "naming": {
+    "family": "knight_operator",
+    "artworkVersion": "v4",
+    "displayName": "KNIGHT Operator V4 (legacy candidate)",
+    "productionRevision": "rev5-legacy",
+    "productionId": "knight_operator_v5legacy",
+    "aliases": [
+      "knight_operator_v5legacy",
+      "v5legacy"
+    ],
+    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+  },
+  "displayVersion": "V4",
+  "internalId": "knight_operator_v5legacy"
 }

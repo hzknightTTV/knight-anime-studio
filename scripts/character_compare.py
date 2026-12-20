@@ -64,12 +64,20 @@ def display_map() -> dict:
     global VERSION_MAP
     if VERSION_MAP is None:
         try:
-            doc = json.loads((LAB / "reports" / "visual-baselines.json").read_text(encoding="utf-8"))
-            vm = doc.get("version_map") or {}
-            VERSION_MAP = {v: k for k, v in vm.items()
-                           if isinstance(v, str) and not k.endswith("note")}
-        except (OSError, ValueError):
+            import naming_registry as nr
+            VERSION_MAP = {r["productionId"]: r["artworkVersion"].upper()
+                           for r in nr.load_registry().get("characters") or []
+                           if str(r.get("artworkVersion", "")).startswith("v")}
+        except Exception:
             VERSION_MAP = {}
+        if not VERSION_MAP:
+            try:
+                doc = json.loads((LAB / "reports" / "visual-baselines.json").read_text(encoding="utf-8"))
+                vm = doc.get("version_map") or {}
+                VERSION_MAP = {v: k for k, v in vm.items()
+                               if isinstance(v, str) and not k.endswith("note")}
+            except (OSError, ValueError):
+                VERSION_MAP = {}
     return VERSION_MAP
 
 

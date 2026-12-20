@@ -175,6 +175,13 @@ REGIONS = [("face", 0.0, 0.22), ("torso", 0.22, 0.55), ("legs", 0.55, 1.0)]
 def display_version(cid: str) -> str | None:
     """Canonical display version (V1..V5) for an internal character id."""
     try:
+        import naming_registry as nr
+        r = nr.resolve(cid)
+        if r and str(r.get("artworkVersion", "")).startswith("v"):
+            return r["artworkVersion"].upper()
+    except Exception:
+        pass
+    try:
         doc = json.loads((LAB / "reports" / "visual-baselines.json").read_text(encoding="utf-8"))
         vm = doc.get("version_map") or {}
         return next((k for k, v in vm.items() if v == cid and not k.endswith("note")), None)

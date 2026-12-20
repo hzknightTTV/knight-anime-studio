@@ -359,5 +359,21 @@
       "stage": "register",
       "when": "2026-12-19 11:18:12"
     }
-  ]
+  ],
+  "naming": {
+    "family": "knight_operator",
+    "artworkVersion": "v1",
+    "displayName": "KNIGHT Operator V1",
+    "productionRevision": "rev1",
+    "productionId": "knight_operator",
+    "aliases": [
+      "knight_operator",
+      "V1",
+      "knight_operator_v1",
+      "operator-v2-artwork"
+    ],
+    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+  },
+  "displayVersion": "V1",
+  "internalId": "knight_operator"
 }

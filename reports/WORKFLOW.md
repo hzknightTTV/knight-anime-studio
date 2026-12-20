@@ -2,7 +2,7 @@
 
 Generated from `workflows/pipeline_registry.json` by `scripts/workflow_registry.py --render`. Do not edit by hand: edit the registry (or the Workflow tab in the review workspace) and re-render.
 
-Registry version: `2026-12-20.5` - updated 2026-12-20
+Registry version: `2026-12-20.6` - updated 2026-12-20
 
 > Execution fields describe what the code actually runs. A stage marked `documented` exists only as a capability note, never as executed work.
 
@@ -56,11 +56,13 @@ flowchart TB
   subgraph P_verify[verify]
     s_verify_semantic_qa["Semantic QA through HYDRA vision"]
     s_verify_auto_qa["Automated character QA + repair routing"]
+    s_verify_naming_registry["Character naming registry and source-asset al…"]
     s_verify_visual_regression["Visual regression floors"]
     s_verify_speech["Speech / viseme verification"]
     s_verify_stage["Live stage visual verification"]
     s_verify_semantic_qa --> s_verify_auto_qa
-    s_verify_auto_qa --> s_verify_visual_regression
+    s_verify_auto_qa --> s_verify_naming_registry
+    s_verify_naming_registry --> s_verify_visual_regression
     s_verify_visual_regression --> s_verify_speech
     s_verify_speech --> s_verify_stage
   end
@@ -74,7 +76,7 @@ flowchart TB
   classDef c_automatic fill:#1f6f43,color:#fff
   class s_prepare_prep,s_decompose_seethrough,s_assemble_open_mouth,s_rig_forge,s_publish_register c_automatic
   classDef c_conditional fill:#8a5a12,color:#fff
-  class s_ingest_multiview,s_assemble_repair,s_assemble_hybrid,s_enhance_texture_restore,s_enhance_mouth_interior,s_enhance_facial_layers,s_enhance_hair_polish,s_enhance_hair_inspect,s_enhance_component_polish c_conditional
+  class s_ingest_multiview,s_assemble_repair,s_assemble_hybrid,s_enhance_texture_restore,s_enhance_mouth_interior,s_enhance_facial_layers,s_enhance_hair_polish,s_enhance_hair_inspect,s_enhance_component_polish,s_verify_naming_registry c_conditional
   classDef c_manual fill:#1d4f77,color:#fff
   class s_verify_semantic_qa,s_verify_auto_qa,s_verify_visual_regression,s_verify_speech,s_verify_stage,s_publish_review_workspace,s_publish_character_compare c_manual
   classDef c_manual_utility fill:#1d4f77,color:#fff
@@ -83,7 +85,7 @@ flowchart TB
   class s_publish_psd2live c_experimental
 ```
 
-Execution mix: **automatic** 5, **conditional** 9, **experimental** 1, **manual** 7, **manual/utility** 1 (23 stages).
+Execution mix: **automatic** 5, **conditional** 10, **experimental** 1, **manual** 7, **manual/utility** 1 (24 stages).
 
 ## Stages
 
@@ -146,6 +148,7 @@ Execution mix: **automatic** 5, **conditional** 9, **experimental** 1, **manual*
 |---|---|---|---|---|---|
 | `verify.semantic_qa` | Semantic QA through HYDRA vision | `scripts/semantic_qa.py` | manual | after a visual change, as an independent judgement | - |
 | `verify.auto_qa` | Automated character QA + repair routing | `scripts/auto_qa.py` | manual | before declaring a character done | - |
+| `verify.naming_registry` | Character naming registry and source-asset aliases | `scripts/naming_registry.py --audit` | conditional | after adding or renaming a character, source picture or bundle | 9 source pictures migrated with aliases; 9 manifests and 7 stage entries annotated; V5/V6 discrepancy documented; no texture regenerated |
 | `verify.visual_regression` | Visual regression floors | `scripts/visual_regression.py` | manual | after a rig or any facial/hair change | - |
 | `verify.speech` | Speech / viseme verification | `scripts/speech_verify.py` | manual | after a voice track exists | V6: peaks 1.0, correlation 0.985, no flags |
 | `verify.stage` | Live stage visual verification | `forge stage at http://127.0.0.1:8798/stage/?char=<id>` | manual | after register - the assembled character is the primary quality test | - |
@@ -244,6 +247,12 @@ Execution mix: **automatic** 5, **conditional** 9, **experimental** 1, **manual*
 
 - **Decision logic**: routes anime defects to comfyui/illustrious_xl_v2; repairs only in a QA copy unless --apply
 - **Known issue**: render-relative geometry compares a 2048 bundle against the 1024 source and does not know the new facial layers - it blocks Claymore while the rig visual gate and the live stage pass. Tool mismatch, not a hidden defect.
+
+#### `verify.naming_registry` - Character naming registry and source-asset aliases
+
+- **Parameters**: `{"identity": "family, stable", "artwork": "v1..v5 follows the display sequence", "production": "directory suffix / bundle sha, never the artwork version", "aliases": "old source filenames stay hardlinks; old ids resolve in the workspace"}`
+- **Decision logic**: an exact production id wins over an alias; unresolved pictures are reported, never guessed; no rig is rebuilt for a naming change
+- **Fallback**: if a canonical file already exists with different bytes, keep both and report a conflict
 
 #### `verify.visual_regression` - Visual regression floors
 

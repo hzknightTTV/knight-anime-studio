@@ -46,5 +46,19 @@
       "when": "2026-12-18 19:35:04",
       "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\second_char\\rgba.png"
     }
-  ]
+  ],
+  "naming": {
+    "family": "silver_engineer",
+    "artworkVersion": "v1",
+    "displayName": "Silver Engineer",
+    "productionRevision": "rev1",
+    "productionId": "second_char",
+    "aliases": [
+      "second_char",
+      "silver_engineer"
+    ],
+    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+  },
+  "displayVersion": "V1",
+  "internalId": "second_char"
 }

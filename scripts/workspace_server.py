@@ -49,7 +49,14 @@ _JOBS_LOCK = threading.Lock()
 
 
 def version_display_map() -> dict:
-    """Canonical display version per internal id (reports/visual-baselines.json)."""
+    """Short display version per production id (naming registry is authoritative)."""
+    try:
+        import naming_registry as nr
+        return {r["productionId"]: r["artworkVersion"].upper()
+                for r in nr.load_registry().get("characters") or []
+                if str(r.get("artworkVersion", "")).startswith("v")}
+    except Exception:
+        pass
     try:
         doc = json.loads((LAB / "reports" / "visual-baselines.json").read_text(encoding="utf-8"))
         vm = doc.get("version_map") or {}
@@ -61,6 +68,11 @@ def version_display_map() -> dict:
 
 # ---------------------------------------------------------------- workspace
 def char_dir(cid: str, root: Path = OUT) -> Path:
+    try:
+        import naming_registry as nr
+        cid = nr.canonical_id(cid)
+    except Exception:
+        pass
     if not _ID_RE.match(cid or ""):
         raise ValueError("invalid character id")
     d = root / cid
@@ -377,9 +389,14 @@ def characters(root: Path = OUT) -> list[dict]:
             continue
         cid = m.get("id") or mp.parent.name
         seen.add(cid)
+        naming = m.get("naming") or {}
         rows.append({"id": cid, "title": m.get("title") or cid,
                      "display": m.get("displayVersion") or vmap.get(cid),
                      "internal": m.get("internalId") or cid,
+                     "family": naming.get("family"),
+                     "artwork": naming.get("artworkVersion"),
+                     "revision": naming.get("productionRevision"),
+                     "aliases": naming.get("aliases") or [],
                      "rig_sha": (m.get("rig") or {}).get("sha256"),
                      "workspace": (root / cid / "sheets" / "index.html").exists()})
     for d in sorted(root.iterdir()) if root.exists() else []:
@@ -484,7 +501,7 @@ def library_html(root: Path = OUT) -> str:
             f'<a class="card" href="{href}">'
             f'<img loading="lazy" src="{r["thumbnail"]}" alt="">'
             f'<div class="meta"><b>{r["title"]}</b><span>{r.get("display") or ""} '
-            f'&middot; {r["id"]}</span><span>{vers} version(s) &middot; sha '
+            f'&middot; {r.get("revision") or ""} &middot; {r["id"]}</span><span>{vers} version(s) &middot; sha '
             f'{r.get("current_sha") or "-"}</span></div></a>')
     return f"""<!doctype html><html><head><meta charset="utf-8">
 <title>KNIGHT Anime Studio - character library</title>

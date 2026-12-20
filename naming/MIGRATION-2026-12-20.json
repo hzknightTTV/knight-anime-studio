@@ -1,0 +1,98 @@
+{
+  "schema": "knight_naming_migration/1",
+  "when": "2026-12-20",
+  "files": [
+    {
+      "old": "operator-v2-converted.png",
+      "new": "knight_operator_art_v1.png",
+      "sha256": "83b8761a50d8136a626ccb538e519c33af3cb15c612f68e28c538d286e28aed7",
+      "bytes": 606295,
+      "alias": true,
+      "status": "reused"
+    },
+    {
+      "old": "operator-v2.png",
+      "new": "knight_operator_art_v1_raw.png",
+      "sha256": "0f87953691183cfee4bc8896972a2deb520f4605b3b4f67ec8289c4dc9b03427",
+      "bytes": 65208,
+      "alias": true,
+      "status": "reused"
+    },
+    {
+      "old": "knight_operator_v3.png.png",
+      "new": "knight_operator_art_v2.png",
+      "sha256": "5ccbad7b10249d6990ec72865c516e26b810d99642b84eead090f17307cb9d27",
+      "bytes": 108782,
+      "alias": true,
+      "status": "reused"
+    },
+    {
+      "old": "knight_operator_v4.png",
+      "new": "knight_operator_art_v3.png",
+      "sha256": "6876bfce9d6fdd0e2ad63bae8a89ca4b55fd69d2b71e9d363486ede9f9e7f1c5",
+      "bytes": 177488,
+      "alias": true,
+      "status": "reused"
+    },
+    {
+      "old": "knight_operator_v5.png",
+      "new": "knight_operator_art_v4.png",
+      "sha256": "8b6d5305bd392eff08be41b9a863fb4ab55fdbfccf4fa4acb8aca67efd36fec3",
+      "bytes": 373224,
+      "alias": true,
+      "status": "reused"
+    },
+    {
+      "old": "v5_converted.png",
+      "new": "knight_operator_art_v4_converted.png",
+      "sha256": "8b6d5305bd392eff08be41b9a863fb4ab55fdbfccf4fa4acb8aca67efd36fec3",
+      "bytes": 373224,
+      "alias": true,
+      "status": "reused"
+    },
+    {
+      "old": "v6_converted.png",
+      "new": "knight_operator_art_v5.png",
+      "sha256": "41b46d439385638af208bc0fa89ad54d87550993915b79afd4dc279b4c04bffa",
+      "bytes": 392897,
+      "alias": true,
+      "status": "reused"
+    },
+    {
+      "old": "v6.png",
+      "new": "knight_operator_art_v5_raw.png",
+      "sha256": "e8d188a649296722783217e74e80b683d3f94a4446cff7c88461607fdb24e707",
+      "bytes": 68666,
+      "alias": true,
+      "status": "reused"
+    },
+    {
+      "old": "Claymore.png",
+      "new": "claymore_master_multiview.png",
+      "sha256": "0c594718b1fd62ea4e95f479d20a07e2319c1daca7756103d5c7044131f7bb05",
+      "bytes": 223294,
+      "alias": true,
+      "status": "reused"
+    }
+  ],
+  "unresolved": [
+    {
+      "name": "v5.png",
+      "exists": true,
+      "sha256": "e8641299a3568a3f4324ce8f5ac55e62d86fea8d64d1236c7e97232db6fb2fe0",
+      "bytes": 64188
+    },
+    {
+      "name": "face_master.png",
+      "exists": true,
+      "sha256": "3d3022a15af841cbb3ea11cbbc4ca9655e9d504e6779eca022256db2d585d5f6",
+      "bytes": 712948
+    },
+    {
+      "name": "female-angels.webp",
+      "exists": true,
+      "sha256": "a83dc76a55777741bee41f7b5daefaf4c7ee86a442c11a03f831c26e1f5386bf",
+      "bytes": 204514
+    }
+  ]
+}

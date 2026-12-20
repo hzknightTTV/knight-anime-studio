@@ -1,6 +1,6 @@
 {
   "schema": "knight_pipeline_registry/1",
-  "version": "2026-12-20.5",
+  "version": "2026-12-20.6",
   "title": "KNIGHT Anime Studio character production pipeline",
   "updated": "2026-12-20",
   "maintainer": "KNIGHT Anime Studio (opencode)",
@@ -609,6 +609,43 @@
       "chars_run": [
         "knight_operator_v4",
         "claymore"
+      ]
+    },
+    {
+      "id": "verify.naming_registry",
+      "phase": "verify",
+      "title": "Character naming registry and source-asset aliases",
+      "script": "scripts/naming_registry.py --audit",
+      "execution": "conditional",
+      "trigger": "after adding or renaming a character, source picture or bundle",
+      "inputs": [
+        "inputs/ source pictures",
+        "studio/*/character.json",
+        "forge stage manifest"
+      ],
+      "outputs": [
+        "naming/character_registry.json",
+        "naming/MIGRATION-2026-12-20.json",
+        "reports/NAMING.md"
+      ],
+      "models": [],
+      "params": {
+        "identity": "family, stable",
+        "artwork": "v1..v5 follows the display sequence",
+        "production": "directory suffix / bundle sha, never the artwork version",
+        "aliases": "old source filenames stay hardlinks; old ids resolve in the workspace"
+      },
+      "decision": "an exact production id wins over an alias; unresolved pictures are reported, never guessed; no rig is rebuilt for a naming change",
+      "fallback": "if a canonical file already exists with different bytes, keep both and report a conflict",
+      "evidence": "9 source pictures migrated with aliases; 9 manifests and 7 stage entries annotated; V5/V6 discrepancy documented; no texture regenerated",
+      "chars_run": [
+        "knight_operator",
+        "knight_operator_v3",
+        "knight_operator_v4",
+        "knight_operator_v5",
+        "knight_operator_v6",
+        "claymore",
+        "oc_celeste"
       ]
     },
     {

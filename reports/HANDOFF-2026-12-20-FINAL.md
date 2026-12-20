@@ -174,3 +174,30 @@ from the current preview. Details: `reports/WORKSPACE-UNIFIED.md`.
   research; nothing of hers is regenerated or claimed as KNIGHT production
   metadata.
 - Full suite after this extension: 220 passed, 5 subtests passed.
+
+## 12. Naming standardization (2026-12-20)
+
+The V5/V6 confusion is now resolved as three separate dimensions:
+
+| Dimension | Example |
+|---|---|
+| identity (family) | `knight_operator` |
+| artwork version | `v5` (display V5) |
+| production revision | `rev6` / directory `knight_operator_v6` |
+
+So the flagship is `knight_operator_v6` = production revision 6 = artwork v5
+= display **V5**; `knight_operator_v5` is a different build = revision 5 =
+artwork v4 = display **V4**. `v6` never means artwork v6.
+
+- Source pictures migrated to canonical names (`knight_operator_art_v1..v5.png`,
+  `claymore_master_multiview.png`) with the old filenames kept as **hardlink
+  aliases** (same bytes, no copies). Mapping: `naming/MIGRATION-2026-12-20.json`.
+- 9 studio manifests gained a `naming` block; stage entries kept their ids,
+  labels and k2d paths and gained the same fields; `reports/visual-baselines.json`
+  kept its legacy `version_map` and gained a structured `naming` block.
+- Workspace routes resolve aliases (`/workspace/V5` -> the flagship), while an
+  exact production id always wins (`knight_operator_v5` stays itself).
+- Unresolved and untouched: `v5.png`, `face_master.png`, `female-angels.webp`
+  (no manifest reference).
+- No rig was rebuilt and no texture regenerated. Standard and audit:
+  `reports/NAMING.md`, `naming/character_registry.json`.

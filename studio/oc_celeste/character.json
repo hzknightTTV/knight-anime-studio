@@ -22,5 +22,19 @@
   "stage": {
     "registered": true,
     "when": "forge demo"
-  }
+  },
+  "naming": {
+    "family": "celeste",
+    "artworkVersion": "reference",
+    "displayName": "Celeste (Forge reference)",
+    "productionRevision": "forge-demo",
+    "productionId": "oc_celeste",
+    "aliases": [
+      "oc_celeste",
+      "celeste"
+    ],
+    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+  },
+  "displayVersion": null,
+  "internalId": "oc_celeste"
 }

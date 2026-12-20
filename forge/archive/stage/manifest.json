@@ -10,7 +10,20 @@
     "k2dHash": "8e98119b2e",
     "displayVersion": "V5",
     "internalId": "knight_operator_v6",
-    "default": true
+    "default": true,
+    "family": "knight_operator",
+    "artworkVersion": "v5",
+    "displayName": "KNIGHT Operator V5",
+    "productionRevision": "rev6",
+    "aliases": [
+      "knight_operator_v6",
+      "V5",
+      "v5-flagship",
+      "v5-art",
+      "flagship",
+      "knight_operator_art5",
+      "v6"
+    ]
   },
   {
     "id": "knight_operator",
@@ -24,7 +37,17 @@
     "k2d": "./knight_operator.k2d",
     "k2dHash": "89d993d55d",
     "displayVersion": "V1",
-    "internalId": "knight_operator"
+    "internalId": "knight_operator",
+    "family": "knight_operator",
+    "artworkVersion": "v1",
+    "displayName": "KNIGHT Operator V1",
+    "productionRevision": "rev1",
+    "aliases": [
+      "knight_operator",
+      "V1",
+      "knight_operator_v1",
+      "operator-v2-artwork"
+    ]
   },
   {
     "id": "knight_operator_v3",
@@ -38,7 +61,16 @@
     "voiceId": "knight_operator_v3",
     "voiceEn": true,
     "displayVersion": "V2",
-    "internalId": "knight_operator_v3"
+    "internalId": "knight_operator_v3",
+    "family": "knight_operator",
+    "artworkVersion": "v2",
+    "displayName": "KNIGHT Operator V2",
+    "productionRevision": "rev3",
+    "aliases": [
+      "knight_operator_v3",
+      "V2",
+      "knight_operator_v2_display"
+    ]
   },
   {
     "id": "knight_operator_v4",
@@ -50,7 +82,15 @@
     "k2d": "./knight_operator_v4.k2d",
     "k2dHash": "97a46ac4ec",
     "displayVersion": "V3",
-    "internalId": "knight_operator_v4"
+    "internalId": "knight_operator_v4",
+    "family": "knight_operator",
+    "artworkVersion": "v3",
+    "displayName": "KNIGHT Operator V3",
+    "productionRevision": "rev4",
+    "aliases": [
+      "knight_operator_v4",
+      "V3"
+    ]
   },
   {
     "id": "knight_operator_v5",
@@ -64,7 +104,16 @@
     "voiceId": "knight_operator_v5",
     "voiceEn": true,
     "displayVersion": "V4",
-    "internalId": "knight_operator_v5"
+    "internalId": "knight_operator_v5",
+    "family": "knight_operator",
+    "artworkVersion": "v4",
+    "displayName": "KNIGHT Operator V4",
+    "productionRevision": "rev5",
+    "aliases": [
+      "knight_operator_v5",
+      "V4",
+      "knight_operator_v4_display"
+    ]
   },
   {
     "id": "oc_celeste",
@@ -81,7 +130,15 @@
     "expressionGuide": "./expressions/oc_celeste.json?v=1",
     "k2dHash": "364eccf292",
     "creditZh": "Live2D Forge 原创角色 · 塞莱斯特（NB3 48 层自动拆层 + WebGPU PBR 3D 实时打光）",
-    "creditEn": "Live2D Forge Original · Celeste (NB3 48L auto-decomposed + WebGPU PBR 3D relighting)"
+    "creditEn": "Live2D Forge Original · Celeste (NB3 48L auto-decomposed + WebGPU PBR 3D relighting)",
+    "family": "celeste",
+    "artworkVersion": "reference",
+    "displayName": "Celeste (Forge reference)",
+    "productionRevision": "forge-demo",
+    "aliases": [
+      "oc_celeste",
+      "celeste"
+    ]
   },
   {
     "id": "claymore",
@@ -91,6 +148,13 @@
     "zoom": 1.05,
     "offsetY": 40,
     "k2d": "./claymore.k2d",
-    "k2dHash": "3470b87988"
+    "k2dHash": "3470b87988",
+    "family": "claymore",
+    "artworkVersion": "v1",
+    "displayName": "Claymore",
+    "productionRevision": "rev1",
+    "aliases": [
+      "claymore"
+    ]
   }
 ]

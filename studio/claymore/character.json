@@ -248,5 +248,18 @@
       "stage": "register",
       "when": "2026-12-20 11:31:31"
     }
-  ]
+  ],
+  "naming": {
+    "family": "claymore",
+    "artworkVersion": "v1",
+    "displayName": "Claymore",
+    "productionRevision": "rev1",
+    "productionId": "claymore",
+    "aliases": [
+      "claymore"
+    ],
+    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+  },
+  "displayVersion": "V1",
+  "internalId": "claymore"
 }

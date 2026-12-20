@@ -134,5 +134,69 @@
     "V3": "knight_operator_v4",
     "V4": "knight_operator_v5",
     "V2-note": "There is no separate V2 character: the pre-V3 experiment (operator-v2 artwork, second_char) has no usable rig."
+  },
+  "naming": {
+    "scheme": {
+      "identity": "family (knight_operator, claymore, silver_engineer, celeste)",
+      "artworkVersion": "vN follows the display sequence V1..V5",
+      "productionRevision": "directory suffix / bundle sha; never the artwork version",
+      "warning": "knight_operator_v5 is production rev5 = artwork v4 = display V4; the flagship is knight_operator_v6 = rev6 = artwork v5 = display V5"
+    },
+    "byProductionId": {
+      "knight_operator": {
+        "family": "knight_operator",
+        "artworkVersion": "v1",
+        "displayName": "KNIGHT Operator V1",
+        "productionRevision": "rev1"
+      },
+      "knight_operator_v3": {
+        "family": "knight_operator",
+        "artworkVersion": "v2",
+        "displayName": "KNIGHT Operator V2",
+        "productionRevision": "rev3"
+      },
+      "knight_operator_v4": {
+        "family": "knight_operator",
+        "artworkVersion": "v3",
+        "displayName": "KNIGHT Operator V3",
+        "productionRevision": "rev4"
+      },
+      "knight_operator_v5": {
+        "family": "knight_operator",
+        "artworkVersion": "v4",
+        "displayName": "KNIGHT Operator V4",
+        "productionRevision": "rev5"
+      },
+      "knight_operator_v6": {
+        "family": "knight_operator",
+        "artworkVersion": "v5",
+        "displayName": "KNIGHT Operator V5",
+        "productionRevision": "rev6"
+      },
+      "knight_operator_v5legacy": {
+        "family": "knight_operator",
+        "artworkVersion": "v4",
+        "displayName": "KNIGHT Operator V4 (legacy candidate)",
+        "productionRevision": "rev5-legacy"
+      },
+      "claymore": {
+        "family": "claymore",
+        "artworkVersion": "v1",
+        "displayName": "Claymore",
+        "productionRevision": "rev1"
+      },
+      "second_char": {
+        "family": "silver_engineer",
+        "artworkVersion": "v1",
+        "displayName": "Silver Engineer",
+        "productionRevision": "rev1"
+      },
+      "oc_celeste": {
+        "family": "celeste",
+        "artworkVersion": "reference",
+        "displayName": "Celeste (Forge reference)",
+        "productionRevision": "forge-demo"
+      }
+    }
   }
 }
