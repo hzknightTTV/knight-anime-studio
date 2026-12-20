@@ -1,0 +1,46 @@
+{
+  "note": "Experimental V4 probe bundles, retained for developers. Not shown in the character selector.",
+  "archived": "2026-12-20 03:21:44",
+  "entries": [
+    {
+      "id": "knight_v4_probe",
+      "label": "V4 probe",
+      "labelEn": "V4 probe",
+      "rigManifest": false,
+      "zoom": 1.05,
+      "offsetY": 40,
+      "k2d": "./knight_v4_probe.k2d",
+      "k2dHash": "12139713ce"
+    },
+    {
+      "id": "knight_v4_probe2",
+      "label": "V4 probe2",
+      "labelEn": "V4 probe2",
+      "rigManifest": false,
+      "zoom": 1.05,
+      "offsetY": 40,
+      "k2d": "./knight_v4_probe2.k2d",
+      "k2dHash": "3c65c999bb"
+    },
+    {
+      "id": "knight_v4_probe3",
+      "label": "V4 probe3",
+      "labelEn": "V4 probe3",
+      "rigManifest": false,
+      "zoom": 1.05,
+      "offsetY": 40,
+      "k2d": "./knight_v4_probe3.k2d",
+      "k2dHash": "ad2299a951"
+    },
+    {
+      "id": "knight_v4_probe4",
+      "label": "V4 probe4",
+      "labelEn": "V4 probe4",
+      "rigManifest": false,
+      "zoom": 1.05,
+      "offsetY": 40,
+      "k2d": "./knight_v4_probe4.k2d",
+      "k2dHash": "75a10d53f8"
+    }
+  ]
+}

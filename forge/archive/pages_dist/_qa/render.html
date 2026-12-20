@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>k2d QA render</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import { createK2DEngine } from "../stage/k2d/engine.js";
+
+const q = new URLSearchParams(location.search);
+const cid = q.get("char") || "knight_operator";
+const size = Number(q.get("size") || 1024);
+const canvas = document.getElementById("c");
+canvas.width = size;
+canvas.height = size;
+try {
+  const resp = await fetch(`../stage/${cid}.k2d?v=qa`);
+  if (!resp.ok) throw new Error("fetch k2d: " + resp.status);
+  const bytes = new Uint8Array(await resp.arrayBuffer());
+  const engine = await createK2DEngine(canvas, { bundleBytes: bytes, query: q });
+  window.__engine = engine;
+  // settle physics/idle so the pose is the rest pose, then flag ready
+  let n = 0;
+  const tick = () => {
+    engine.renderNow();
+    if (++n < 24) { requestAnimationFrame(tick); return; }
+    window.__ready = true;
+  };
+  requestAnimationFrame(tick);
+  window.__telemetry = () => engine.getTelemetry();
+} catch (err) {
+  window.__error = String(err && err.message || err);
+}
+</script>
+</body>
+</html>

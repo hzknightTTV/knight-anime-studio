@@ -1,0 +1,165 @@
+diff --git a/scripts/capture_qa.mjs b/scripts/capture_qa.mjs
+index 21d9c97..f0cf7e4 100644
+--- a/scripts/capture_qa.mjs
++++ b/scripts/capture_qa.mjs
+@@ -580,6 +580,11 @@ async function runK2dLive(baseUrl, chars, outJson) {
+         charErrs.push(`Declared expression guide failed to load: ${JSON.stringify(expressionGuide)}`);
+       }
+       const restTel = await cdp.evalJs(`window.__k2d.getTelemetry()`);
++      const glue = restTel.featureGlue || {};
++      const maxGlue = Math.max(0, ...Object.values(glue).filter((v) => typeof v === "number"));
++      if (maxGlue > 1.0) {
++        charErrs.push(`Facial feature floats off the skin at rest (${maxGlue.toFixed(2)}px): ${JSON.stringify(glue)}`);
++      }
+       const geometry = await cdp.evalJs(`(() => {
+         const {head, model, tune} = window.__k2d;
+         const rest = head.evaluatePoseInvariants(0, 0);
+@@ -619,12 +624,15 @@ async function runK2dLive(baseUrl, chars, outJson) {
+         charErrs.push(`Law15 3-stratum hair violation: ${JSON.stringify(restTel.hairStratumViolations)}`);
+       }
+ 
+-      let maxInward1 = 0, maxInward2 = 0;
++      let maxInward1 = 0, maxInward2 = 0, maxGlueMotion = 0;
+       const motion = [];
+       for (const x of [260, 520, 860, 1180, 920, 420]) {
+         await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y: 500, button: "none" });
+         await new Promise((r) => setTimeout(r, 240));
+         const t = await cdp.evalJs(`window.__k2d.getTelemetry()`);
++        for (const v of Object.values(t.featureGlue || {})) {
++          if (typeof v === "number" && v > maxGlueMotion) maxGlueMotion = v;
++        }
+         if (t.motion && Object.keys(t.motion).length) motion.push(t.motion);
+         for (const a of (t.armAngles || [])) {
+           if (a.handAnchored) continue;
+@@ -634,6 +642,7 @@ async function runK2dLive(baseUrl, chars, outJson) {
+           if (in2 > maxInward2) maxInward2 = in2;
+         }
+       }
++      if (maxGlueMotion > 2.0) charErrs.push(`Facial feature slides off the skin while turning (${maxGlueMotion.toFixed(2)}px)`);
+       if (maxInward1 > 0.025) charErrs.push(`Law8 arm inward theta1 ${maxInward1.toFixed(4)} > 0.025`);
+       if (motion.some(m => m.spanError > 0.1)) charErrs.push("Held prop changes length");
+       if (motion.some(m => m.leg_support && Math.hypot(...m.leg_support) > 0.5)) charErrs.push("Support foot slides");
+diff --git a/stage/k2d/engine.js b/stage/k2d/engine.js
+index 76d3f98..a49f28b 100644
+--- a/stage/k2d/engine.js
++++ b/stage/k2d/engine.js
+@@ -2896,6 +2896,26 @@ export async function createK2DEngine(canvas, opts = {}) {
+       return l && l.strength > 0.05 ? { active: true, x: l.x, y: l.y, strength: l.strength } : null;
+     },
+     getEyeModelCenter: () => [0.5 * (eyes.R.cx + eyes.L.cx), 0.5 * (eyes.R.cy + eyes.L.cy)],
++    // QA surface: actual feature anchors after the head/group transforms,
++    // next to the skin surface projection at the same anchor (drift reference).
++    debugFeatures: () => {
++      const sm = [0, 0], sn = [0, 0];
++      head.surfMap(head.SKIN, mouthGroup.ax, mouthGroup.ay, sm);
++      head.surfMap(head.SKIN, nose.ax, nose.ay, sn);
++      return {
++        mouth: [+mouthGroup.p[0].toFixed(2), +mouthGroup.p[1].toFixed(2)],
++        nose: [+nose.p[0].toFixed(2), +nose.p[1].toFixed(2)],
++        browR: [+brows.R.p[0].toFixed(2), +brows.R.p[1].toFixed(2)],
++        browL: [+brows.L.p[0].toFixed(2), +brows.L.p[1].toFixed(2)],
++        skinMouth: [+sm[0].toFixed(2), +sm[1].toFixed(2)],
++        skinNose: [+sn[0].toFixed(2), +sn[1].toFixed(2)],
++        mouthOpen: +F.mouthOpen.toFixed(3),
++        mouthForm: +(F.mouthForm || 0).toFixed(3),
++        yawDeg: +(head.pose.sinY * (180 / Math.PI) * -1).toFixed(2),
++        pitchDeg: +(head.pose.sinP * (180 / Math.PI)).toFixed(2),
++        clamp: head.getLastClamp(),
++      };
++    },
+     setRelightMaps: (n, d, m = null) => {
+       gpu.setRelightMaps(n, d, m, { cw: model.size[0], ch: model.size[1], surfaces });
+     },
+@@ -3073,6 +3093,18 @@ export async function createK2DEngine(canvas, opts = {}) {
+         } : null,
+         clamp: head.getLastClamp(),
+         safeEnv: head.getSafeEnvelope(),
++        featureGlue: (() => {
++          // Distance (px) between each facial feature anchor and the skin
++          // surface projection at the same point. Non-zero means the feature
++          // floats off the face and will slide on rotation.
++          const glue = {};
++          for (const [nm, g] of [["mouth", mouthGroup], ["nose", nose], ["browR", brows.R], ["browL", brows.L]]) {
++            const o = [0, 0];
++            head.surfMap(head.SKIN, g.ax, g.ay, o);
++            glue[nm] = +Math.hypot(g.p[0] - o[0], g.p[1] - o[1]).toFixed(2);
++          }
++          return glue;
++        })(),
+       });
+     },
+   };
+diff --git a/stage/k2d/head3d_k2d.js b/stage/k2d/head3d_k2d.js
+index 6db6d12..a6b3acd 100644
+--- a/stage/k2d/head3d_k2d.js
++++ b/stage/k2d/head3d_k2d.js
+@@ -451,11 +451,11 @@ export function createHead3D(model, layers, tune, q = new URLSearchParams()) {
+       const g = { ax, ay, p: [0, 0], J: [1, 0, 0, 1], sx: 1, sy: 1 };
+       const p0 = [0, 0], px1 = [0, 0], py1 = [0, 0];
+       const eps = 6 * S;
+-      const sampleZ = (x, y) => {
+-        const base = faceDepth3D(x, y);
+-        const extra = opt && opt.isNose ? 0.18 * R0 * tune.depth : 0.03 * R0 * tune.depth * clamp(zRel - 0.65, -0.2, 0.35);
+-        return base + extra;
+-      };
++      // Features are PAINTED ON the face: their anchor must project with exactly
++      // the skin surface depth. Any extra z (the old nose/feature offsets) makes
++      // them drift vertically against the skin when pitch/yaw change - the
++      // "mouth and nose slide on rotation" defect. Glue them to the surface.
++      const sampleZ = (x, y) => faceDepth3D(x, y);
+       g.update = () => {
+         const zc = sampleZ(ax, ay);
+         project3DPoint(ax, ay, zc, p0);
+@@ -817,8 +817,12 @@ export function createHead3D(model, layers, tune, q = new URLSearchParams()) {
+     const effYaw = baseYawEst + dYaw;
+     const effPitch = pitch / DEG;
+     const pitchBudget = effPitch < 0 ? 19.5 : 13.5;
++    // Rest-face asymmetry is already baked into the drawing: budget the turn
++    // BEYOND rest, not the absolute angle. Otherwise a lopsided rest face fails
++    // at dYaw=0 and the safe-envelope search collapses to its floor (Â±2.8Â°).
++    const yawExcess = Math.max(0, Math.abs(effYaw) - Math.abs(baseYawEst));
+     const budgetOk = !isTrue3D || (
+-      Math.hypot(effYaw / 26.5, effPitch / pitchBudget) <= 1.0
++      Math.hypot(yawExcess / 26.5, effPitch / pitchBudget) <= 1.0
+       && Math.hypot(dYaw / 17.5, effPitch / pitchBudget) <= 1.0
+     );
+ 
+@@ -840,6 +844,13 @@ export function createHead3D(model, layers, tune, q = new URLSearchParams()) {
+       safeEnvReport = { enabled: false };
+       return;
+     }
++    // The rest pose IS the original art, so a term that already fails at rest
++    // (e.g. rest-face asymmetry or a borderline eye margin) must not veto every
++    // head turn - that collapsed the envelope to its 0.20 floor (Â±2.8Â°).
++    // Only invariants that hold at rest constrain the search.
++    const restProbe = evaluatePoseInvariants(0, 0);
++    const gateKeys = ["eyeMarginOk", "noseOk", "spacingOk", "chinOk", "symOk", "jacOk", "budgetOk"];
++    const activeGates = gateKeys.filter((k) => restProbe[k]);
+     const raw = new Float32Array(SAFE_N);
+     for (let i = 0; i < SAFE_N; i++) {
+       const ang = (i / SAFE_N) * TAU;
+@@ -849,7 +860,7 @@ export function createHead3D(model, layers, tune, q = new URLSearchParams()) {
+       for (let it = 0; it < 13; it++) {
+         const mid = 0.5 * (lo + hi);
+         const res = evaluatePoseInvariants(dx * mid * 30, dy * mid * 25);
+-        if (res.ok) lo = mid;
++        if (activeGates.every((k) => res[k])) lo = mid;
+         else hi = mid;
+       }
+       raw[i] = clamp(lo * 0.95, 0.20, rBox);
+diff --git a/stage/modules/stage_app.js b/stage/modules/stage_app.js
+index f5ee8f4..87a32d4 100644
+--- a/stage/modules/stage_app.js
++++ b/stage/modules/stage_app.js
+@@ -1355,7 +1355,10 @@ try {
+   renderLayerButtons();
+ 
+   const reqChar = INIT_QS.get("char");
+-  const init = (reqChar && manifest.find(m => m.id === reqChar)) || visibleEntries[0] || manifest[0];
++  // the flagship is flagged `default` in the manifest: selector order is
++  // presentation only (display V1..V5) and must not decide what loads
++  const init = (reqChar && manifest.find(m => m.id === reqChar))
++    || visibleEntries.find(m => m.default) || visibleEntries[0] || manifest[0];
+   if (init) await loadCharacter(init);
+   else hideStageLoader();
+ 

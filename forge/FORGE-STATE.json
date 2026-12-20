@@ -1,0 +1,67 @@
+{
+  "schema": "knight_forge_overlay/1",
+  "upstream": "https://github.com/pengx17/live2d-forge",
+  "pinned_commit": "5981d0426cc4af6451266b1426f61302fc00c9e2",
+  "local_head": "5981d0426cc4af6451266b1426f61302fc00c9e2",
+  "branch": "main",
+  "binary": {
+    "path": "live2d-forge.exe",
+    "sha256": "fbdb58d8c1c0e0283e6200b795b63cb20cf7c95e8ee54f7db2e589042fcb8f11",
+    "bytes": 4505600
+  },
+  "toolchain_toml": "[toolchain]\npion_rev = \"075b10fa86721fb678843f6823f3f08596abb56f\"\npion_packages_rev = \"c805894ae6841892e23969a03f6fa413df89697c\"\nnode = \"22\"\nchromium = \"headless (WebGPU enabled, zero-dep CDP via scripts/capture_qa.mjs)\"\nwrangler = \"4.x\"\ncolab_gpu = \"remote PyTorch only (colab/run_seethrough_colab.sh, colab/run_birefnet_colab.sh)\"\n",
+  "tracked_modifications": [
+    "scripts/capture_qa.mjs",
+    "stage/k2d/engine.js",
+    "stage/k2d/head3d_k2d.js",
+    "stage/manifest.json",
+    "stage/modules/stage_app.js"
+  ],
+  "patched": [
+    "scripts/capture_qa.mjs",
+    "stage/k2d/engine.js",
+    "stage/k2d/head3d_k2d.js",
+    "stage/modules/stage_app.js"
+  ],
+  "archived_tracked": [
+    "stage/manifest.json"
+  ],
+  "untracked": [
+    "live2d-forge.exe.bak-20261219",
+    "pages_dist/_qa/",
+    "scripts/qa_debug.mjs",
+    "scripts/qa_render.mjs",
+    "stage/dev-archive/",
+    "stage/voice_knight_operator_en.json",
+    "stage/voice_knight_operator_en.wav",
+    "stage/voice_knight_operator_v3_en.json",
+    "stage/voice_knight_operator_v3_en.wav",
+    "stage/voice_knight_operator_v5_en.json",
+    "stage/voice_knight_operator_v5_en.wav",
+    "stage/voice_knight_operator_v6_en.json",
+    "stage/voice_knight_operator_v6_en.wav"
+  ],
+  "archived": [
+    "pages_dist/_qa/render.html",
+    "scripts/qa_debug.mjs",
+    "scripts/qa_render.mjs",
+    "stage/dev-archive/README.md",
+    "stage/dev-archive/knight_v4_probe.k2d",
+    "stage/dev-archive/knight_v4_probe2.k2d",
+    "stage/dev-archive/knight_v4_probe3.k2d",
+    "stage/dev-archive/knight_v4_probe4.k2d",
+    "stage/dev-archive/probes.json",
+    "stage/manifest.json",
+    "stage/voice_knight_operator_en.json",
+    "stage/voice_knight_operator_v3_en.json",
+    "stage/voice_knight_operator_v5_en.json",
+    "stage/voice_knight_operator_v6_en.json",
+    "stage/voice_oc_celeste.json",
+    "stage/voice_oc_celeste_en.json"
+  ],
+  "not_archived": {
+    "live2d-forge.exe.bak-20261219": "pre-rebuild binary, local backup only",
+    "stage/voice_*.wav": "regenerate with scripts/make_voice_track.py"
+  },
+  "restore": "forge/RESTORE.md"
+}
