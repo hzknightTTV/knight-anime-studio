@@ -17,7 +17,8 @@
           "coverage": 0.9784,
           "mae": 3.99
         }
-      }
+      },
+      "status": "accepted"
     },
     "knight_operator_v3": {
       "k2d_sha": "e7716e7ea9",
@@ -36,45 +37,88 @@
           "coverage": 0.9878,
           "mae": 2.11
         }
-      }
+      },
+      "status": "accepted",
+      "note": "benchmark: strongest proven rig (iou .9901, face mae 5.2)"
     },
     "knight_operator_v4": {
-      "k2d_sha": "4f0d4ad12d",
-      "source_sha": "5c40953b8c",
-      "iou": 0.8274,
+      "iou": 0.9777,
       "regions": {
         "face": {
-          "coverage": 0.9612,
-          "mae": 6.92
+          "coverage": 0.9963,
+          "mae": 1.55
         },
         "torso": {
-          "coverage": 0.8976,
-          "mae": 8.05
+          "coverage": 0.9943,
+          "mae": 1.08
         },
         "legs": {
-          "coverage": 0.8776,
-          "mae": 4.18
+          "coverage": 0.9949,
+          "mae": 2.1
         }
-      }
+      },
+      "k2d_sha": "97a46ac4ec",
+      "status": "accepted",
+      "note": "hybrid engine hybrid-engine-v3-occlusion-contour (knight_operator_v4 promoted components)"
     },
     "knight_operator_v5": {
-      "k2d_sha": "0d39b21fca",
-      "source_sha": "c875e01168",
-      "iou": 0.9686,
+      "iou": 0.989,
       "regions": {
         "face": {
-          "coverage": 0.9677,
-          "mae": 15.31
+          "coverage": 0.9988,
+          "mae": 1.47
         },
         "torso": {
-          "coverage": 0.9833,
-          "mae": 1.84
+          "coverage": 0.9925,
+          "mae": 1.1
         },
         "legs": {
           "coverage": 0.9988,
           "mae": 0.79
         }
-      }
+      },
+      "k2d_sha": "afcb3f82b9",
+      "status": "accepted",
+      "note": "hybrid engine hybrid-engine-v5-occlusion-contour3 (knight_operator_v5 promoted components)"
+    },
+    "knight_operator_v6": {
+      "k2d_sha": "a3499348b6",
+      "source_sha": "57be4e1857",
+      "iou": 0.9882,
+      "regions": {
+        "face": {
+          "coverage": 0.9962,
+          "mae": 2.18
+        },
+        "torso": {
+          "coverage": 0.9909,
+          "mae": 1.3
+        },
+        "legs": {
+          "coverage": 0.999,
+          "mae": 1.35
+        }
+      },
+      "status": "accepted"
     }
+  },
+  "floors": {
+    "iou_min": 0.9751,
+    "regions": {
+      "face": {
+        "coverage_min": 0.9728,
+        "mae_max": 8.82
+      },
+      "torso": {
+        "coverage_min": 0.9632,
+        "mae_max": 4.88
+      },
+      "legs": {
+        "coverage_min": 0.9578,
+        "mae_max": 5.27
+      }
+    },
+    "derived_from": "accepted benchmarks knight_operator (.9851) + knight_operator_v3 (.9901, strongest): iou_min = min-0.01; region bars from V3 with tolerance. Original defective V4 (.8274) and V5 (.9686) still fail.",
+    "note": "A baseline marked defective is never used as the bar; floors judge its replacement. --accept refuses floor-failing candidates."
   }
 }

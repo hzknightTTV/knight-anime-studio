@@ -150,6 +150,35 @@ def alonso_gpu_free() -> list:
         return []
 
 
+def alonso_cuda_index(rows: list | None = None) -> str:
+    """CUDA index of ALONSO's 12 GB decomposition card (RTX 2060), probed via torch.
+
+    MEASURED 2026-12-20: on ALONSO, nvidia-smi index order and CUDA device
+    order DISAGREE (nvidia-smi: 0=2060, 1=4060; torch/CUDA_VISIBLE_DEVICES:
+    0=4060, 1=2060).  Resolving from nvidia-smi therefore selects the 8 GB
+    4060 for a 10.4 GB job.  The only trustworthy probe is torch itself in
+    ALONSO's env-cuda; fall back to the historically correct CUDA index 1.
+    (The 2026-12-20 v5legacy failures were a missing head_layers.py on
+    ALONSO, not the GPU index.)
+    """
+    try:
+        probe = ("import torch,json;print('KNIGHT_CUDA_JSON '+json.dumps("
+                 "[torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]))")
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO,
+                            f"{ALONSO_LAB}\\env-cuda\\Scripts\\python.exe -c \"{probe}\""],
+                           capture_output=True, text=True, timeout=180)
+        for line in (r.stdout or "").splitlines():
+            if line.startswith("KNIGHT_CUDA_JSON "):
+                names = json.loads(line[len("KNIGHT_CUDA_JSON "):])
+                for i, name in enumerate(names):
+                    if "2060" in str(name):
+                        return str(i)
+                break
+    except Exception:
+        pass
+    return "1"
+
+
 def _ssh_script(script: str, timeout: int = 120) -> str:
     r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO,
                         "powershell -NoProfile -Command -"],
@@ -190,7 +219,7 @@ def alonso_worker_start() -> bool:
     cmd_lines = [
         "@echo off",
         f"set KNIGHT_LAB_ROOT={ALONSO_LAB}",
-        "set CUDA_VISIBLE_DEVICES=1",  # RTX 2060 12GB is device 1 on ALONSO
+        f"set CUDA_VISIBLE_DEVICES={alonso_cuda_index()}",  # RTX 2060 12GB, resolved live
         "set PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True",
         "set PYTHONUNBUFFERED=1",
         f"cd /d {ALONSO_LAB}",
@@ -694,8 +723,9 @@ def _decompose_alonso(cid: str, prof: dict, psd: bool, structure_opt: bool = Fal
           "Write-Output MK_OK\n")
     subprocess.run(["ssh", ALONSO, "powershell -NoProfile -Command -"],
                    input=mk, capture_output=True, text=True, timeout=120)
-    subprocess.run(["scp", "-q", str(LAB / "scripts" / "run_decompose.py"),
-                    f"{ALONSO}:{ALONSO_LAB}/scripts/run_decompose.py"], timeout=300)
+    for _dep in ("run_decompose.py", "head_layers.py"):
+        subprocess.run(["scp", "-q", str(LAB / "scripts" / _dep),
+                        f"{ALONSO}:{ALONSO_LAB}/scripts/{_dep}"], timeout=300)
     subprocess.run(["scp", "-q", str(d / "rgba.png"), f"{ALONSO}:{rdir}/in/{cid}.png"], timeout=300)
     ps_flag = " --psd" if psd else ""
     extra = ""
@@ -711,7 +741,7 @@ def _decompose_alonso(cid: str, prof: dict, psd: bool, structure_opt: bool = Fal
 $ErrorActionPreference='Continue'
 Set-Location {ALONSO_LAB}
 $env:KNIGHT_LAB_ROOT='{ALONSO_LAB}'
-$env:CUDA_VISIBLE_DEVICES='1'
+$env:CUDA_VISIBLE_DEVICES='{alonso_cuda_index()}'
 $env:PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True'
 $env:PYTHONUNBUFFERED='1'
 & env-cuda\\Scripts\\python.exe scripts\\run_decompose.py --input {rdir}/in/{cid}.png --char-id {cid} --out-full {rdir}/out/full --out-head {rdir}/out/head --resolution {prof['resolution']} --steps {prof['steps']} --head-steps {prof['head_steps']} --depth-resolution {prof['depth_resolution']} --depth-steps {prof['depth_steps']} --group-offload --metrics-out {rdir}/out/metrics.json{ps_flag}{extra}
@@ -902,10 +932,33 @@ def cmd_rig(args) -> None:
               "a changed input may not have reached the bundle; verify the PSD and layers "
               "before shipping (see reports/ITERATIONS.md identical-sha lesson)", flush=True)
         m["rig"]["identical_sha_warning"] = True
+    # Visual gate (hybrid engine era): measure the rest composite against the
+    # V3-derived floors so a defective rig is recorded loudly at build time,
+    # not discovered weeks later.  Warn by default; --visual-gate fails hard.
+    visual_problems = []
+    try:
+        import visual_regression as _vr
+        _doc = _vr.load_baselines()
+        _cur = _vr.character_metrics(args.id)
+        if _cur:
+            _base = (_doc.get("characters") or {}).get(args.id)
+            _eff = _base if (_base and _base.get("status") != "defective") else None
+            visual_problems = _vr.compare(_cur, _eff, floors=_doc.get("floors"))
+            m["rig"]["visual"] = {**_cur, "problems": visual_problems}
+            print(f"[studio] visual: iou={_cur['iou']:.4f} "
+                  f"face mae={_cur['regions']['face']['mae']:.1f} "
+                  f"legs cov={_cur['regions']['legs']['coverage']:.3f} "
+                  f"{'GATE FAIL ' + str(visual_problems) if visual_problems else 'gate PASS'}",
+                  flush=True)
+    except Exception as exc:  # measurement must never break a good rig
+        print(f"[studio] visual gate skipped: {exc}", flush=True)
     record(m, "rig", k2d=str(k2d), sha256=m["rig"]["sha256"], cache=cache_state,
-           identical_sha=bool(m["rig"].get("identical_sha_warning")))
+           identical_sha=bool(m["rig"].get("identical_sha_warning")),
+           visual_problems=visual_problems)
     save_manifest(args.id, m)
     print(f"[studio] rig -> {k2d}")
+    if getattr(args, "visual_gate", False) and visual_problems:
+        sys.exit(f"[studio] rig visual gate FAILED: {visual_problems}")
 
 
 def cmd_register(args) -> None:
@@ -917,6 +970,11 @@ def cmd_register(args) -> None:
               "--k2d", k2d, "--id", args.id, "--label", m.get("title", args.id)])
     if rc != 0:
         sys.exit(f"[studio] register failed rc={rc}")
+    # The running stage server serves pages_dist/, NOT stage/: without a sync
+    # it keeps serving the previous bundle byte-for-byte (measured 2026-12-20:
+    # live V4/V5 still showed the old defects after promotion because
+    # pages_dist still held the pre-hybrid bundles).  Sync on every register.
+    run([FORGE_EXE, "site", "sync"], cwd=FORGE)
     m.setdefault("stage", {})["registered"] = True
     m["stage"]["when"] = now()
     record(m, "register")
@@ -1019,6 +1077,29 @@ def cmd_compare(args) -> None:
     save_manifest(args.id, m)
 
 
+def cmd_hybrid(args) -> None:
+    """Adaptive hybrid component engine: delegate to scripts/hybrid_engine.py."""
+    load_manifest(args.id)
+    cmd = [sys.executable, str(LAB / "scripts" / "hybrid_engine.py"), "--id", args.id]
+    if getattr(args, "stage", False):
+        cmd.append("--stage")
+    if getattr(args, "apply", False):
+        cmd.append("--apply")
+    for xc in getattr(args, "candidate_char", []) or []:
+        cmd += ["--candidate-char", xc]
+    if getattr(args, "gpu_refine", False):
+        cmd.append("--gpu-refine")
+        cmd += ["--provider", getattr(args, "provider", "mock")]
+    rc = run(cmd)
+    # record the attempt (report details live next to the character artifacts)
+    m = load_manifest(args.id)
+    record(m, "hybrid", rc=rc, apply=bool(getattr(args, "apply", False)),
+           candidates=list(getattr(args, "candidate_char", []) or []))
+    save_manifest(args.id, m)
+    if rc != 0:
+        sys.exit(f"[studio] hybrid failed rc={rc}")
+
+
 def cmd_validate(args) -> None:
     img = Path(args.image) if args.image else Path(load_manifest(args.id)["art"]["file"])
     rep = char_dir(args.id) / "composition.json"
@@ -1083,7 +1164,18 @@ def main() -> None:
                    help="skip the open-mouth guide (mouth stage refuses some characters)")
     p.add_argument("--no-cache", action="store_true",
                    help="bypass the content-addressed stage cache")
+    p.add_argument("--visual-gate", action="store_true",
+                   help="fail the rig when rest-composite metrics breach the V3 floors")
     p.set_defaults(fn=cmd_rig)
+    p = sub.add_parser("hybrid", help="adaptive hybrid component engine (per-component technique selection)")
+    p.add_argument("id")
+    p.add_argument("--stage", action="store_true", help="build a staging rig and gate it")
+    p.add_argument("--apply", action="store_true", help="promote winning components in place if the gate passes")
+    p.add_argument("--candidate-char", action="append", default=[],
+                   help="extra character id whose layers join candidacy (e.g. ALONSO legacy clone)")
+    p.add_argument("--gpu-refine", action="store_true")
+    p.add_argument("--provider", default="mock", choices=["mock", "alonso", "comfyui"])
+    p.set_defaults(fn=cmd_hybrid)
     p = sub.add_parser("open-mouth"); p.add_argument("id"); p.set_defaults(fn=cmd_open_mouth)
     p = sub.add_parser("voice"); p.add_argument("id"); p.add_argument("--text", required=True)
     p.add_argument("--lang", default="zh", choices=["zh", "en"]); p.set_defaults(fn=cmd_voice)

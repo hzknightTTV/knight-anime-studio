@@ -1,0 +1,48 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "knight_operator_v5legacy",
+  "title": "V5 legacy-decompose candidate (hybrid engine)",
+  "created": "2026-12-19 16:20:25",
+  "prompt": "",
+  "negative_prompt": "",
+  "seed": 42,
+  "art": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\art.png",
+    "source": "external-import",
+    "origin": "inputs/knight_operator_v5.png",
+    "sha256": "8b6d5305bd"
+  },
+  "prep": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\rgba.png",
+    "sha256": "c875e01168"
+  },
+  "stage": {},
+  "history": [
+    {
+      "stage": "init",
+      "when": "2026-12-20",
+      "note": "candidate char for ALONSO legacy decompose; source rgba copied from v5"
+    },
+    {
+      "stage": "decompose",
+      "when": "2026-12-20 01:43:00",
+      "profile": "balanced",
+      "device": "alonso",
+      "total_sec": 963.8,
+      "cache": "off",
+      "structure_opt": false
+    }
+  ],
+  "decompose": {
+    "profile": "balanced",
+    "device": "alonso",
+    "when": "2026-12-20 01:43:00",
+    "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5legacy\\full\\knight_operator_v5legacy",
+    "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5legacy\\head\\knight_operator_v5legacy",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5legacy\\full\\knight_operator_v5legacy.psd",
+    "total_sec": 963.8,
+    "layers": 50,
+    "structure_opt": false,
+    "cache": "off"
+  }
+}

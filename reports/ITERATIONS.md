@@ -3,6 +3,71 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Adaptive hybrid component engine + V6 (2026-12-20)
+
+`scripts/hybrid_engine.py` (+ `hybrid_engine_test.py`, 8 tests): per-component
+candidate generation and selection instead of whole-character regeneration.
+Techniques per layer: as-is, recolor, alpha-fix (solidify translucent features,
+eyewhite clip), occlusion-recolor, gap-fill, leg-source, cross-dir (full<->head
+through the crop box), alonso-legacy (another decomposition of the same art),
+evolve-refine. Winners are staged, rigged, gated (floors + bundle audit) and only
+then promoted in place with backups (`*.pre_hybrid_<ts>`).
+
+Measured (rest composite vs own source, `visual_regression` math):
+
+| Character | Before (iou / face MAE / legs cov) | After | Notes |
+|---|---|---|---|
+| V4 | .8274 / 6.9 / .8776 | **.9777 / 1.6 / .9949** | thigh rescue + 22 bundle textures |
+| V5 | .9686 / 15.3 / .9988 | **.9890 / 1.5 / .999** | contour rebuilt + 18 bundle textures |
+| V6 | .9623 / 19.7 / .999 | **.9882 / 2.2 / .999** | first production case |
+
+What the engine proved, in order of discovery:
+
+- **Missing thighs = empty layers + deformer split, not a render bug.** V4
+  legwear/bottomwear had alpha 0; the rig's lower-body texture therefore starts at
+  the knees. The thigh band between the topwear hem (y495) and the footwear top
+  (y574) belongs to no layer; back-hair strands *behind* the legs hide that in a
+  naive uncovered-pixel test, so the rescue is per-column geometry
+  (topwear hem -> footwear top inside leg columns), not a global mask.
+- **"Legs pasted onto hair" is real and measurable.** Back-hair layers carried
+  front-component pixels (V4 51% of hidden alpha, V5 74%, MAE vs source < 4 at
+  those pixels). Recolors that copy the source under occluders are the cause;
+  occlusion-recolor inpaints hidden pixels from the layer's own visible colors.
+  The bundle audit (`audit_bundle`) now fails strands whose hidden MAE vs source
+  is < 4 (V1 40-47, V3 15-16 pass; contaminated ones fail).
+- **Bundle textures can diverge from their source layers.** V4's layer composite
+  was .974 but the bundle rendered .827: Forge's strand rebuild offsets textures.
+  An audit-driven source-crop patch (only textures whose MAE/coverage diverges;
+  every untouched texture verified byte-identical) took it to .9777.
+- **The stage server serves pages_dist/, not stage/.** After a promotion the
+  live stage kept showing the old bundle until `site sync` (measured twice).
+  `studio.py register` now syncs, so registration and the live stage cannot drift.
+- **ALONSO: nvidia-smi order != CUDA order.** torch in env-cuda reports CUDA 0 =
+  RTX 4060, 1 = RTX 2060 while nvidia-smi says 0 = 2060. Resolve the device with a
+  torch probe (`studio.alonso_cuda_index`), never from nvidia-smi. Also: the SSH
+  decompose path must scp every imported module (`head_layers.py` was missing and
+  made every remote run fail instantly).
+- **Defective outputs never become baselines.** `reports/visual-baselines.json`
+  now carries V3-derived floors and per-character status (`accepted` |
+  `defective`). A defective baseline is never used as the bar; `--accept` refuses
+  floor-failing candidates (exit 2); `--force-reviewed` exists for a human
+  override. `studio.py rig --visual-gate` fails a rig that breaches the floors.
+  Production rule: CHARACTERS THAT PASS THE FLOORS ARE NOT CHURNED - the engine
+  repairs what fails, and leaves proven rigs (V1, V3) untouched.
+- **V6 production:** 1024 art (WebP -> PNG lossless), matte prep local, then
+  decompose on ALONSO's RTX 2060 (legacy full path, 1142.9 s, 50 layers, peak
+  10.69 GB), hybrid stage+apply, rig 31 layers, 8 back + 7 front strands, one
+  bundle patch (21 textures): IoU .9882, face MAE 2.2, torso .9909, legs .999,
+  audit clean, live stage verified (featureGlue 0 px). The RX 6700 XT was not
+  used for any decomposition.
+- **Review workspace:** `scripts/production_sheets.py` writes a self-contained
+  `outputs/studio/<id>/sheets/index.html` (master / components with layer
+  isolation / facial / hair / rig / defects / evolution / motion / cinematic /
+  performance panels, zoom-pan, source overlay, side-by-side, playback) plus the
+  static sheets. Motion storyboards are captured from the LIVE stage: the page
+  steps deterministic frames (`__step1999`) and POSTs them to
+  `scripts/motion_capture.py`, so the frames are actual browser rendering.
+
 ## Visual regression baselines - first version covers ALL versions (2026-12-19)
 
 `scripts/visual_regression.py` renders each rigged character at rest (the same

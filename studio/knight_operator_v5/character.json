@@ -29,15 +29,61 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\knight_operator_v5.k2d",
-    "sha256": "0d39b21fca",
-    "when": "2026-12-19 17:59:41",
+    "sha256": "afcb3f82b9",
+    "when": "2026-12-20 02:03:59",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\forge_work\\knight_operator_v5.psd",
     "strict_verify": false,
-    "cache": "off"
+    "cache": "off",
+    "visual": {
+      "k2d_sha": "69c61ebb54",
+      "source_sha": "c875e01168",
+      "iou": 0.9677,
+      "regions": {
+        "face": {
+          "coverage": 0.9656,
+          "mae": 15.6
+        },
+        "torso": {
+          "coverage": 0.9829,
+          "mae": 1.85
+        },
+        "legs": {
+          "coverage": 0.9988,
+          "mae": 0.78
+        }
+      },
+      "problems": [
+        "FLOOR silhouette IoU 0.9677 < 0.9751",
+        "FLOOR face coverage 0.9656 < 0.9728",
+        "FLOOR face color MAE 15.6 > 8.82",
+        "silhouette IoU 0.9677 < baseline 0.989",
+        "face color MAE 15.6 > baseline 1.67 (+25%)"
+      ]
+    },
+    "bundle_patched": [
+      0,
+      1,
+      2,
+      3,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      26,
+      27
+    ]
   },
   "stage": {
     "registered": true,
-    "when": "2026-12-20 00:33:36"
+    "when": "2026-12-20 02:04:13"
   },
   "history": [
     {
@@ -141,6 +187,92 @@
     {
       "stage": "register",
       "when": "2026-12-20 00:33:36"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-20 01:37:27",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\knight_operator_v5.k2d",
+      "sha256": "12c6961282",
+      "cache": "off",
+      "identical_sha": false,
+      "visual_problems": [
+        "FLOOR silhouette IoU 0.9671 < 0.9751",
+        "FLOOR face coverage 0.9651 < 0.9728",
+        "FLOOR face color MAE 15.54 > 8.82"
+      ]
+    },
+    {
+      "stage": "hybrid_bundle_patch",
+      "when": "2026-12-20 01:37:40",
+      "patched": [
+        0,
+        1,
+        2,
+        3,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        26,
+        27
+      ],
+      "kept": true
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-20 01:37:40"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-20 02:03:59",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v5\\knight_operator_v5.k2d",
+      "sha256": "6b8f957cf0",
+      "cache": "off",
+      "identical_sha": false,
+      "visual_problems": [
+        "FLOOR silhouette IoU 0.9677 < 0.9751",
+        "FLOOR face coverage 0.9656 < 0.9728",
+        "FLOOR face color MAE 15.6 > 8.82",
+        "silhouette IoU 0.9677 < baseline 0.989",
+        "face color MAE 15.6 > baseline 1.67 (+25%)"
+      ]
+    },
+    {
+      "stage": "hybrid_bundle_patch",
+      "when": "2026-12-20 02:04:12",
+      "patched": [
+        0,
+        1,
+        2,
+        3,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        26,
+        27
+      ],
+      "kept": true
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-20 02:04:13"
     }
   ]
 }

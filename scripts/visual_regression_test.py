@@ -47,6 +47,38 @@ class RegressionRuleTests(unittest.TestCase):
         problems = vr.compare(cand(face_mae=15.3), cand(face_mae=5.2))
         self.assertTrue(any("face color MAE" in p for p in problems))
 
+    FLOORS = {"iou_min": 0.9751, "regions": {
+        "face": {"coverage_min": 0.9728, "mae_max": 8.82},
+        "torso": {"coverage_min": 0.9632, "mae_max": 4.88},
+        "legs": {"coverage_min": 0.9578, "mae_max": 5.27}}}
+
+    def good(self):
+        return {"iou": 0.99, "regions": {
+            "face": {"coverage": 0.99, "mae": 2.0},
+            "torso": {"coverage": 0.99, "mae": 2.0},
+            "legs": {"coverage": 0.99, "mae": 2.0}}}
+
+    def test_defective_baseline_never_lowers_the_bar(self):
+        # V4's stored baseline (iou .8274) must not legitimize a .83 candidate:
+        # against a defective baseline only the floors judge.
+        defective = {"status": "defective", "iou": 0.8274, "regions": {
+            "face": {"coverage": 0.9612, "mae": 6.92},
+            "torso": {"coverage": 0.8976, "mae": 8.05},
+            "legs": {"coverage": 0.8776, "mae": 4.18}}}
+        self.assertEqual(vr.compare(self.good(), defective, floors=self.FLOORS), [])
+        bad = {"iou": 0.83, "regions": defective["regions"]}
+        problems = vr.compare(bad, defective, floors=self.FLOORS)
+        self.assertTrue(any(p.startswith("FLOOR") for p in problems))
+
+    def test_can_accept_refuses_floor_failure(self):
+        ok, reasons = vr.can_accept(cand(face_mae=15.3), None, floors=self.FLOORS)
+        self.assertFalse(ok)
+        self.assertTrue(reasons)
+        ok, _ = vr.can_accept(self.good(), None, floors=self.FLOORS)
+        self.assertTrue(ok)
+        ok, _ = vr.can_accept(cand(face_mae=15.3), None, floors=self.FLOORS, force=True)
+        self.assertTrue(ok)
+
 
 if __name__ == "__main__":
     unittest.main()

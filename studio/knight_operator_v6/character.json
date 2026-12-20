@@ -1,0 +1,133 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "knight_operator_v6",
+  "title": "knight_operator_v6",
+  "created": "2026-12-20 02:04:10",
+  "prompt": "",
+  "negative_prompt": "",
+  "seed": 42,
+  "art": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\art.png",
+    "source": "external-import",
+    "origin": "inputs\\v6_converted.png",
+    "sha256": "41b46d4393"
+  },
+  "prep": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\rgba.png",
+    "sha256": "57be4e1857"
+  },
+  "decompose": {
+    "profile": "balanced",
+    "device": "alonso",
+    "when": "2026-12-20 02:24:42",
+    "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\full\\knight_operator_v6",
+    "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\head\\knight_operator_v6",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\full\\knight_operator_v6.psd",
+    "total_sec": 1142.9,
+    "layers": 50,
+    "structure_opt": false,
+    "cache": "off"
+  },
+  "rig": {
+    "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\knight_operator_v6.k2d",
+    "sha256": "a3499348b6",
+    "when": "2026-12-20 02:28:59",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\forge_work\\knight_operator_v6.psd",
+    "strict_verify": false,
+    "cache": "off",
+    "bundle_patched": [
+      0,
+      1,
+      2,
+      3,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      22,
+      27,
+      28,
+      30
+    ]
+  },
+  "stage": {
+    "registered": true,
+    "when": "2026-12-20 02:30:22"
+  },
+  "history": [
+    {
+      "stage": "init",
+      "when": "2026-12-20 02:04:10",
+      "art": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\art.png",
+      "origin": "inputs\\v6_converted.png"
+    },
+    {
+      "stage": "prep",
+      "when": "2026-12-20 02:04:26",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\rgba.png"
+    },
+    {
+      "stage": "decompose",
+      "when": "2026-12-20 02:24:42",
+      "profile": "balanced",
+      "device": "alonso",
+      "total_sec": 1142.9,
+      "cache": "off",
+      "structure_opt": false
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-20 02:28:04"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-20 02:28:59",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\knight_operator_v6.k2d",
+      "sha256": "0e176d50ac",
+      "cache": "off",
+      "identical_sha": false,
+      "visual_problems": []
+    },
+    {
+      "stage": "hybrid_bundle_patch",
+      "when": "2026-12-20",
+      "patched": [
+        0,
+        1,
+        2,
+        3,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        22,
+        27,
+        28,
+        30
+      ],
+      "kept": true
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-20 02:30:22"
+    }
+  ]
+}

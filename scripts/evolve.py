@@ -96,9 +96,33 @@ def new_node(t: dict, parent: str | None) -> str:
 
 
 # ---------------------------------------------------------------- providers
+def _alonso_2060_index() -> str:
+    """Live CUDA index of ALONSO's RTX 2060, probed via torch in env-cuda.
+
+    nvidia-smi order and CUDA order disagree on ALONSO (measured 2026-12-20:
+    CUDA 1 = 2060 while nvidia-smi 0 = 2060), so only torch can resolve it.
+    """
+    try:
+        probe = ("import torch,json;print('KNIGHT_CUDA_JSON '+json.dumps("
+                 "[torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]))")
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO,
+                            f"{ALONSO_LAB}\\env-cuda\\Scripts\\python.exe -c \"{probe}\""],
+                           capture_output=True, text=True, timeout=180)
+        for line in (r.stdout or "").splitlines():
+            if line.startswith("KNIGHT_CUDA_JSON "):
+                names = json.loads(line[len("KNIGHT_CUDA_JSON "):])
+                for i, name in enumerate(names):
+                    if "2060" in str(name):
+                        return str(i)
+                break
+    except Exception:
+        pass
+    return "1"
+
+
 def run_alonso(img: Path, out: Path, args) -> dict:
-    """SSH-dispatch to ALONSO's CUDA env (GPU via KNIGHT_EVOLVE_GPU, default 2060=1)."""
-    gpu = os.environ.get("KNIGHT_EVOLVE_GPU", "1")
+    """SSH-dispatch to ALONSO's CUDA env (GPU via KNIGHT_EVOLVE_GPU, else the 2060 resolved live)."""
+    gpu = os.environ.get("KNIGHT_EVOLVE_GPU") or _alonso_2060_index()
     rdir = f"{ALONSO_LAB}/studio/_evolve".replace("\\", "/")
     mk = (f"New-Item -ItemType Directory -Force -Path '{rdir}/in','{rdir}/out' | Out-Null\n"
           "Write-Output MK_OK\n")

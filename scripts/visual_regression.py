@@ -88,10 +88,41 @@ def character_metrics(cid: str) -> dict | None:
             "iou": round(iou, 4), "regions": regions}
 
 
-def compare(cur: dict, base: dict | None) -> list:
-    """Regression problems of cur against a stored baseline (empty = no regression)."""
+def floor_problems(cur: dict, floors: dict | None) -> list:
+    """Problems against the V3-derived acceptance floors (empty = at/above benchmark).
+
+    Floors are absolute quality bars derived from the strongest proven rig
+    (knight_operator_v3, see reports/visual-baselines.json).  They apply even
+    when a character's own stored baseline is defective, so a known-bad rig
+    can never lower the bar for its own replacement.
+    Floors schema: {"iou_min": float, "regions": {name: {"coverage_min": float,
+    "mae_max": float}}}.
+    """
     problems = []
-    if base is None:
+    if not floors:
+        return problems
+    if cur["iou"] < float(floors.get("iou_min", 0)):
+        problems.append(f"FLOOR silhouette IoU {cur['iou']} < {floors['iou_min']}")
+    for name, r in cur["regions"].items():
+        f = (floors.get("regions") or {}).get(name)
+        if not f:
+            continue
+        if "coverage_min" in f and r["coverage"] < float(f["coverage_min"]):
+            problems.append(f"FLOOR {name} coverage {r['coverage']} < {f['coverage_min']}")
+        if "mae_max" in f and r["mae"] > float(f["mae_max"]):
+            problems.append(f"FLOOR {name} color MAE {r['mae']} > {f['mae_max']}")
+    return problems
+
+
+def compare(cur: dict, base: dict | None, floors: dict | None = None) -> list:
+    """Regression problems of cur against a stored baseline (empty = no regression).
+
+    A baseline marked ``status: defective`` is NOT used as the bar: its numbers
+    describe a known-bad rig (V4 missing thighs, V5 corrupted face), so only the
+    floors judge its replacement.  Floors are always checked when given.
+    """
+    problems = floor_problems(cur, floors)
+    if base is None or base.get("status") == "defective":
         return problems
     if cur["iou"] < float(base.get("iou", 0)) - TOLERANCE["iou"]:
         problems.append(f"silhouette IoU {cur['iou']} < baseline {base['iou']}")
@@ -105,6 +136,22 @@ def compare(cur: dict, base: dict | None) -> list:
             problems.append(f"{name} color MAE {r['mae']} > baseline {b['mae']} "
                             f"(+{TOLERANCE['mae_rel']:.0%})")
     return problems
+
+
+def can_accept(cur: dict, base: dict | None, floors: dict | None = None,
+               force: bool = False) -> tuple:
+    """(allowed, reasons) for storing `cur` as a new baseline.
+
+    Defective outputs must never become accepted baselines: acceptance is
+    refused when the candidate fails the floors or regresses against an
+    accepted baseline, unless explicitly forced (reviewed visual check).
+    """
+    if force:
+        return True, []
+    reasons = compare(cur, base, floors=floors)
+    # a candidate no worse than a defective baseline but still below floors is
+    # still not acceptable - the floor problems already carry that verdict
+    return (not reasons), reasons
 
 
 def load_baselines() -> dict:
@@ -123,6 +170,8 @@ def main() -> int:
     ap.add_argument("--id", action="append", default=[])
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--accept", action="store_true", help="store the measured values as the new baseline")
+    ap.add_argument("--force-reviewed", action="store_true",
+                    help="accept even when floors/regression fail (requires a human visual review)")
     ap.add_argument("--gate", action="store_true", help="exit 1 on any regression")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
@@ -131,20 +180,28 @@ def main() -> int:
     if not ids:
         ap.error("pass --id <id> (repeatable) or --all")
     baselines = load_baselines()
-    report = {}
+    floors = baselines.get("floors")
+    report = {"floors": floors}
     regressed = []
+    accept_refused = []
     for cid in ids:
         cur = character_metrics(cid)
         if cur is None:
             print(f"[visual] {cid}: no rigged bundle + source, skipped")
             continue
         base = baselines["characters"].get(cid)
-        problems = compare(cur, base)
+        problems = compare(cur, base, floors=floors)
         report[cid] = {"current": cur, "baseline": base, "regressions": problems}
         if problems:
             regressed.append(cid)
         if a.accept:
-            baselines["characters"][cid] = cur
+            ok, reasons = can_accept(cur, base, floors, force=a.force_reviewed)
+            if ok:
+                baselines["characters"][cid] = {**cur, "status": "accepted"}
+            else:
+                accept_refused.append(cid)
+                print(f"[visual] {cid}: baseline accept REFUSED (defective candidates "
+                      f"never become baselines): {reasons}", flush=True)
         if not a.json:
             face = cur["regions"]["face"]
             flag = "REGRESSED" if problems else ("baseline" if base else "new")
@@ -152,11 +209,15 @@ def main() -> int:
                   f"mae={face['mae']:.1f}) {flag}")
             for p in problems:
                 print(f"         - {p}")
-    if a.accept:
+    if a.accept and not accept_refused:
         save_baselines(baselines)
         print(f"[visual] baselines updated: {BASELINES}")
+    elif a.accept:
+        print(f"[visual] no baselines written (refused: {accept_refused})")
     if a.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
+    if a.accept and accept_refused:
+        return 2
     if a.gate and regressed:
         print(f"[visual] GATE FAILED: {regressed}")
         return 1
