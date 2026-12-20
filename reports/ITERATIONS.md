@@ -549,3 +549,26 @@ ComfyUI ROCm does the same SDXL resolution in ~32s.
 | Evolution engine | Branchable DAG, recipes, rollback - works; now also regional refinement, image QA and prompt hill-climb (`optimize`); `--provider mock` tests the whole loop without a GPU |
 | AI Horde (anonymous) | Reachable but saturated (HTTP 429); 30 min cooldown |
 | Cloudflare / NVIDIA NIM / HF inference | Adapters implemented; no credentials exist in this environment |
+
+## 2026-12-20 - Claymore front POLISH
+
+- Multiview: three native views extracted with content-based labels; original
+  master preserved; 2x master SR selected RealESRGAN x4plus (identity score
+  .8368 vs anime .8230) and cached by content hash.
+- Resolution trace: hard 1024 input cap is the bottleneck, not the SR model or
+  PSD size. Mask-guided 2048 texture restore recovers enhanced-master detail for
+  face/eye layers (8 accepted, mean 5.21x detail gain).
+- Decomposition: ALONSO RTX 2060, 509.1 s, structure-opt, 10.34 GB peak.
+- Rig: 31 layers, visual gate PASS (IoU .9876, face MAE 5.8, legs .995).
+  Forge verify still flags hair_white_fringe and bust_cups; packed directly.
+- Hybrid: full staged bundle rejected for dropping the eye group; body winners
+  selectively promoted, eye layers restored.
+- Hair: V5/POLISH flow-LIC + DreamShaper @.5; back hair promoted, front hair
+  rejected on material W1 61.76. Crown duplication/ghosting remains.
+- Face: DreamShaper @.30 probe rejected (no detail gain); ESRGAN-master restore
+  integrated instead.
+- Facial layers: pupil/highlight/painted blink/under-jaw inserted, paintedBlink
+  and browAmp 15 set, half-blink curve fixed; live stage blink verified.
+- Mouth interior: sampled detail 4.01 -> 12.39, chroma 11.79 -> 17.48.
+- Evidence: reports/CLAYMORE-POLISH-2026-12-20.md,
+  reports/claymore/2026-12-20/.

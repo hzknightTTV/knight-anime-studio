@@ -1,0 +1,226 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "claymore",
+  "title": "Claymore",
+  "created": "2026-12-20 06:55:20",
+  "prompt": "original female knight character, silver long hair, pale skin, silver-black plate armor, dark underlayer, full body model sheet",
+  "negative_prompt": "",
+  "seed": 42,
+  "art": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\art.png",
+    "source": "external-import",
+    "origin": "studio\\claymore\\views\\Claymore Front.png",
+    "sha256": "471cfcd0e8"
+  },
+  "identity": {
+    "character": "Claymore",
+    "source_master": "inputs/Claymore.png",
+    "multiview": true,
+    "primary_view": "front",
+    "views_registry": "studio/claymore/views/views.json",
+    "ingest_report": "studio/claymore/views/ingest.json",
+    "enhanced_master": "studio/claymore/views/enhanced/Claymore Master x2.png",
+    "enhancement_report": "studio/claymore/views/enhanced/enhancement.json",
+    "enhanced_views_registry": "studio/claymore/views/enhanced/views/views.json",
+    "selected_upscaler": "RealESRGAN_x4plus.pth",
+    "upscale_policy": "adaptive-multiview-sr-1 @ 2x (native view height 814 -> target 1638)",
+    "pipeline_refinement_source": "studio/claymore/views/enhanced/views/Claymore Front.png",
+    "pipeline_note": "Native front decomposition is authoritative for this phase; the enhanced front feeds refinement (hair polish / adaptive DreamShaper). Do not restart a running decomposition.",
+    "views": {
+      "front": "studio/claymore/views/Claymore Front.png",
+      "three_quarter": "studio/claymore/views/Claymore 3-4.png",
+      "back": "studio/claymore/views/Claymore Back.png"
+    },
+    "display": {
+      "front": "Claymore Front",
+      "three_quarter": "Claymore 3/4",
+      "back": "Claymore Back"
+    },
+    "shared_identity_note": "All three views are Claymore; only the front view is processed, decomposed, polished and rigged in this phase."
+  },
+  "prep": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\rgba.png",
+    "sha256": "b818031729"
+  },
+  "decompose": {
+    "profile": "balanced",
+    "device": "alonso",
+    "when": "2026-12-20 07:05:59",
+    "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\full\\claymore",
+    "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\head\\claymore",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\full\\claymore.psd",
+    "total_sec": 509.1,
+    "layers": 49,
+    "structure_opt": true,
+    "cache": "miss"
+  },
+  "rig": {
+    "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\claymore.k2d",
+    "sha256": "026b14ab06",
+    "when": "2026-12-20 07:48:59",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\forge_work\\claymore.psd",
+    "strict_verify": false,
+    "cache": "off",
+    "visual": {
+      "k2d_sha": "2adb655ba6",
+      "source_sha": "b818031729",
+      "iou": 0.9876,
+      "regions": {
+        "face": {
+          "coverage": 0.9979,
+          "mae": 5.79
+        },
+        "torso": {
+          "coverage": 0.9885,
+          "mae": 3.59
+        },
+        "legs": {
+          "coverage": 0.9945,
+          "mae": 2.36
+        }
+      },
+      "problems": []
+    }
+  },
+  "stage": {
+    "registered": true,
+    "when": "2026-12-20 08:17:42"
+  },
+  "history": [
+    {
+      "stage": "init",
+      "when": "2026-12-20 06:55:20",
+      "art": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\art.png",
+      "origin": "studio\\claymore\\views\\Claymore Front.png"
+    },
+    {
+      "stage": "prep",
+      "when": "2026-12-20 06:56:05",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\rgba.png"
+    },
+    {
+      "stage": "decompose",
+      "when": "2026-12-20 07:05:59",
+      "profile": "balanced",
+      "device": "alonso",
+      "total_sec": 509.1,
+      "cache": "miss",
+      "structure_opt": true
+    },
+    {
+      "stage": "hybrid",
+      "when": "2026-12-20 07:06:55",
+      "rc": 0,
+      "apply": false,
+      "candidates": []
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-20 07:10:59"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-20 07:34:52",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\claymore.k2d",
+      "sha256": "7c30f370c9",
+      "cache": "off",
+      "identical_sha": false,
+      "visual_problems": []
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-20 07:45:18",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\claymore.k2d",
+      "sha256": "2adb655ba6",
+      "cache": "off",
+      "identical_sha": false,
+      "visual_problems": [
+        "FLOOR silhouette IoU 0.966 < 0.9751",
+        "FLOOR face color MAE 13.41 > 8.82",
+        "FLOOR torso color MAE 7.42 > 4.88"
+      ]
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-20 07:49:00",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\claymore.k2d",
+      "sha256": "3c4e77f7a6",
+      "cache": "off",
+      "identical_sha": false,
+      "visual_problems": []
+    },
+    {
+      "stage": "texture_restore",
+      "when": "20261220_080325",
+      "sha256": "de4cd437e9",
+      "layers": [
+        "上まぶた肌L",
+        "上まぶた肌R",
+        "白目L",
+        "白目R",
+        "眉L",
+        "眉R",
+        "輪郭ベース",
+        "鼻"
+      ],
+      "master": "studio\\claymore\\views\\enhanced\\views\\Claymore Front.png"
+    },
+    {
+      "stage": "mouth_interior",
+      "when": "20261220_080623",
+      "sha256": "7e09a469d0",
+      "metrics": {
+        "sampled_texels": 3570,
+        "mae": 18.883,
+        "chroma_before": 11.79,
+        "chroma_after": 17.48,
+        "detail_before": 4.008,
+        "detail_after": 12.386
+      }
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-20 08:06:29"
+    },
+    {
+      "stage": "hair_polish_selective",
+      "when": "20261220_081006",
+      "sha256": "31b95bad5a",
+      "layers": [
+        0,
+        1,
+        2
+      ],
+      "model": "dreamshaper-lightning",
+      "denoise": 0.5,
+      "reason": "back hair detail+material improved; front hair material W1 regressed and was kept"
+    },
+    {
+      "stage": "facial_layers",
+      "when": "20261220_081216",
+      "sha256": "e3285f8df0",
+      "parts": [
+        "closedL",
+        "closedR",
+        "irisL",
+        "irisR",
+        "iris_baseL",
+        "iris_baseR",
+        "under_jaw"
+      ]
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-20 08:12:17"
+    },
+    {
+      "stage": "painted_blink_curve",
+      "when": "20261220_081741",
+      "sha256": "026b14ab06"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-20 08:17:42"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "schema": "knight_anime_studio/claymore-evidence/1",
+  "identity": "Claymore",
+  "views": {
+    "native": {"front": [298, 830], "three_quarter": [296, 839], "back": [292, 823]},
+    "enhanced_master": [2304, 1728],
+    "enhanced_front": [580, 1644],
+    "scale": 2.0,
+    "upscaler": "RealESRGAN_x4plus.pth",
+    "upscaler_scores": {
+      "RealESRGAN_x4plus.pth": {"identity_ssim": 0.8906, "lab_mae": 5.239, "edge_correlation": 0.966, "sharpness_ratio": 1.0107, "score": 0.8368},
+      "RealESRGAN_x4plus_anime_6B.pth": {"identity_ssim": 0.8691, "lab_mae": 5.324, "edge_correlation": 0.9573, "sharpness_ratio": 0.9983, "score": 0.823}
+    }
+  },
+  "resolution_trace": {
+    "decompose_input_cap": 1024,
+    "prepared_rgba": [1024, 1024],
+    "prepared_content_width": 368,
+    "balanced_inference": 1024,
+    "head_crop_span": 360,
+    "head_inference": 1024,
+    "head_upscale_factor": 2.84,
+    "psd_and_k2d_canvas": 2048,
+    "dominating_loss": "hard 1024 input fit discards the 2x enhanced master before inference"
+  },
+  "rig": {
+    "layers": 31,
+    "iou": 0.9876,
+    "face_mae": 5.8,
+    "legs_coverage": 0.995,
+    "visual_gate": "PASS"
+  },
+  "texture_restore": {
+    "layers_measured": 14,
+    "layers_accepted": 8,
+    "mean_detail_gain": 5.207,
+    "method": "enhanced-master RGB sampled through existing K2D layer alpha masks at 2048"
+  },
+  "face_generative_probe": {
+    "dreamshaper_lightning_denoise": 0.3,
+    "resolution": [440, 512],
+    "seconds": 20.2,
+    "detail_before": 5.43,
+    "detail_after": 5.68,
+    "ssim_vs_original": 0.8533,
+    "decision": "rejected - no meaningful detail gain"
+  },
+  "hair": {
+    "mode": "full-hybrid",
+    "model": "dreamshaper-lightning",
+    "denoise": 0.5,
+    "max_side": 1440,
+    "promoted_textures": 3,
+    "back_head_detail": [5.596, 8.766],
+    "back_right_detail": [7.377, 12.729],
+    "back_left_detail": [7.728, 13.231],
+    "front_hair": {"detail": [15.747, 24.613], "material_w1": [7.078, 61.764], "decision": "not promoted"}
+  },
+  "mouth": {
+    "sampled_texels": 3570,
+    "detail": [4.008, 12.386],
+    "chroma": [11.79, 17.48]
+  },
+  "facial_layers": {
+    "inserted": ["under_jaw", "pupil_R", "highlight_R", "painted_blink_R", "pupil_L", "highlight_L", "painted_blink_L"],
+    "bundle_layers_before": 31,
+    "bundle_layers_after": 38,
+    "paintedBlink": true,
+    "browAmp": 15,
+    "half_blink_paintedLid": true,
+    "closed_lid_alpha_px_R": 962
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "schema": "knight_anime_studio/multiview-ingest/1",
+  "identity": "Claymore",
+  "input": "inputs\\Claymore.png",
+  "native": {
+    "registry": "studio\\claymore\\views\\views.json",
+    "master_sha256": "0c594718b1fd62ea4e95f479d20a07e2319c1daca7756103d5c7044131f7bb05",
+    "views": {
+      "front": "studio\\claymore\\views\\Claymore Front.png",
+      "three_quarter": "studio\\claymore\\views\\Claymore 3-4.png",
+      "back": "studio\\claymore\\views\\Claymore Back.png"
+    }
+  },
+  "enhancement": {
+    "registry": "studio\\claymore\\views\\enhanced\\enhancement.json",
+    "result": "selected",
+    "selected": "RealESRGAN_x4plus.pth",
+    "policy": {
+      "policy": "adaptive-multiview-sr-1",
+      "median_view_height": 814.0,
+      "desired_view_height": 1638.4,
+      "raw_scale": 2.0128,
+      "target_scale": 2.0,
+      "skipped": false,
+      "reason": "native view height is below the downstream target; upscale to the nearest half step",
+      "cost_factor_vs_native": 4.0,
+      "decompose_resolution": 1024
+    },
+    "output": {
+      "path": "studio\\claymore\\views\\enhanced\\Claymore Master x2.png",
+      "sha256": "c199fddfbb0d29fa41d555c241f6cae19e10bf39061c389fc5c4a35734b79068",
+      "dimensions": [
+        2304,
+        1728
+      ],
+      "scale": 2.0
+    }
+  },
+  "enhanced": {
+    "registry": "studio\\claymore\\views\\enhanced\\views\\views.json",
+    "views": {
+      "front": "studio\\claymore\\views\\enhanced\\views\\Claymore Front.png",
+      "three_quarter": "studio\\claymore\\views\\enhanced\\views\\Claymore 3-4.png",
+      "back": "studio\\claymore\\views\\enhanced\\views\\Claymore Back.png"
+    },
+    "correspondence": {
+      "views": {
+        "front": {
+          "native_size": [
+            298,
+            830
+          ],
+          "enhanced_size": [
+            580,
+            1644
+          ],
+          "size_ratio": [
+            1.946,
+            1.981
+          ],
+          "expected_scale": 2.0,
+          "within_tolerance": true
+        },
+        "three_quarter": {
+          "native_size": [
+            296,
+            839
+          ],
+          "enhanced_size": [
+            578,
+            1661
+          ],
+          "size_ratio": [
+            1.953,
+            1.98
+          ],
+          "expected_scale": 2.0,
+          "within_tolerance": true
+        },
+        "back": {
+          "native_size": [
+            292,
+            823
+          ],
+          "enhanced_size": [
+            569,
+            1632
+          ],
+          "size_ratio": [
+            1.949,
+            1.983
+          ],
+          "expected_scale": 2.0,
+          "within_tolerance": true
+        }
+      },
+      "all_views_correspond": true
+    },
+    "pipeline_recommendation": {
+      "front": "studio\\claymore\\views\\enhanced\\views\\Claymore Front.png",
+      "use_for": "refinement and future re-decomposition; do not restart a running native decomposition"
+    }
+  },
+  "result": "enhanced"
+}

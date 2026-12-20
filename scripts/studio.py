@@ -20,7 +20,7 @@ from pathlib import Path
 
 LAB = Path(os.environ.get("KNIGHT_LAB_ROOT", Path(__file__).resolve().parent.parent))
 FORGE = LAB / "forge-src"
-FORGE_EXE = FORGE / "live2d-forge.exe"
+FORGE_EXE = Path(os.environ.get("KNIGHT_FORGE_EXE", FORGE / "live2d-forge.exe"))
 VENV_PY = LAB / "env-seethrough" / "Scripts" / "python.exe"
 STUDIO = LAB / "studio"
 OUT = LAB / "outputs" / "studio"

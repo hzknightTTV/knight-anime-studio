@@ -299,3 +299,26 @@ onto the mouth.
   then re-rig; tune stage driver curves (blink anticipation, saccades, jaw and
   brow coordination); add accessory physics. These are system-level changes,
   not per-character repairs.
+
+## 11. Resolution cap and mask-guided texture restore (2026-12-20, Claymore)
+
+The decomposition input is still fitted into a hard 1024 square
+(`run_decompose.py`), regardless of the enhanced master's size. A 2x master is
+therefore discarded before inference; head inference then magnifies a ~360 px
+crop to 1024 and PSD packing doubles the 1024 work canvas to 2048. More diffusion
+on that decomposition cannot recover the lost information.
+
+`scripts/bundle_texture_restore.py` bypasses the cap without re-decomposing:
+align the enhanced master to the K2D 2048 canvas, use each layer's existing
+alpha as a semantic/geometry mask, and replace only visible RGB. Alpha, boxes
+and rig geometry stay byte-identical. On Claymore's face/eye set: 14 layers
+measured, 8 accepted, mean detail gain 5.21x. The rendered face gains real eye,
+lash, nose and lip paint. DreamShaper XL Lightning at denoise .30 on the same
+face added no measurable detail (5.43 -> 5.68) in 20.2 s, so it was rejected.
+
+`scripts/facial_layers.py` now supplies the parts the engine already animates:
+pupil and highlight split from the iris (iris base inpainted), painted closed
+lids, and an under-jaw shadow. It sets `paintedBlink`, `browAmp`, and the eye
+curve `C` lash line. Without `C`, the half-blink snapped fully closed; with it,
+the half state is a geometric half-lid and the painted layer appears at closure.
+Verified in the live WebGPU stage at eye open 1 / .5 / 0.

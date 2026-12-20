@@ -1,0 +1,92 @@
+{
+  "schema": "knight_anime_studio/multiview-enhance/1",
+  "identity": "Claymore",
+  "master": "inputs\\Claymore.png",
+  "master_sha256": "0c594718b1fd62ea4e95f479d20a07e2319c1daca7756103d5c7044131f7bb05",
+  "master_size": [
+    1152,
+    864
+  ],
+  "views_registry": "studio\\claymore\\views\\views.json",
+  "policy": {
+    "policy": "adaptive-multiview-sr-1",
+    "median_view_height": 814.0,
+    "desired_view_height": 1638.4,
+    "raw_scale": 2.0128,
+    "target_scale": 2.0,
+    "skipped": false,
+    "reason": "native view height is below the downstream target; upscale to the nearest half step",
+    "cost_factor_vs_native": 4.0,
+    "decompose_resolution": 1024
+  },
+  "candidates": {
+    "classical-edge-aware": {
+      "kind": "classical",
+      "selected_eligible": false,
+      "identity_ssim": 0.9953,
+      "identity_lab_mae": 1.039,
+      "edge_correlation": 0.9984,
+      "sharpness_ratio": 1.0407,
+      "alpha_iou": 0.9899,
+      "identity_pass": true,
+      "score": 0.9605
+    },
+    "RealESRGAN_x4plus.pth": {
+      "kind": "restoration-model",
+      "cache": "hit",
+      "cache_key": "add3b432bf71c2ff94c0972f",
+      "cache_path": "outputs\\sr_cache\\multiview\\add3b432bf71c2ff94c0972f.png",
+      "seconds": 0.0,
+      "identity_ssim": 0.8906,
+      "identity_lab_mae": 5.239,
+      "edge_correlation": 0.966,
+      "sharpness_ratio": 1.0107,
+      "alpha_iou": 0.9888,
+      "identity_pass": true,
+      "score": 0.8368
+    },
+    "RealESRGAN_x4plus_anime_6B.pth": {
+      "kind": "restoration-model",
+      "cache": "hit",
+      "cache_key": "136abd98c42a180c73d5d9de",
+      "cache_path": "outputs\\sr_cache\\multiview\\136abd98c42a180c73d5d9de.png",
+      "seconds": 0.0,
+      "identity_ssim": 0.8691,
+      "identity_lab_mae": 5.324,
+      "edge_correlation": 0.9573,
+      "sharpness_ratio": 0.9983,
+      "alpha_iou": 0.9888,
+      "identity_pass": true,
+      "score": 0.823
+    }
+  },
+  "selected": {
+    "model": "RealESRGAN_x4plus.pth",
+    "metrics": {
+      "kind": "restoration-model",
+      "cache": "hit",
+      "cache_key": "add3b432bf71c2ff94c0972f",
+      "cache_path": "outputs\\sr_cache\\multiview\\add3b432bf71c2ff94c0972f.png",
+      "seconds": 0.0,
+      "identity_ssim": 0.8906,
+      "identity_lab_mae": 5.239,
+      "edge_correlation": 0.966,
+      "sharpness_ratio": 1.0107,
+      "alpha_iou": 0.9888,
+      "identity_pass": true,
+      "score": 0.8368
+    },
+    "why": "highest composite score among identity-passing models"
+  },
+  "output": {
+    "path": "studio\\claymore\\views\\enhanced\\Claymore Master x2.png",
+    "sha256": "c199fddfbb0d29fa41d555c241f6cae19e10bf39061c389fc5c4a35734b79068",
+    "dimensions": [
+      2304,
+      1728
+    ],
+    "scale": 2.0
+  },
+  "cross_view_consistency": "one transform applied to the master before extraction",
+  "result": "selected"
+}

@@ -1,0 +1,216 @@
+{
+  "schema": "knight_anime_studio/multiview/1",
+  "identity": "Claymore",
+  "display_name": "Claymore",
+  "source": {
+    "path": "inputs\\Claymore.png",
+    "name": "Claymore.png",
+    "sha256": "0c594718b1fd62ea4e95f479d20a07e2319c1daca7756103d5c7044131f7bb05",
+    "dimensions": [
+      1152,
+      864
+    ],
+    "format": "WEBP",
+    "mode": "RGBA (converted for analysis; master bytes preserved)"
+  },
+  "master_preserved": {
+    "path": "studio\\claymore\\views\\Claymore Master.webp",
+    "sha256": "0c594718b1fd62ea4e95f479d20a07e2319c1daca7756103d5c7044131f7bb05",
+    "same_bytes_as_source": true,
+    "note": "Exact source bytes; the .png filename may contain WebP data."
+  },
+  "extraction": {
+    "method": "alpha connected components -> native-resolution crops",
+    "resampled": false,
+    "margin_px": 8,
+    "view_count": 3
+  },
+  "views": {
+    "front": {
+      "view": "front",
+      "display": "Claymore Front",
+      "file": "studio\\claymore\\views\\Claymore Front.png",
+      "filename": "Claymore Front.png",
+      "sha256": "471cfcd0e80c72e46b546fba35edccb9fb5a9b0614e8dc2177717fbd91f8f787",
+      "dimensions": [
+        298,
+        830
+      ],
+      "mode": "RGBA",
+      "source_bbox": [
+        64,
+        14,
+        346,
+        828
+      ],
+      "source_component": 1,
+      "source_area_px": 118191,
+      "width_px": 282,
+      "height_px": 814,
+      "opaque_px": 44573,
+      "warm_face_px": 2084,
+      "warm_face_frac": 0.04675,
+      "silhouette_symmetry": 0.92915,
+      "alpha_coverage": 0.5149,
+      "crop_bbox": [
+        56,
+        6,
+        354,
+        836
+      ],
+      "crop_size": [
+        298,
+        830
+      ],
+      "clipped_edges": {
+        "left": false,
+        "top": false,
+        "right": false,
+        "bottom": false
+      },
+      "small_alpha_components": 2,
+      "small_alpha_area": 3,
+      "transparent_margin_px": 8,
+      "resampled": false,
+      "classification": {
+        "method": "warm-face-evidence then silhouette-symmetry",
+        "back_warm_margin": 0.7568,
+        "front_3q_symmetry_margin": 0.2001,
+        "warm_face_frac": 0.04675,
+        "silhouette_symmetry": 0.92915
+      },
+      "status": "registered",
+      "pipeline_role": "primary",
+      "processing": "decomposed and rigged this phase"
+    },
+    "three_quarter": {
+      "view": "three_quarter",
+      "display": "Claymore 3/4",
+      "file": "studio\\claymore\\views\\Claymore 3-4.png",
+      "filename": "Claymore 3-4.png",
+      "sha256": "2ea3222b3cd5c77157fbd81be4d274462dd18470846068e6df5f53fc79ece65f",
+      "dimensions": [
+        296,
+        839
+      ],
+      "mode": "RGBA",
+      "source_bbox": [
+        444,
+        14,
+        724,
+        837
+      ],
+      "source_component": 2,
+      "source_area_px": 113587,
+      "width_px": 280,
+      "height_px": 823,
+      "opaque_px": 41740,
+      "warm_face_px": 2474,
+      "warm_face_frac": 0.05927,
+      "silhouette_symmetry": 0.74323,
+      "alpha_coverage": 0.49294,
+      "crop_bbox": [
+        436,
+        6,
+        732,
+        845
+      ],
+      "crop_size": [
+        296,
+        839
+      ],
+      "clipped_edges": {
+        "left": false,
+        "top": false,
+        "right": false,
+        "bottom": false
+      },
+      "small_alpha_components": 2,
+      "small_alpha_area": 7,
+      "transparent_margin_px": 8,
+      "resampled": false,
+      "classification": {
+        "method": "warm-face-evidence then silhouette-symmetry",
+        "back_warm_margin": 0.7568,
+        "front_3q_symmetry_margin": 0.2001,
+        "warm_face_frac": 0.05927,
+        "silhouette_symmetry": 0.74323
+      },
+      "status": "registered",
+      "pipeline_role": "reserved-multiview",
+      "processing": "preserved for future multiview animation / SCULTA"
+    },
+    "back": {
+      "view": "back",
+      "display": "Claymore Back",
+      "file": "studio\\claymore\\views\\Claymore Back.png",
+      "filename": "Claymore Back.png",
+      "sha256": "1ba7e6791bf8325bb1dcc5123507fde89f8e959db27e09f2935684d370c2045c",
+      "dimensions": [
+        292,
+        823
+      ],
+      "mode": "RGBA",
+      "source_bbox": [
+        804,
+        15,
+        1080,
+        822
+      ],
+      "source_component": 3,
+      "source_area_px": 112240,
+      "width_px": 276,
+      "height_px": 807,
+      "opaque_px": 39833,
+      "warm_face_px": 453,
+      "warm_face_frac": 0.01137,
+      "silhouette_symmetry": 0.90616,
+      "alpha_coverage": 0.50393,
+      "crop_bbox": [
+        796,
+        7,
+        1088,
+        830
+      ],
+      "crop_size": [
+        292,
+        823
+      ],
+      "clipped_edges": {
+        "left": false,
+        "top": false,
+        "right": false,
+        "bottom": false
+      },
+      "small_alpha_components": 1,
+      "small_alpha_area": 2,
+      "transparent_margin_px": 8,
+      "resampled": false,
+      "classification": {
+        "method": "warm-face-evidence then silhouette-symmetry",
+        "back_warm_margin": 0.7568,
+        "front_3q_symmetry_margin": 0.2001,
+        "warm_face_frac": 0.01137,
+        "silhouette_symmetry": 0.90616
+      },
+      "status": "registered",
+      "pipeline_role": "reserved-multiview",
+      "processing": "preserved for future multiview animation / SCULTA"
+    }
+  },
+  "alignment_audit": {
+    "heights_px": [
+      814,
+      823,
+      807
+    ],
+    "height_spread_px": 16,
+    "height_spread_frac": 0.0196,
+    "note": "Different poses need not share a bounding box; proportions are preserved because no view is rescaled."
+  },
+  "integrity": {
+    "all_views_distinct": true,
+    "all_native_resolution": true,
+    "any_clipped": false
+  }
+}
