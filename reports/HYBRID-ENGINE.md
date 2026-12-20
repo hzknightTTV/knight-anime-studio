@@ -223,7 +223,6 @@ recompositing; tiling is seam-free (Hanning overlap). A model is only reported
 as `genuine` when detail actually increases; the classical fallback is labelled.
 
 ### 9.5 Gotchas added
-
 - `cv2.inpaint` over a huge region does not continue hair volume - it produced
   a mid-gray field (L mean 132 vs 23). Harmonic fill seeded from the nearest
   donor fixed it.
@@ -236,6 +235,43 @@ as `genuine` when detail actually increases; the classical fallback is labelled.
   registered model is not the right default.
 - GPU work takes a HYDRA lease (`%LOCALAPPDATA%/KNIGHT/gpu-leases`); the lease
   is only valid while its owning PID lives.
+
+### 9.6 Generative polish selection and semantic QA
+
+Measured on the right back-hair strand (RX 6700 XT, ComfyUI, 544x1024):
+
+| Variant | Detail | Material W1 | Time |
+|---|---|---|---|
+| full procedural | 8.20 | 5.66 | 1.0 s |
+| DreamShaper XL Lightning @ .50 | 8.78 | 2.42 | 26.2 s |
+| **DreamShaper @ .65** | **selected visually** | - | **14.1 s** |
+| SDXL Base+Refiner @ .50 | - | - | 117.4 s |
+| SDXL Base+Refiner @ .65 | - | - | 90.4 s |
+
+DreamShaper @ .65 gives the crispest strand definition and organised
+highlights; SDXL Base+Refiner is 6-8x slower and its .65 result had a long
+unnatural strand artifact.  SDXL is kept for cases where DreamShaper fails,
+not as the default.
+
+- **SDXL black-output root cause:** the checkpoint VAE decoded to black at
+  these sizes on gfx1031. Using `sdxl-vae-fp16-fix` for both encode and decode
+  fixed Base, Refiner and Base+Refiner output.
+- **Deartifact:** pale/warm off-palette slivers are replaced by the nearest
+  valid hair colour. On the selected DreamShaper textures it removed 0.44% and
+  0.66% of alpha; right strand detail 10.02 -> 12.20, material 2.33 -> 1.73;
+  front 9.75 -> 11.26, material 6.89 -> 5.85. The two improved components were
+  promoted (bundle sha `8e98119b2e`); unchanged components are not counted
+  against the gate.
+- **Semantic QA:** `scripts/semantic_qa.py` calls HYDRA's `vision` capability
+  (GOAT provider, deepseek-v4-flash-vision-exp). It independently flagged the
+  pale right-edge artifact, warm rim and flat lower third. Its verdict is
+  recorded but not yet a hard gate: it still says "reject" for remaining
+  flatness in the lower third, which matches the measured detail deficit.
+- **Adaptive rule:** procedural first; run one fast DreamShaper pass only when
+  procedural detail is below ~75% of the intact donor or flatness is high;
+  choose denoise from defect severity (0.5-0.65); escalate to SDXL only if the
+  fast pass fails; keep the procedural result when the generative pass does
+  not beat it. Results are content-hash cached.
 
 ## 10. Facial atlases and the Celeste benchmark (2026-12-20)
 

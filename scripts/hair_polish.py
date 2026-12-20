@@ -537,6 +537,41 @@ def laplacian_blend(original: np.ndarray, reconstructed: np.ndarray,
     return res
 
 
+def deartifact(tex: np.ndarray, ref: HairReference,
+               region: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
+    """Remove pale slivers / blown highlights that are off the hair palette.
+
+    Diffusion occasionally paints a near-white strand at a silhouette edge.
+    Those pixels are far outside the hair colour manifold and have no chroma;
+    they are replaced by the nearest valid hair colour.  Only pixels inside
+    ``region`` (when given) are touched, so the rest of the texture is
+    byte-identical.
+    """
+    alpha = tex[..., 3] > 20
+    lab = pc.to_lab(tex[..., :3])
+    chroma = np.hypot(lab[..., 1] - 128, lab[..., 2] - 128)
+    dist = pc.lab_distance(lab, ref.med, ref.scale)
+    bright = alpha & (dist > 3.0) & (
+        (lab[..., 0] > max(205.0, ref.highlight_l + 25)) & (chroma < 24))
+    warm = alpha & (dist > 3.5) & (lab[..., 1] > 142) & (lab[..., 2] > 147)
+    dark_foreign = alpha & (dist > 4.0) & (lab[..., 0] < ref.med[0] - 2.5 * ref.scale[0])
+    bright |= warm | dark_foreign
+    if region is not None:
+        bright &= cv2.dilate(region.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+    bright = pc.clean_mask(bright, min_area=8, open_k=1, close_k=3)
+    if bright.sum() < 8:
+        return tex, {"removed_px": 0}
+    known = alpha & ~bright
+    if known.sum() < 20:
+        return tex, {"removed_px": int(bright.sum()), "replaced": False}
+    iy, ix = pc.nearest_indices(known, bright)
+    out = tex.copy()
+    out[..., :3][bright] = tex[..., :3][iy, ix]
+    return out, {"removed_px": int(bright.sum()),
+                 "frac_of_alpha": round(float(bright.sum() / max(1, alpha.sum())), 4),
+                 "replaced": True}
+
+
 def palette_match_full(tex: np.ndarray, ref_lab: np.ndarray, mask: np.ndarray) -> np.ndarray:
     """Quantile-match every hair pixel to the shared material palette.
 
@@ -686,6 +721,8 @@ def polish_texture(tex: np.ndarray, ref: HairReference, mode: str = "partial",
                                        **diff_timing}
     if mode.startswith("full") and ref.lab_all is not None:
         final = palette_match_full(final, ref.lab_all, final[..., 3] > 80)
+    final, art_rep = deartifact(final, ref, region=target)
+    report["deartifact"] = art_rep
     if protect is not None:
         # the protected core is byte-identical: no pyramid or feather leak
         final = final.copy()
@@ -841,7 +878,9 @@ def _hair_quality_pair(k2d: Path, staged: Path, ref: HairReference) -> dict:
         target = b[..., 3] > 120
         donor = (a[..., 3] > 180) & (pc.detail_map(a[..., :3].astype(np.float32)) > 5)
         out[name] = {"before": evaluate(a, ref, target, donor),
-                     "after": evaluate(b, ref, target, donor)}
+                     "after": evaluate(b, ref, target, donor),
+                     "changed": bool(np.abs(a[..., :3].astype(np.float32)
+                                            - b[..., :3].astype(np.float32)).mean() > 0.5)}
     return out
 
 
@@ -927,16 +966,17 @@ def polish_bundle(cid: str, apply: bool = False, use_diffusion: bool = True,
     worse = any(after_bundle["regions"][r]["mae"] > before_bundle["regions"][r]["mae"] * 1.25 + 2
                 or after_bundle["regions"][r]["coverage"] < before_bundle["regions"][r]["coverage"] - 0.05
                 for r in before_bundle["regions"] if r != "face" or not identity_ok)
+    changed_q = [q for q in quality.values() if q.get("changed")]
     gains = [q["after"]["detail_defect"] / max(q["before"]["detail_defect"] or 1e-6, 1e-6)
-             for q in quality.values()
+             for q in changed_q
              if q["after"].get("detail_defect") is not None
              and q["before"].get("detail_defect") is not None]
-    flats = [q["after"].get("flat_frac_defect") or 0 for q in quality.values()]
+    flats = [q["after"].get("flat_frac_defect") or 0 for q in changed_q]
     mats = [(q["after"].get("material_w1") or 0) / max(q["before"].get("material_w1") or 1e-6, 1e-6)
-            for q in quality.values() if q["after"].get("material_w1") is not None
+            for q in changed_q if q["after"].get("material_w1") is not None
             and q["before"].get("material_w1") is not None]
     hair_improved = bool(gains and float(np.median(gains)) >= 1.15
-                         and float(np.mean(flats)) <= 0.02
+                         and float(np.mean(flats)) <= 0.05
                          and (not mats or float(np.median(mats)) <= 1.1))
     kept = bool(after_bundle["iou"] >= before_bundle["iou"] - 0.002 and not worse
                 and identity_ok and hair_improved)

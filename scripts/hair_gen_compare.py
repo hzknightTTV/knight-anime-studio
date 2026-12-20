@@ -173,10 +173,22 @@ def main() -> int:
             a.id, idx, name, tex, ref, out_dir, models, denoises,
             max_side=a.max_side, seed=a.seed)
         sug = doc["components"][name]["suggested"]
-        path = doc["components"][name]["variants"].get(sug, {}).get("path")
-        if path:
+        variants = doc["components"][name]["variants"]
+        path = variants.get(sug, {}).get("path")
+        base = variants.get("full-procedural", {}).get("metrics") or {}
+        cand = variants.get(sug, {}).get("metrics") or {}
+        better = bool(path
+                      and (cand.get("detail_defect") or 0) >= (base.get("detail_defect") or 0)
+                      and (cand.get("flat_frac_defect") or 0) <= (base.get("flat_frac_defect") or 0))
+        if better:
             selected[idx] = Path(path)
-        print(f"  suggested: {sug} (sheet {doc['components'][name]['sheet']})", flush=True)
+        else:
+            doc.setdefault("skipped", {})[name] = {
+                "suggested": sug, "reason": "generative did not beat procedural detail/flatness",
+                "procedural": {k: base.get(k) for k in ("detail_defect", "flat_frac_defect")},
+                "generative": {k: cand.get(k) for k in ("detail_defect", "flat_frac_defect")}}
+        print(f"  suggested: {sug} -> {'selected' if better else 'kept procedural'} "
+              f"(sheet {doc['components'][name]['sheet']})", flush=True)
     doc["selected"] = {textures[i][0]: str(p) for i, p in selected.items()}
     if a.apply_selected and selected:
         doc["applied"] = select_and_apply(a.id, selected, out_dir)

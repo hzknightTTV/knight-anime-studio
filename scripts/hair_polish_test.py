@@ -181,3 +181,21 @@ def test_evaluate_reports_worst_case():
     ev = hp.evaluate(img, ref, target, donor)
     assert ev["p5_detail"] is not None and ev["p5_detail"] < ev["detail_defect"]
     assert ev["material_w1"] is not None
+
+
+def test_deartifact_removes_white_sliver():
+    img = synthetic_hair(seed=12)
+    ref = hp.build_reference([synthetic_hair(seed=13)])
+    dirty = img.copy()
+    dirty[100:150, 200:206, :3] = 252
+    region = np.zeros(img.shape[:2], bool)
+    region[90:160, 190:216] = True
+    clean, rep = hp.deartifact(dirty, ref, region=region)
+    assert rep["removed_px"] >= 200
+    sliver = np.zeros(img.shape[:2], bool)
+    sliver[100:150, 200:206] = True
+    d_before = pc.lab_distance(pc.to_lab(dirty[..., :3]), ref.med, ref.scale)[sliver].mean()
+    d_after = pc.lab_distance(pc.to_lab(clean[..., :3]), ref.med, ref.scale)[sliver].mean()
+    assert d_after < d_before * 0.5
+    outside = ~region
+    assert np.array_equal(clean[outside], dirty[outside])

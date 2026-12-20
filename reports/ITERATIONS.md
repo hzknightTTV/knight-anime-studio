@@ -23,6 +23,17 @@ run, not a plan. Keep adding here instead of scattered chat notes.
   emit those parts.
 - Review sheets: CJK-capable labels (Yu Gothic), wrapped two-line labels,
   larger component tiles, hidden/atlas layers dimmed and badged.
+- Generative polish comparison on the right strand: DreamShaper XL Lightning
+  @0.65 selected visually (14.1 s) over SDXL Base+Refiner @0.5/0.65
+  (117.4/90.4 s; the .65 result had a long strand artifact). SDXL black output
+  root-caused to the checkpoint VAE and fixed with `sdxl-vae-fp16-fix`.
+- Deartifact pass on the selected DreamShaper textures removed pale/warm
+  slivers (0.44%/0.66% of alpha): right detail 10.02 -> 12.20 material
+  2.33 -> 1.73; front 9.75 -> 11.26 material 6.89 -> 5.85. Promoted through
+  the gate (bundle sha `8e98119b2e`).
+- HYDRA vision semantic QA (`semantic_qa.py`, GOAT provider): detailed
+  verdicts recorded; it still rejects the lower-third flatness, which matches
+  the measured detail deficit. Verdict is advisory, not yet a hard gate.
 
 
 
