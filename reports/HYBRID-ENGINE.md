@@ -109,7 +109,28 @@ by a better reviewed candidate.
 - Browser file:// pages are cached: reload with cache bypass or open a new tab
   when a regenerated workspace looks stale.
 
-## 7. Open items / next optimizations
+## 7. Character naming, selector and archives (final state)
+
+- **Display versions are sequential over the five completed characters**; the
+  current flagship is the highest:
+  V1=`knight_operator`, V2=`knight_operator_v3`, V3=`knight_operator_v4`,
+  V4=`knight_operator_v5`, **V5=`knight_operator_v6` (flagship, `default: true`)**.
+- Internal ids never change: manifests, benchmark history
+  (`visual-baselines.json` keeps its keys, with `display` added) and artifacts
+  stay keyed by the original ids. The mapping lives in
+  `visual-baselines.json#version_map` and in each manifest entry
+  (`displayVersion`, `internalId`).
+- There is **no separate V2 character**: the pre-V3 experiment
+  (`operator-v2` artwork, `second_char`) has no usable rig (never decomposed,
+  `rig: {}`), so it does not occupy a display slot.
+- Experimental probes (V4 probe..probe4) are removed from the selector and kept
+  in `forge-src/stage/dev-archive/` (bundles byte-identical + `probes.json`
+  with their original manifest entries). The selector is a scrollable strip, so
+  future characters scale without layout work.
+- `register_stage_char.py` merges in place and never clobbers presentation
+  fields, so re-registering a character cannot undo the naming scheme.
+
+## 8. Open items / next optimizations
 
 - V5 live face: residual shading artifacts around the mouth under the bangs
   (rest metrics are strong; needs a live-frame defect sheet + regional refine).

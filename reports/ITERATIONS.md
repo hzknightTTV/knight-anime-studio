@@ -3,6 +3,21 @@
 Running record. Newest entries at the top of each section. Every row is an actual
 run, not a plan. Keep adding here instead of scattered chat notes.
 
+## Final navigation + naming (2026-12-20, end of session)
+
+- V2 check: no usable V2 rig exists (`second_char` was never decomposed,
+  `rig: {}`; no v2 `.k2d` anywhere). The five completed characters are
+  therefore displayed sequentially: V1=knight_operator, V2=knight_operator_v3,
+  V3=knight_operator_v4, V4=knight_operator_v5, **V5=knight_operator_v6**
+  (flagship, default). Internal ids, source assets, benchmark keys and version
+  mappings are preserved (`visual-baselines.json#version_map`).
+- Selector: probes removed to `forge-src/stage/dev-archive/` (bundles + their
+  original entries); `#char-tabs` already scrolls so the selector scales.
+  `stage_app.js` now honours the manifest `default` flag instead of loading the
+  first entry, and `register_stage_char.py` merges in place without clobbering
+  presentation fields. Verified live: default V5 loads, V1-V4 selectable,
+  30 stepped frames change the rig state (animates).
+
 ## Adaptive hybrid component engine + V6 (2026-12-20)
 
 Living playbook for this system (architecture, technique catalogue, defect

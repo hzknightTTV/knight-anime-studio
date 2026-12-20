@@ -32,22 +32,24 @@ def main() -> None:
     manifest_path = FORGE / "stage" / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     prev = next((e for e in manifest if e.get("id") == args.id), {})
-    entry = {
-        "id": args.id,
-        "label": args.label or prev.get("label") or args.id,
-        "labelEn": args.label or prev.get("labelEn") or args.id,
-        "rigManifest": False,
-        # framing/voice are tuned per character (whole-body fit) - never reset them
-        "zoom": prev.get("zoom", 1.05),
-        "offsetY": prev.get("offsetY", 40),
-    }
-    for k in ("voiceId", "voiceZh", "voiceEn", "mouthScale", "expressionGuide"):
-        if k in prev:
-            entry[k] = prev[k]
+    # keep every presentation/tuned field (displayVersion, internalId, default,
+    # hidden, framing, voice...) - registration only updates the bundle refs
+    entry = dict(prev)
+    entry["id"] = args.id
+    if args.label and not prev.get("displayVersion"):
+        entry["label"] = args.label
+        entry["labelEn"] = args.label
+    entry.setdefault("label", args.id)
+    entry.setdefault("labelEn", args.id)
+    entry.setdefault("rigManifest", False)
+    entry.setdefault("zoom", 1.05)
+    entry.setdefault("offsetY", 40)
     entry["k2d"] = f"./{args.id}.k2d"
     entry["k2dHash"] = digest
-    manifest = [e for e in manifest if e.get("id") != args.id]
-    manifest.append(entry)
+    if prev:  # keep the selector position stable
+        manifest = [entry if e.get("id") == args.id else e for e in manifest]
+    else:
+        manifest.append(entry)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"[register] manifest now has {[e['id'] for e in manifest]}")
     print("REGISTER_OK")

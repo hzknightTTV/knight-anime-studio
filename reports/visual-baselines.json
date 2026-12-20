@@ -18,7 +18,8 @@
           "mae": 3.99
         }
       },
-      "status": "accepted"
+      "status": "accepted",
+      "display": "V1"
     },
     "knight_operator_v3": {
       "k2d_sha": "e7716e7ea9",
@@ -39,7 +40,8 @@
         }
       },
       "status": "accepted",
-      "note": "benchmark: strongest proven rig (iou .9901, face mae 5.2)"
+      "note": "benchmark: strongest proven rig (iou .9901, face mae 5.2)",
+      "display": "V2"
     },
     "knight_operator_v4": {
       "iou": 0.9777,
@@ -59,7 +61,8 @@
       },
       "k2d_sha": "97a46ac4ec",
       "status": "accepted",
-      "note": "hybrid engine hybrid-engine-v3-occlusion-contour (knight_operator_v4 promoted components)"
+      "note": "hybrid engine hybrid-engine-v3-occlusion-contour (knight_operator_v4 promoted components)",
+      "display": "V3"
     },
     "knight_operator_v5": {
       "iou": 0.989,
@@ -79,7 +82,8 @@
       },
       "k2d_sha": "afcb3f82b9",
       "status": "accepted",
-      "note": "hybrid engine hybrid-engine-v5-occlusion-contour3 (knight_operator_v5 promoted components)"
+      "note": "hybrid engine hybrid-engine-v5-occlusion-contour3 (knight_operator_v5 promoted components)",
+      "display": "V4"
     },
     "knight_operator_v6": {
       "k2d_sha": "a3499348b6",
@@ -99,7 +103,8 @@
           "mae": 1.35
         }
       },
-      "status": "accepted"
+      "status": "accepted",
+      "display": "V5"
     }
   },
   "floors": {
@@ -120,5 +125,14 @@
     },
     "derived_from": "accepted benchmarks knight_operator (.9851) + knight_operator_v3 (.9901, strongest): iou_min = min-0.01; region bars from V3 with tolerance. Original defective V4 (.8274) and V5 (.9686) still fail.",
     "note": "A baseline marked defective is never used as the bar; floors judge its replacement. --accept refuses floor-failing candidates."
+  },
+  "version_map": {
+    "note": "Display versions are sequential over the five completed characters. Internal ids never change.",
+    "V5": "knight_operator_v6",
+    "V1": "knight_operator",
+    "V2": "knight_operator_v3",
+    "V3": "knight_operator_v4",
+    "V4": "knight_operator_v5",
+    "V2-note": "There is no separate V2 character: the pre-V3 experiment (operator-v2 artwork, second_char) has no usable rig."
   }
 }
