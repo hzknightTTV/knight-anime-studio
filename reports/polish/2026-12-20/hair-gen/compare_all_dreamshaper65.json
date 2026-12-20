@@ -1,0 +1,431 @@
+{
+  "schema": "knight_hair_gen_compare/1",
+  "id": "knight_operator_v6",
+  "models": [
+    "dreamshaper-lightning"
+  ],
+  "denoises": [
+    0.65
+  ],
+  "max_side": 1024,
+  "seed": 42,
+  "components": {
+    "後頭部": {
+      "component": "後頭部",
+      "index": 0,
+      "variants": {
+        "full-procedural": {
+          "score": 7.782,
+          "metrics": {
+            "detail_defect": 8.256,
+            "detail_donor": 8.97,
+            "flat_frac_defect": 0.011,
+            "p5_detail": 3.988,
+            "material_w1": 5.508,
+            "material_w1_donor": 7.017,
+            "alignment": 0.058,
+            "curvature": 0.1278,
+            "coherence_defect": 0.895,
+            "coherence_donor": 0.905
+          },
+          "path": null
+        },
+        "dreamshaper-lightning@0.65": {
+          "score": 12.659,
+          "metrics": {
+            "detail_defect": 12.89,
+            "detail_donor": 13.524,
+            "flat_frac_defect": 0.008,
+            "p5_detail": 3.679,
+            "material_w1": 2.584,
+            "material_w1_donor": 4.102,
+            "alignment": 0.095,
+            "curvature": 0.208,
+            "coherence_defect": 0.849,
+            "coherence_donor": 0.853
+          },
+          "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\0_後頭部_dreamshaper-lightning_065.png",
+          "timing": {
+            "model": "dreamshaper-lightning",
+            "seconds": 34.2,
+            "steps": 6,
+            "cfg": 2.0,
+            "denoise": 0.65,
+            "resolution": [
+              672,
+              1024
+            ],
+            "ckpt": "dreamshaper-xl-lightning.safetensors"
+          }
+        }
+      },
+      "suggested": "dreamshaper-lightning@0.65",
+      "sheet": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\compare_0_後頭部.png"
+    },
+    "後髪右束": {
+      "component": "後髪右束",
+      "index": 1,
+      "variants": {
+        "full-procedural": {
+          "score": 7.743,
+          "metrics": {
+            "detail_defect": 8.196,
+            "detail_donor": 9.143,
+            "flat_frac_defect": 0.0,
+            "p5_detail": 4.432,
+            "material_w1": 5.661,
+            "material_w1_donor": 7.155,
+            "alignment": 0.147,
+            "curvature": 0.1187,
+            "coherence_defect": 0.915,
+            "coherence_donor": 0.915
+          },
+          "path": null
+        },
+        "dreamshaper-lightning@0.65": {
+          "score": 10.556,
+          "metrics": {
+            "detail_defect": 10.768,
+            "detail_donor": 11.642,
+            "flat_frac_defect": 0.0,
+            "p5_detail": 3.864,
+            "material_w1": 2.646,
+            "material_w1_donor": 4.338,
+            "alignment": 0.162,
+            "curvature": 0.1548,
+            "coherence_defect": 0.895,
+            "coherence_donor": 0.895
+          },
+          "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\1_後髪右束_dreamshaper-lightning_065.png",
+          "timing": {
+            "model": "dreamshaper-lightning",
+            "seconds": 14.1,
+            "steps": 6,
+            "cfg": 2.0,
+            "denoise": 0.65,
+            "resolution": [
+              544,
+              1024
+            ],
+            "ckpt": "dreamshaper-xl-lightning.safetensors"
+          }
+        }
+      },
+      "suggested": "dreamshaper-lightning@0.65",
+      "sheet": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\compare_1_後髪右束.png"
+    },
+    "後髪左束": {
+      "component": "後髪左束",
+      "index": 2,
+      "variants": {
+        "full-procedural": {
+          "score": 7.587,
+          "metrics": {
+            "detail_defect": 7.965,
+            "detail_donor": 8.803,
+            "flat_frac_defect": 0.001,
+            "p5_detail": 3.914,
+            "material_w1": 4.687,
+            "material_w1_donor": 6.168,
+            "alignment": 0.115,
+            "curvature": 0.1135,
+            "coherence_defect": 0.918,
+            "coherence_donor": 0.918
+          },
+          "path": null
+        },
+        "dreamshaper-lightning@0.65": {
+          "score": 11.389,
+          "metrics": {
+            "detail_defect": 11.602,
+            "detail_donor": 12.242,
+            "flat_frac_defect": 0.003,
+            "p5_detail": 3.099,
+            "material_w1": 2.552,
+            "material_w1_donor": 4.087,
+            "alignment": 0.155,
+            "curvature": 0.172,
+            "coherence_defect": 0.882,
+            "coherence_donor": 0.883
+          },
+          "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\2_後髪左束_dreamshaper-lightning_065.png",
+          "timing": {
+            "model": "dreamshaper-lightning",
+            "seconds": 6.1,
+            "steps": 6,
+            "cfg": 2.0,
+            "denoise": 0.65,
+            "resolution": [
+              440,
+              1024
+            ],
+            "ckpt": "dreamshaper-xl-lightning.safetensors"
+          }
+        }
+      },
+      "suggested": "dreamshaper-lightning@0.65",
+      "sheet": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\compare_2_後髪左束.png"
+    },
+    "前髪": {
+      "component": "前髪",
+      "index": 30,
+      "variants": {
+        "full-procedural": {
+          "score": 9.908,
+          "metrics": {
+            "detail_defect": 10.853,
+            "detail_donor": 12.495,
+            "flat_frac_defect": 0.009,
+            "p5_detail": 4.394,
+            "material_w1": 11.472,
+            "material_w1_donor": 11.185,
+            "alignment": 0.65,
+            "curvature": 0.2191,
+            "coherence_defect": 0.85,
+            "coherence_donor": 0.829
+          },
+          "path": null
+        },
+        "dreamshaper-lightning@0.65": {
+          "score": 18.91,
+          "metrics": {
+            "detail_defect": 19.594,
+            "detail_donor": 15.175,
+            "flat_frac_defect": 0.0,
+            "p5_detail": 8.32,
+            "material_w1": 8.556,
+            "material_w1_donor": 8.147,
+            "alignment": 0.9,
+            "curvature": 0.2214,
+            "coherence_defect": 0.848,
+            "coherence_donor": 0.825
+          },
+          "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\30_前髪_dreamshaper-lightning_065.png",
+          "timing": {
+            "model": "dreamshaper-lightning",
+            "seconds": 30.3,
+            "steps": 6,
+            "cfg": 2.0,
+            "denoise": 0.65,
+            "resolution": [
+              720,
+              1024
+            ],
+            "ckpt": "dreamshaper-xl-lightning.safetensors"
+          }
+        }
+      },
+      "suggested": "dreamshaper-lightning@0.65",
+      "sheet": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\compare_30_前髪.png"
+    }
+  },
+  "when": "2026-12-20T06:12:53",
+  "selected": {
+    "後頭部": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\0_後頭部_dreamshaper-lightning_065.png",
+    "後髪右束": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\1_後髪右束_dreamshaper-lightning_065.png",
+    "後髪左束": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\2_後髪左束_dreamshaper-lightning_065.png",
+    "前髪": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\30_前髪_dreamshaper-lightning_065.png"
+  },
+  "applied": {
+    "schema": "knight_hair_polish/2",
+    "id": "knight_operator_v6",
+    "engine": "hair-polish-v2-flow-lic-full",
+    "when": "2026-12-20T06:14:39",
+    "requested_mode": "partial",
+    "compare": false,
+    "model": "illustrious-xl",
+    "reference": {
+      "detail": 10.43,
+      "coherence": 0.979,
+      "tensor_scale": 3,
+      "strand_width": 2.0,
+      "lic_length": 57,
+      "highlight_l": 93.0,
+      "lab_median": [
+        28.0,
+        129.0,
+        126.0
+      ],
+      "samples": 36694,
+      "components": 4,
+      "l_range": [
+        0.0,
+        228.8
+      ]
+    },
+    "reports": {},
+    "variants": {},
+    "quality": {
+      "後頭部": {
+        "before": {
+          "detail_defect": 13.946,
+          "detail_donor": 13.806,
+          "flat_frac_defect": 0.003,
+          "p5_detail": 6.21,
+          "material_w1": 2.914,
+          "material_w1_donor": 2.856,
+          "alignment": 0.075,
+          "curvature": 0.1312,
+          "coherence_defect": 0.893,
+          "coherence_donor": 0.905
+        },
+        "after": {
+          "detail_defect": 13.784,
+          "detail_donor": 13.524,
+          "flat_frac_defect": 0.008,
+          "p5_detail": 3.704,
+          "material_w1": 1.431,
+          "material_w1_donor": 3.136,
+          "alignment": 0.074,
+          "curvature": 0.2091,
+          "coherence_defect": 0.849,
+          "coherence_donor": 0.853
+        }
+      },
+      "後髪右束": {
+        "before": {
+          "detail_defect": 10.02,
+          "detail_donor": 10.156,
+          "flat_frac_defect": 0.0,
+          "p5_detail": 4.123,
+          "material_w1": 2.332,
+          "material_w1_donor": 2.307,
+          "alignment": 0.148,
+          "curvature": 0.1417,
+          "coherence_defect": 0.901,
+          "coherence_donor": 0.906
+        },
+        "after": {
+          "detail_defect": 12.178,
+          "detail_donor": 11.68,
+          "flat_frac_defect": 0.0,
+          "p5_detail": 3.889,
+          "material_w1": 1.55,
+          "material_w1_donor": 3.26,
+          "alignment": 0.129,
+          "curvature": 0.1569,
+          "coherence_defect": 0.894,
+          "coherence_donor": 0.895
+        }
+      },
+      "後髪左束": {
+        "before": {
+          "detail_defect": 13.152,
+          "detail_donor": 12.756,
+          "flat_frac_defect": 0.0,
+          "p5_detail": 5.395,
+          "material_w1": 3.137,
+          "material_w1_donor": 3.582,
+          "alignment": 0.148,
+          "curvature": 0.1141,
+          "coherence_defect": 0.923,
+          "coherence_donor": 0.926
+        },
+        "after": {
+          "detail_defect": 12.849,
+          "detail_donor": 12.254,
+          "flat_frac_defect": 0.003,
+          "p5_detail": 3.123,
+          "material_w1": 1.568,
+          "material_w1_donor": 3.182,
+          "alignment": 0.142,
+          "curvature": 0.1747,
+          "coherence_defect": 0.881,
+          "coherence_donor": 0.883
+        }
+      },
+      "前髪": {
+        "before": {
+          "detail_defect": 9.748,
+          "detail_donor": 12.842,
+          "flat_frac_defect": 0.048,
+          "p5_detail": 1.222,
+          "material_w1": 6.891,
+          "material_w1_donor": 7.189,
+          "alignment": 0.284,
+          "curvature": 0.3083,
+          "coherence_defect": 0.812,
+          "coherence_donor": 0.826
+        },
+        "after": {
+          "detail_defect": 11.125,
+          "detail_donor": 15.228,
+          "flat_frac_defect": 0.048,
+          "p5_detail": 1.222,
+          "material_w1": 5.777,
+          "material_w1_donor": 6.341,
+          "alignment": 0.292,
+          "curvature": 0.3073,
+          "coherence_defect": 0.812,
+          "coherence_donor": 0.825
+        }
+      }
+    },
+    "reused_staged": true,
+    "consistency": {
+      "components": [
+        "前髪",
+        "後頭部",
+        "後髪右束",
+        "後髪左束"
+      ],
+      "pairwise_w1": {
+        "前髪|後頭部": 4.346,
+        "前髪|後髪右束": 4.227,
+        "前髪|後髪左束": 4.209,
+        "後頭部|後髪右束": 0.119,
+        "後頭部|後髪左束": 0.137,
+        "後髪右束|後髪左束": 0.018
+      },
+      "detail_ratio_spread": 0.318,
+      "detail_ratio_mean": 0.96
+    },
+    "face_identity": {
+      "available": true,
+      "mean_diff": 0.002,
+      "p99_diff": 0.02,
+      "changed_gt5_frac": 0.0,
+      "pixels": 13207
+    },
+    "hair_improved": false,
+    "before_bundle": {
+      "iou": 0.9882,
+      "regions": {
+        "face": {
+          "coverage": 0.9962,
+          "mae": 7.21
+        },
+        "torso": {
+          "coverage": 0.9909,
+          "mae": 1.9
+        },
+        "legs": {
+          "coverage": 0.999,
+          "mae": 1.35
+        }
+      }
+    },
+    "after_bundle": {
+      "iou": 0.9882,
+      "regions": {
+        "face": {
+          "coverage": 0.9962,
+          "mae": 8.43
+        },
+        "torso": {
+          "coverage": 0.9909,
+          "mae": 2.09
+        },
+        "legs": {
+          "coverage": 0.999,
+          "mae": 1.35
+        }
+      }
+    },
+    "patched": [],
+    "kept": false,
+    "applied": false,
+    "staged_k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_gen_compare\\20261220_061253\\knight_operator_v6.generative.k2d",
+    "report": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\hair_polish\\hair_polish_knight_operator_v6_20261220_061439.json"
+  }
+}

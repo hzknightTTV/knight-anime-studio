@@ -1,0 +1,368 @@
+{
+  "schema": "knight_polish_bench/1",
+  "id": "knight_operator_v6",
+  "component": "後髪右束",
+  "index": 1,
+  "when": "2026-12-20T05:21:50",
+  "max_side": 1440,
+  "seed": 42,
+  "lease": {
+    "acquired": true,
+    "machine": "local-amd",
+    "owner": "anime-studio:polish-bench",
+    "pid": 24860,
+    "started": 1797769310.7814376,
+    "ttlSeconds": 7200
+  },
+  "runs": {
+    "partial-proc": {
+      "seconds": 0.7,
+      "mode": "partial",
+      "diffusion": null,
+      "sr": null,
+      "after": {
+        "detail_defect": 14.393,
+        "detail_donor": 9.246,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 5.272,
+        "material_w1": 35.604,
+        "material_w1_donor": 33.961,
+        "alignment": 1.28,
+        "curvature": 0.2131,
+        "coherence_defect": 0.876,
+        "coherence_donor": 0.907
+      },
+      "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\partial-proc.png",
+      "common": {
+        "detail_defect": 8.091,
+        "detail_donor": 9.246,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 4.173,
+        "material_w1": 3.183,
+        "material_w1_donor": 3.701,
+        "alignment": 0.209,
+        "curvature": 0.1352,
+        "coherence_defect": 0.905,
+        "coherence_donor": 0.907
+      }
+    },
+    "full-proc": {
+      "seconds": 1.0,
+      "mode": "full-procedural",
+      "diffusion": null,
+      "sr": null,
+      "after": {
+        "detail_defect": 8.196,
+        "detail_donor": 9.143,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 4.432,
+        "material_w1": 5.661,
+        "material_w1_donor": 7.155,
+        "alignment": 0.147,
+        "curvature": 0.1187,
+        "coherence_defect": 0.915,
+        "coherence_donor": 0.915
+      },
+      "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\full-proc.png",
+      "common": {
+        "detail_defect": 8.196,
+        "detail_donor": 9.143,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 4.432,
+        "material_w1": 5.661,
+        "material_w1_donor": 7.155,
+        "alignment": 0.147,
+        "curvature": 0.1187,
+        "coherence_defect": 0.915,
+        "coherence_donor": 0.915
+      }
+    },
+    "full-gen-illu": {
+      "seconds": 55.8,
+      "mode": "full-diffusion",
+      "diffusion": {
+        "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\1_full-gen-illu_diffused.png",
+        "kept": true,
+        "model": "illustrious-xl",
+        "seconds": 54.5,
+        "steps": 24,
+        "cfg": 6.0,
+        "denoise": 0.55,
+        "resolution": [
+          768,
+          1440
+        ],
+        "ckpt": "Illustrious-XL-v2.0.safetensors"
+      },
+      "sr": null,
+      "after": {
+        "detail_defect": 7.813,
+        "detail_donor": 9.014,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 3.679,
+        "material_w1": 2.432,
+        "material_w1_donor": 4.134,
+        "alignment": 0.164,
+        "curvature": 0.161,
+        "coherence_defect": 0.894,
+        "coherence_donor": 0.896
+      },
+      "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\full-gen-illu.png",
+      "common": {
+        "detail_defect": 7.813,
+        "detail_donor": 9.014,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 3.679,
+        "material_w1": 2.432,
+        "material_w1_donor": 4.134,
+        "alignment": 0.164,
+        "curvature": 0.161,
+        "coherence_defect": 0.894,
+        "coherence_donor": 0.896
+      }
+    },
+    "full-ds": {
+      "seconds": 33.5,
+      "mode": "full-hybrid",
+      "diffusion": {
+        "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\1_full-ds_diffused.png",
+        "kept": true,
+        "model": "dreamshaper-lightning",
+        "seconds": 32.2,
+        "steps": 6,
+        "cfg": 2.0,
+        "denoise": 0.5,
+        "resolution": [
+          768,
+          1440
+        ],
+        "ckpt": "dreamshaper-xl-lightning.safetensors"
+      },
+      "sr": null,
+      "after": {
+        "detail_defect": 8.776,
+        "detail_donor": 9.978,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 4.099,
+        "material_w1": 2.422,
+        "material_w1_donor": 4.13,
+        "alignment": 0.177,
+        "curvature": 0.1578,
+        "coherence_defect": 0.891,
+        "coherence_donor": 0.895
+      },
+      "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\full-ds.png",
+      "common": {
+        "detail_defect": 8.776,
+        "detail_donor": 9.978,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 4.099,
+        "material_w1": 2.422,
+        "material_w1_donor": 4.13,
+        "alignment": 0.177,
+        "curvature": 0.1578,
+        "coherence_defect": 0.891,
+        "coherence_donor": 0.895
+      }
+    },
+    "full-proc+sr": {
+      "seconds": 4.7,
+      "mode": "full-procedural",
+      "diffusion": null,
+      "sr": {
+        "model": "RealESRGAN_x4plus_anime_6B.pth",
+        "available_models": [
+          "RealESRGAN_x4plus.pth",
+          "RealESRGAN_x4plus_anime_6B.pth"
+        ],
+        "scale": 2,
+        "keep_size": true,
+        "input_size": [
+          354,
+          666
+        ],
+        "output_size": [
+          354,
+          666
+        ],
+        "seconds": 3.52,
+        "detail_before": 11.129,
+        "detail_after": 17.625,
+        "detail_gain": 1.584,
+        "alpha_iou": 1.0,
+        "genuine": true
+      },
+      "after": {
+        "detail_defect": 14.114,
+        "detail_donor": 15.516,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 6.716,
+        "material_w1": 4.391,
+        "material_w1_donor": 5.954,
+        "alignment": 0.13,
+        "curvature": 0.107,
+        "coherence_defect": 0.916,
+        "coherence_donor": 0.917
+      },
+      "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\full-proc_sr.png",
+      "common": {
+        "detail_defect": 14.114,
+        "detail_donor": 15.516,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 6.716,
+        "material_w1": 4.391,
+        "material_w1_donor": 5.954,
+        "alignment": 0.13,
+        "curvature": 0.107,
+        "coherence_defect": 0.916,
+        "coherence_donor": 0.917
+      }
+    },
+    "full-proc+sr+ds": {
+      "seconds": 27.0,
+      "mode": "full-hybrid",
+      "diffusion": {
+        "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\1_full-proc+sr+ds_diffused.png",
+        "kept": false,
+        "rejected": "worse than procedural",
+        "model": "dreamshaper-lightning",
+        "seconds": 24.1,
+        "steps": 6,
+        "cfg": 2.0,
+        "denoise": 0.5,
+        "resolution": [
+          768,
+          1440
+        ],
+        "ckpt": "dreamshaper-xl-lightning.safetensors"
+      },
+      "sr": {
+        "model": "RealESRGAN_x4plus_anime_6B.pth",
+        "available_models": [
+          "RealESRGAN_x4plus.pth",
+          "RealESRGAN_x4plus_anime_6B.pth"
+        ],
+        "scale": 2,
+        "keep_size": true,
+        "input_size": [
+          354,
+          666
+        ],
+        "output_size": [
+          354,
+          666
+        ],
+        "seconds": 1.42,
+        "detail_before": 11.129,
+        "detail_after": 17.625,
+        "detail_gain": 1.584,
+        "alpha_iou": 1.0,
+        "genuine": true
+      },
+      "after": {
+        "detail_defect": 14.114,
+        "detail_donor": 15.516,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 6.716,
+        "material_w1": 4.391,
+        "material_w1_donor": 5.954,
+        "alignment": 0.13,
+        "curvature": 0.107,
+        "coherence_defect": 0.916,
+        "coherence_donor": 0.917
+      },
+      "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\full-proc_sr_ds.png",
+      "common": {
+        "detail_defect": 14.114,
+        "detail_donor": 15.516,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 6.716,
+        "material_w1": 4.391,
+        "material_w1_donor": 5.954,
+        "alignment": 0.13,
+        "curvature": 0.107,
+        "coherence_defect": 0.916,
+        "coherence_donor": 0.917
+      }
+    },
+    "full-ds+sr": {
+      "seconds": 19.2,
+      "mode": "full-hybrid",
+      "diffusion": {
+        "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\1_full-ds+sr_diffused.png",
+        "kept": true,
+        "model": "dreamshaper-lightning",
+        "seconds": 14.2,
+        "steps": 6,
+        "cfg": 2.0,
+        "denoise": 0.5,
+        "resolution": [
+          768,
+          1440
+        ],
+        "ckpt": "dreamshaper-xl-lightning.safetensors"
+      },
+      "sr": {
+        "model": "RealESRGAN_x4plus_anime_6B.pth",
+        "available_models": [
+          "RealESRGAN_x4plus.pth",
+          "RealESRGAN_x4plus_anime_6B.pth"
+        ],
+        "scale": 2,
+        "keep_size": true,
+        "input_size": [
+          354,
+          666
+        ],
+        "output_size": [
+          354,
+          666
+        ],
+        "seconds": 2.66,
+        "detail_before": 12.058,
+        "detail_after": 18.06,
+        "detail_gain": 1.498,
+        "alpha_iou": 1.0,
+        "genuine": true
+      },
+      "after": {
+        "detail_defect": 8.792,
+        "detail_donor": 9.993,
+        "flat_frac_defect": 0.0,
+        "p5_detail": 4.111,
+        "material_w1": 2.424,
+        "material_w1_donor": 4.131,
+        "alignment": 0.177,
+        "curvature": 0.1565,
+        "coherence_defect": 0.891,
+        "coherence_donor": 0.896
+      },
+      "path": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\full-ds_sr.png",
+      "common": {
+        "detail_defect": 14.559,
+        "detail_donor": 16.41,
+        "flat_frac_defect": 0.001,
+        "p5_detail": 5.42,
+        "material_w1": 5.575,
+        "material_w1_donor": 7.015,
+        "alignment": 0.138,
+        "curvature": 0.1401,
+        "coherence_defect": 0.894,
+        "coherence_donor": 0.895
+      }
+    }
+  },
+  "original_common": {
+    "detail_defect": 8.69,
+    "detail_donor": 10.156,
+    "flat_frac_defect": 0.0,
+    "p5_detail": 4.099,
+    "material_w1": 2.215,
+    "material_w1_donor": 3.045,
+    "alignment": 0.181,
+    "curvature": 0.1384,
+    "coherence_defect": 0.904,
+    "coherence_donor": 0.906
+  },
+  "contact_sheet": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v6\\polish_bench\\20261220_052150\\contact_sheet.png"
+}
