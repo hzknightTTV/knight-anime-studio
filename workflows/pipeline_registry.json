@@ -1576,6 +1576,26 @@
       },
       "status": "verified",
       "source": "scripts/claymore_face_eye_rebuild.py"
+    },
+    {
+      "id": "face.source_extract",
+      "component": "face",
+      "params": {
+        "script": "scripts/claymore_face_extract.py",
+        "command": "python scripts/claymore_face_extract.py --apply",
+        "test": "scripts/claymore_face_qa_test.py"
+      },
+      "measured": {
+        "claymore_sha": "65f085d2b9",
+        "face_base_white_hair_frac": 0.0,
+        "face_base_baked_dark_frac": 0.0,
+        "eye_corr_vs_source": 0.8696,
+        "face_mae": 12.35,
+        "audit_defects": 0,
+        "render_qa_pass": true
+      },
+      "status": "verified",
+      "source": "scripts/claymore_face_extract.py"
     }
   ],
   "character_sequences": {
