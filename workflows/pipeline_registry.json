@@ -1621,6 +1621,47 @@
       },
       "status": "verified",
       "source": "scripts/facial_landmarks.py"
+    },
+    {
+      "id": "hair.mask_refine",
+      "component": "hair",
+      "params": {
+        "script": "scripts/hair_mask_refine.py",
+        "command": "python scripts/hair_mask_refine.py --id <cid> --apply",
+        "ops": [
+          "isolated speck pruning",
+          "boundary-band AA smoothing",
+          "warm skin-bleed edge decontamination"
+        ]
+      },
+      "measured": {
+        "claymore_decon_px": 616,
+        "claymore_face_mae": "12.35 -> 12.32",
+        "audit_defects": 0
+      },
+      "status": "verified",
+      "source": "scripts/hair_mask_refine.py"
+    },
+    {
+      "id": "body.lowerwear_clip_restore",
+      "component": "body",
+      "params": {
+        "script": "scripts/fix_lowerwear_clip.py",
+        "command": "python scripts/fix_lowerwear_clip.py --id <cid> --apply",
+        "ops": [
+          "detect lateral/vertical lowerwear clipping vs rgba.png",
+          "expand bbox",
+          "restore missing outer thigh/hip/armor pixels at 2x registration"
+        ]
+      },
+      "measured": {
+        "knight_operator_v4_restored_px": 7860,
+        "knight_operator_v4_box": "(832,868,306,1148) -> (768,868,434,1143)",
+        "sheet_iou": 0.9778,
+        "audit_defects": 0
+      },
+      "status": "verified",
+      "source": "scripts/fix_lowerwear_clip.py"
     }
   ],
   "character_sequences": {

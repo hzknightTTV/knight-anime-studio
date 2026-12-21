@@ -33,7 +33,7 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\knight_operator.k2d",
-    "sha256": "b2d7f016e5",
+    "sha256": "153d08907d",
     "when": "2026-12-19 11:17:58",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator\\forge_work\\knight_operator.psd",
     "strict_verify": false
@@ -387,6 +387,16 @@
     {
       "stage": "register",
       "when": "2026-12-21 05:42:00"
+    },
+    {
+      "stage": "hair_mask_refine",
+      "when": "20261221_075527",
+      "sha256": "153d08907d",
+      "stats": {
+        "specks_removed_px": 0,
+        "edge_aa_px": 11786,
+        "decontaminated_px": 532
+      }
     }
   ],
   "naming": {

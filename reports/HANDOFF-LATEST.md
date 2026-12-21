@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 07:49:14
+Generated: 2026-12-21 07:56:45
 
 ## Repository
 
-- Branch: `main` at **`84f6127`**
+- Branch: `main` at **`cded13a`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,15 +24,15 @@ Generated: 2026-12-21 07:49:14
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab 84f6127 [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab cded13a [main]`
 
 Recent commits:
 
+- `cded13a Claymore & Pipeline: sync WebGPU model.curves (fix 315px brow + 11px eyeL drift), add generalized facial_landmarks.py (29a9651e49)`
 - `84f6127 Claymore: fix eye IPD (82->75px matching source ~74px), eliminate upper iris ring leak (0df38c53eb)`
 - `89b38e5 Claymore: extract real nose layer (chest armor baked onto torso), strict anatomical QA, compact nav CSS (296196683e)`
 - `2e43f6c Claymore: extract real source eyes/brows/lashes (65f085d2b9), pure skin face_base, visual regression QA test`
 - `cb071ad Claymore: refine eye contrast, crisp pupils, brow weight & forehead shadow (90e0a05026)`
-- `ec96f14 Claymore: clean pure face_base, real animated brows (armor baked onto torso), source-matched relaxed eyes (036bda87fd)`
 
 ## Services
 
@@ -51,13 +51,13 @@ Recent commits:
 
 | Character | Workspace fresh | Current bundle | Sheets bundle |
 |---|---|---|---|
-| claymore | yes | `29a9651e49` | `29a9651e49` |
-| knight_operator | yes | `b2d7f016e5` | `b2d7f016e5` |
-| knight_operator_v3 | yes | `5cd8429896` | `5cd8429896` |
-| knight_operator_v4 | yes | `52bbb337b0` | `52bbb337b0` |
-| knight_operator_v5 | yes | `45112d9cd1` | `45112d9cd1` |
+| claymore | yes | `d6c3beb123` | `d6c3beb123` |
+| knight_operator | yes | `153d08907d` | `153d08907d` |
+| knight_operator_v3 | yes | `34f36860b0` | `34f36860b0` |
+| knight_operator_v4 | yes | `c56a4288a8` | `c56a4288a8` |
+| knight_operator_v5 | yes | `24b0c680e9` | `24b0c680e9` |
 | knight_operator_v5legacy | no active bundle | - | - |
-| knight_operator_v6 | yes | `40289cdbf6` | `40289cdbf6` |
+| knight_operator_v6 | yes | `a2b896102b` | `a2b896102b` |
 | oc_celeste | yes | `364eccf292` | `364eccf292` |
 | second_char | no active bundle | - | - |
 
