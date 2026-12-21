@@ -97,9 +97,9 @@ def _clean_face_base(cur_fb: np.ndarray, src_2k: np.ndarray, fb_box: dict) -> np
     # Reconstruct clean porcelain-rose skin gradient across the ENTIRE upper region
     # (forehead, temples, brows, and eye sockets: y_local = 0..118)
     # Sampled directly from Claymore's own source face:
-    forehead_rgb = np.array([220.0, 204.0, 206.0], np.float32)   # center upper forehead
-    bridge_rgb = np.array([212.0, 189.0, 193.0], np.float32)     # nose bridge / brow center
-    temple_rgb = np.array([197.0, 179.0, 182.0], np.float32)     # subtle cool outer shading
+    forehead_rgb = np.array([196.0, 176.0, 180.0], np.float32)   # subtle hair-part shadow tone
+    bridge_rgb = np.array([208.0, 185.0, 190.0], np.float32)     # nose bridge / brow center
+    temple_rgb = np.array([190.0, 172.0, 176.0], np.float32)     # subtle cool outer shading
     cheek_rgb = np.array([199.0, 172.0, 174.0], np.float32)      # warm rose-mauve cheek tone
 
     # Base vertical + radial 3D porcelain shading
@@ -147,17 +147,17 @@ def _paint_brow(w: int, h: int, side: str, ss: int = 4) -> np.ndarray:
     t = (1.0 - u) if side == "R" else u  # 0=inner, 1=outer
     # Slight poised downward angle inward (t=0 lower, gently rises toward outer tail t=0.80)
     y_mid = H * (0.74 - 0.36 * np.clip(t, 0, 0.80) + 0.16 * np.clip((t - 0.80) / 0.20, 0, 1))
-    thick = H * (0.21 * (1.0 - 0.56 * (t ** 1.30)))
+    thick = H * (0.28 * (1.0 - 0.52 * (t ** 1.30)))
     end_fade = np.clip(np.minimum(t / 0.09, (1.0 - t) / 0.16), 0.0, 1.0)
     d = np.abs(yy - y_mid) / np.maximum(1.0, thick)
-    alpha = np.clip((1.0 - d) / 0.38, 0.0, 1.0) * end_fade
+    alpha = np.clip((1.0 - d) / 0.36, 0.0, 1.0) * end_fade
 
-    col_in = np.array([62.0, 48.0, 52.0], np.float32)
-    col_out = np.array([98.0, 82.0, 88.0], np.float32)
-    col = col_in[None, None, :] * (1.0 - t[..., None] * 0.55) + col_out[None, None, :] * (t[..., None] * 0.55)
+    col_in = np.array([42.0, 30.0, 34.0], np.float32)
+    col_out = np.array([78.0, 62.0, 68.0], np.float32)
+    col = col_in[None, None, :] * (1.0 - t[..., None] * 0.50) + col_out[None, None, :] * (t[..., None] * 0.50)
     out = np.zeros((H, W, 4), np.float32)
     out[..., :3] = col
-    out[..., 3] = alpha * 238.0
+    out[..., 3] = alpha * 246.0
     return _down_rgba(out, w, h)
 
 
@@ -202,9 +202,9 @@ def _paint_iris(w: int, h: int, ss: int = 4) -> np.ndarray:
 
     alpha = np.clip((1.0 - r) / 0.08, 0.0, 1.0)
     v = np.clip((dy + 1.0) * 0.5, 0.0, 1.0)
-    top_col = np.array([92.0, 76.0, 90.0], np.float32)      # richer smoky plum upper shadow
-    mid_col = np.array([204.0, 194.0, 208.0], np.float32)   # luminous silver-lavender
-    bot_col = np.array([248.0, 242.0, 250.0], np.float32)   # ethereal bright pearl inner glow
+    top_col = np.array([46.0, 36.0, 52.0], np.float32)      # deep smoky plum-slate upper shadow
+    mid_col = np.array([136.0, 122.0, 150.0], np.float32)   # unmistakable silver-lavender iris
+    bot_col = np.array([222.0, 214.0, 232.0], np.float32)   # luminous pearl inner glow
     col = np.where(
         v[..., None] < 0.46,
         top_col + (mid_col - top_col) * (v[..., None] / 0.46),
@@ -220,9 +220,9 @@ def _paint_iris(w: int, h: int, ss: int = 4) -> np.ndarray:
     fib_m = np.clip((r - 0.22) / 0.22, 0.0, 1.0) * np.clip((0.92 - r) / 0.14, 0.0, 1.0)
     col += (fib * fib_m * 10.0)[..., None]
 
-    # Soft smoky-plum limbal ring (NOT a heavy harsh black circle!)
-    ring = np.exp(-0.5 * ((r - 0.90) / 0.11) ** 2) * 0.62
-    ring_col = np.array([92.0, 76.0, 88.0], np.float32)
+    # Crisp smoky-plum limbal ring for clear readability at stage distance
+    ring = np.exp(-0.5 * ((r - 0.89) / 0.12) ** 2) * 0.86
+    ring_col = np.array([38.0, 28.0, 42.0], np.float32)
     col = col * (1.0 - ring[..., None]) + ring_col[None, None, :] * ring[..., None]
 
     out = np.zeros((H, W, 4), np.float32)
@@ -232,13 +232,13 @@ def _paint_iris(w: int, h: int, ss: int = 4) -> np.ndarray:
 
 
 def _paint_pupil(w: int, h: int, ss: int = 4) -> np.ndarray:
-    """Soft ethereal pale-plum pupil core preserving Claymore's luminous gaze."""
+    """Crisp readable dark plum-charcoal pupil core so gaze tracking reads clearly."""
     W, H = w * ss, h * ss
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    r = np.sqrt(((xx - W * 0.50) / (W * 0.16)) ** 2 + ((yy - H * 0.49) / (H * 0.18)) ** 2)
-    alpha = np.clip((1.0 - r) / 0.38, 0.0, 1.0) * 0.58
+    r = np.sqrt(((xx - W * 0.50) / (W * 0.22)) ** 2 + ((yy - H * 0.49) / (H * 0.24)) ** 2)
+    alpha = np.clip((1.0 - r) / 0.30, 0.0, 1.0) * 0.92
     out = np.zeros((H, W, 4), np.float32)
-    out[..., :3] = np.array([102.0, 86.0, 100.0], np.float32)
+    out[..., :3] = np.array([32.0, 22.0, 34.0], np.float32)
     out[..., 3] = alpha * 255.0
     return _down_rgba(out, w, h)
 
@@ -416,8 +416,8 @@ def main() -> int:
     # 4. Rebuild ALL eye layers at 4x supersampling: narrower, sleeker, relaxed,
     #    velvety dark-plum upper lashes, luminous pale silver-lavender irises!
     eye_specs = {
-        "R": {"ex": 960, "ey": 174, "ew": 40, "eh": 13, "ix": 970, "iy": 171, "iw": 20, "ih": 18},
-        "L": {"ex": 1044, "ey": 173, "ew": 40, "eh": 13, "ix": 1054, "iy": 170, "iw": 20, "ih": 18},
+        "R": {"ex": 959, "ey": 173, "ew": 42, "eh": 16, "ix": 970, "iy": 171, "iw": 21, "ih": 20},
+        "L": {"ex": 1043, "ey": 172, "ew": 42, "eh": 16, "ix": 1054, "iy": 170, "iw": 21, "ih": 20},
     }
     for side, sp in eye_specs.items():
         ex, ey, ew, eh = sp["ex"], sp["ey"], sp["ew"], sp["eh"]

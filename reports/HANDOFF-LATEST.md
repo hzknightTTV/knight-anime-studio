@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 07:02:11
+Generated: 2026-12-21 07:04:51
 
 ## Repository
 
-- Branch: `main` at **`67c0c06`**
+- Branch: `main` at **`ec96f14`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,15 +24,15 @@ Generated: 2026-12-21 07:02:11
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab 67c0c06 [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab ec96f14 [main]`
 
 Recent commits:
 
+- `ec96f14 Claymore: clean pure face_base, real animated brows (armor baked onto torso), source-matched relaxed eyes (036bda87fd)`
 - `67c0c06 Workspace: inline Celeste reference in Facial/Hair tabs, open-eye rest renders, fix Compare A default`
 - `0b3cbb0 Expressions: Celeste-parity guides for all 7 chars, K2DController API, English stage patch & registry recipes`
 - `b2f487d Claymore: restore DS0.65 pure hair (714f196247), workspace parity & naming fixes, English stage default`
 - `d7f8498 Docs & handoff: permanent main-branch merge, worktree reconciliation, and GitHub sync policy`
-- `cad1f1d Claymore pure hair & Celeste facial rebuild, V5 hair across operators, parity matrix review app`
 
 ## Services
 
@@ -51,7 +51,7 @@ Recent commits:
 
 | Character | Workspace fresh | Current bundle | Sheets bundle |
 |---|---|---|---|
-| claymore | yes | `036bda87fd` | `036bda87fd` |
+| claymore | yes | `90e0a05026` | `90e0a05026` |
 | knight_operator | yes | `b2d7f016e5` | `b2d7f016e5` |
 | knight_operator_v3 | yes | `5cd8429896` | `5cd8429896` |
 | knight_operator_v4 | yes | `52bbb337b0` | `52bbb337b0` |
