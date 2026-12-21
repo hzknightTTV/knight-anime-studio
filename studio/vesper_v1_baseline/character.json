@@ -1,0 +1,37 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "vesper_v1_baseline",
+  "title": "Vesper (V1 Baseline)",
+  "preset": "Legacy V1 \u2014 Original December 18",
+  "created": "2026-12-21",
+  "art": {
+    "file": "outputs\\studio\\vesper_v1_baseline\\art.png",
+    "original_input": "inputs\\Vesper.png",
+    "original_sha10": "e78ac854b9",
+    "orig_size": [
+      768,
+      1376
+    ]
+  },
+  "prep": {
+    "file": "outputs\\studio\\vesper_v1_baseline\\rgba.png",
+    "method": "original_valid_alpha_pad_square_1024"
+  },
+  "decompose": {},
+  "rig": {
+    "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper_v1_baseline\\vesper_v1_baseline.k2d",
+    "sha256": "928fe7eab8",
+    "when": "2026-12-21 13:53:57",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper_v1_baseline\\forge_work\\vesper_v1_baseline.psd",
+    "strict_verify": false
+  },
+  "stage": {},
+  "history": [
+    {
+      "stage": "legacy_v1_assemble_pack",
+      "when": "2026-12-21 13:53:57",
+      "sha256": "928fe7eab8"
+    }
+  ],
+  "reference_commit": "3061ace"
+}

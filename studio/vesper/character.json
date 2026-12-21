@@ -38,7 +38,7 @@
   },
   "stage": {
     "registered": true,
-    "when": "2026-12-21 11:32:45"
+    "when": "2026-12-21 12:32:12"
   },
   "history": [
     {
@@ -291,6 +291,18 @@
       "when": "2026-12-21 11:47",
       "sha256": "f69ee685af",
       "note": "restored full back hair (pre-cut) after an over-aggressive semantic cut emptied it"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 12:15:05"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 12:27:30"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 12:32:12"
     }
   ]
 }

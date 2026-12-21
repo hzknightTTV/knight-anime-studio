@@ -84,7 +84,7 @@
   },
   "stage": {
     "registered": true,
-    "when": "2026-12-21 11:21:46"
+    "when": "2026-12-21 12:15:02"
   },
   "history": [
     {
@@ -469,6 +469,10 @@
     {
       "stage": "register",
       "when": "2026-12-21 11:21:46"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 12:15:02"
     }
   ],
   "naming": {

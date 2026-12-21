@@ -1,0 +1,37 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "lilith_v1_baseline",
+  "title": "Lilith (V1 Baseline)",
+  "preset": "Legacy V1 \u2014 Original December 18",
+  "created": "2026-12-21",
+  "art": {
+    "file": "outputs\\studio\\lilith_v1_baseline\\art.png",
+    "original_input": "inputs\\Lillith",
+    "original_sha10": "72ebf24888",
+    "orig_size": [
+      768,
+      1376
+    ]
+  },
+  "prep": {
+    "file": "outputs\\studio\\lilith_v1_baseline\\rgba.png",
+    "method": "original_valid_alpha_pad_square_1024"
+  },
+  "decompose": {},
+  "rig": {
+    "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\lilith_v1_baseline\\lilith_v1_baseline.k2d",
+    "sha256": "c6ed01fa89",
+    "when": "2026-12-21 13:53:50",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\lilith_v1_baseline\\forge_work\\lilith_v1_baseline.psd",
+    "strict_verify": false
+  },
+  "stage": {},
+  "history": [
+    {
+      "stage": "legacy_v1_assemble_pack",
+      "when": "2026-12-21 13:53:50",
+      "sha256": "c6ed01fa89"
+    }
+  ],
+  "reference_commit": "3061ace"
+}

@@ -35,7 +35,10 @@
     "strict_verify": false,
     "cache": "miss"
   },
-  "stage": {},
+  "stage": {
+    "registered": true,
+    "when": "2026-12-21 12:32:14"
+  },
   "displayVersion": "V1",
   "internalId": "lilith",
   "naming": {
@@ -213,6 +216,18 @@
           "skin_frac_after": 0.0024
         }
       ]
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 12:15:04"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 12:27:31"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 12:32:14"
     }
   ]
 }
