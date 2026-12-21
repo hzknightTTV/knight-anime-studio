@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 08:53:02
+Generated: 2026-12-21 08:57:59
 
 ## Repository
 
-- Branch: `main` at **`d3e40f1`**
+- Branch: `main` at **`66de6f5`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,15 +24,15 @@ Generated: 2026-12-21 08:53:02
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab d3e40f1 [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab 66de6f5 [main]`
 
 Recent commits:
 
+- `66de6f5 Rename character display names: Seraphine, Morrigan, Eve, Lilith`
+- `819a5db Add Lilith end-to-end character (1024x1024 square-padded fix, sil_iou=0.9849, 551a9c3c1a)`
 - `d3e40f1 Crisp-edge standard (V1 parity): dehalo+AA on V3 (cb366a966a), sync all 7 previews & handoff`
 - `2c7d249 Inner-thigh gap & contamination audit: remove baked hair wedge on V3 (e1f259b9e1)`
 - `55de47f Contour masking: Livewire/Viterbi edge-guided refiner + V3 thigh curves (629e18d2ea)`
-- `067d210 Masking & V3 thighs: CC-safe lowerwear repair (0 comb, 0 stray), add semantic_alpha_audit.py (05126fd216)`
-- `a714b81 V3 thighs: solidify 36,502 semi-transparent armor holes in 下装 (79bb8195a2)`
 
 ## Services
 
@@ -58,7 +58,7 @@ Recent commits:
 | knight_operator_v5 | yes | `24b0c680e9` | `24b0c680e9` |
 | knight_operator_v5legacy | no active bundle | - | - |
 | knight_operator_v6 | yes | `a2b896102b` | `a2b896102b` |
-| lilith | yes | `279316c86d` | `279316c86d` |
+| lilith | yes | `f6840e7453` | `f6840e7453` |
 | oc_celeste | yes | `364eccf292` | `364eccf292` |
 | second_char | no active bundle | - | - |
 
