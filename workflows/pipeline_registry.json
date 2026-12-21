@@ -1,6 +1,6 @@
 {
   "schema": "knight_pipeline_registry/1",
-  "version": "2026-12-20.6",
+  "version": "2026-12-20.7",
   "title": "KNIGHT Anime Studio character production pipeline",
   "updated": "2026-12-20",
   "maintainer": "KNIGHT Anime Studio (opencode)",
@@ -798,6 +798,36 @@
       "evidence": "Celeste vs V6: 48 vs 31 layers, 18 matched semantic categories; live A/B sync verified in both iframes",
       "chars_run": [
         "oc_celeste",
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "publish.handoff_report",
+      "phase": "publish",
+      "title": "Development handoff snapshot",
+      "script": "scripts/handoff_report.py",
+      "execution": "manual",
+      "trigger": "end of session, after merging and regression",
+      "inputs": [
+        "git state",
+        "service ports",
+        "ALONSO reachability",
+        "workspace freshness",
+        "current plan markdown"
+      ],
+      "outputs": [
+        "reports/HANDOFF-LATEST.md"
+      ],
+      "models": [],
+      "params": {
+        "out": "reports/HANDOFF-LATEST.md",
+        "plan": "reports/CLAYMORE-FIX-PLAN.md"
+      },
+      "decision": "record only measured state: clean/dirty, ahead/behind, ports up/down, ALONSO reachable, per-character sheet freshness",
+      "fallback": "a service or host that cannot be checked is written as not checked, never assumed up",
+      "evidence": "generated at 2026-12-21 with all four services up, ALONSO reachable and six workspaces fresh",
+      "chars_run": [
+        "claymore",
         "knight_operator_v6"
       ]
     },

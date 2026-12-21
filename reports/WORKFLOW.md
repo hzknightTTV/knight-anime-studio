@@ -2,7 +2,7 @@
 
 Generated from `workflows/pipeline_registry.json` by `scripts/workflow_registry.py --render`. Do not edit by hand: edit the registry (or the Workflow tab in the review workspace) and re-render.
 
-Registry version: `2026-12-20.6` - updated 2026-12-20
+Registry version: `2026-12-20.7` - updated 2026-12-20
 
 > Execution fields describe what the code actually runs. A stage marked `documented` exists only as a capability note, never as executed work.
 
@@ -35,8 +35,10 @@ flowchart TB
     s_publish_register["Register in the live stage"]
     s_publish_review_workspace["Review workspace generation + actions"]
     s_publish_character_compare["Universal character/version comparison + refe…"]
+    s_publish_handoff_report["Development handoff snapshot"]
     s_publish_register --> s_publish_review_workspace
     s_publish_review_workspace --> s_publish_character_compare
+    s_publish_character_compare --> s_publish_handoff_report
   end
   subgraph P_enhance[enhance]
     s_enhance_texture_restore["Mask-guided 2048 texture restore from the enh…"]
@@ -71,21 +73,21 @@ flowchart TB
   s_decompose_seethrough --> s_assemble_repair
   s_assemble_hybrid --> s_rig_forge
   s_publish_psd2live --> s_publish_register
-  s_publish_character_compare --> s_enhance_texture_restore
+  s_publish_handoff_report --> s_enhance_texture_restore
   s_enhance_super_resolve --> s_verify_semantic_qa
   classDef c_automatic fill:#1f6f43,color:#fff
   class s_prepare_prep,s_decompose_seethrough,s_assemble_open_mouth,s_rig_forge,s_publish_register c_automatic
   classDef c_conditional fill:#8a5a12,color:#fff
   class s_ingest_multiview,s_assemble_repair,s_assemble_hybrid,s_enhance_texture_restore,s_enhance_mouth_interior,s_enhance_facial_layers,s_enhance_hair_polish,s_enhance_hair_inspect,s_enhance_component_polish,s_verify_naming_registry c_conditional
   classDef c_manual fill:#1d4f77,color:#fff
-  class s_verify_semantic_qa,s_verify_auto_qa,s_verify_visual_regression,s_verify_speech,s_verify_stage,s_publish_review_workspace,s_publish_character_compare c_manual
+  class s_verify_semantic_qa,s_verify_auto_qa,s_verify_visual_regression,s_verify_speech,s_verify_stage,s_publish_review_workspace,s_publish_character_compare,s_publish_handoff_report c_manual
   classDef c_manual_utility fill:#1d4f77,color:#fff
   class s_enhance_super_resolve c_manual_utility
   classDef c_experimental fill:#5b2d6e,color:#fff
   class s_publish_psd2live c_experimental
 ```
 
-Execution mix: **automatic** 5, **conditional** 10, **experimental** 1, **manual** 7, **manual/utility** 1 (24 stages).
+Execution mix: **automatic** 5, **conditional** 10, **experimental** 1, **manual** 8, **manual/utility** 1 (25 stages).
 
 ## Stages
 
@@ -129,6 +131,7 @@ Execution mix: **automatic** 5, **conditional** 10, **experimental** 1, **manual
 | `publish.register` | Register in the live stage | `scripts/studio.py register` | automatic | after every bundle/manifest change | - |
 | `publish.review_workspace` | Review workspace generation + actions | `scripts/production_sheets.py` | manual | after a production step | - |
 | `publish.character_compare` | Universal character/version comparison + reference inspection | `scripts/character_compare.py` | manual | comparing two characters, two versions, or a production character against Celeste | Celeste vs V6: 48 vs 31 layers, 18 matched semantic categories; live A/B sync verified in both iframes |
+| `publish.handoff_report` | Development handoff snapshot | `scripts/handoff_report.py` | manual | end of session, after merging and regression | generated at 2026-12-21 with all four services up, ALONSO reachable and six workspaces fresh |
 
 ### enhance
 
@@ -277,6 +280,12 @@ Execution mix: **automatic** 5, **conditional** 10, **experimental** 1, **manual
 - **Parameters**: `{"matching": "semantic category first, then greedy pairing by aspect, alpha coverage, hidden state, side and mean colour", "viewer": "shared zoom/pan; side, overlay, diff, isolate A/B, checkerboard", "live_ab": "two stage iframes driven by postMessage (mouth, eyes, gaze, brow, yaw/pitch/roll, pause)", "persistence": "selected pair stored in localStorage across panels and pages", "reference": "Celeste is ingested for inspection only; inferred and unavailable fields are labelled"}`
 - **Decision logic**: use Celeste as a quality benchmark for research, not as an artistic template; style differences are recorded, not treated as defects
 - **Fallback**: if a component is unavailable or a category exists on one side only, report it explicitly instead of pairing unrelated layers
+
+#### `publish.handoff_report` - Development handoff snapshot
+
+- **Parameters**: `{"out": "reports/HANDOFF-LATEST.md", "plan": "reports/CLAYMORE-FIX-PLAN.md"}`
+- **Decision logic**: record only measured state: clean/dirty, ahead/behind, ports up/down, ALONSO reachable, per-character sheet freshness
+- **Fallback**: a service or host that cannot be checked is written as not checked, never assumed up
 
 #### `publish.psd2live` - PSD2Live alternative authoring/rig path (evaluated)
 
