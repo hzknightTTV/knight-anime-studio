@@ -1554,6 +1554,28 @@
       },
       "status": "verified",
       "source": "scripts/claymore_hair_restore.py"
+    },
+    {
+      "id": "face.clean_base_and_source_eyes",
+      "component": "face",
+      "params": {
+        "script": "scripts/claymore_face_eye_rebuild.py",
+        "command": "python scripts/claymore_face_eye_rebuild.py --apply",
+        "ops": [
+          "bake mislabeled shoulder armor from brow layers onto torso",
+          "clean isolated face_base into pure hair/brow/eye-free porcelain skin oval",
+          "promote brow layers to real animated eyebrows",
+          "4x supersampled source-matched relaxed eyes, smoky lashes, silver-lavender irises",
+          "regenerate expression_guide, production_sheets, and render_qa"
+        ]
+      },
+      "measured": {
+        "claymore_sha": "036bda87fd",
+        "render_qa_pass": true,
+        "profile_corr": 0.9989
+      },
+      "status": "verified",
+      "source": "scripts/claymore_face_eye_rebuild.py"
     }
   ],
   "character_sequences": {
