@@ -57,6 +57,14 @@ decomposed `full/` + `head/`, `open_mouth*.png`, bundle `.k2d` (+ every
 Never delete `pre_*` bundles or historical versions; rollback is
 non-destructive in the workspace version selector.
 
+## Permanent Git / Closeout Policy
+
+See [AGENTS.md](../AGENTS.md): before concluding any session, merge all
+validated work into `main`, reconcile worktrees and branches, verify `0 / 0`
+sync against `origin/main`, and push to GitHub. Never leave completed work
+stranded in feature branches; if unfinished work cannot safely be merged,
+preserve and push it on a separate branch with explicit recovery instructions.
+
 ## Capabilities and status
 
 Legend: **I** implemented, **T** tested, **VV** visually verified,

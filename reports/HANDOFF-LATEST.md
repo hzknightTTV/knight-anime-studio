@@ -1,21 +1,38 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 05:51:46
+Generated: 2026-12-21 05:53:12
 
 ## Repository
 
-- Branch: `main` at **`cffcbe7`**
+- Branch: `main` at **`cad1f1d`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
 
+### Closeout & sync policy (permanent)
+
+- Merge all validated work into `main` and push to `origin` before concluding any session (see [AGENTS.md](../AGENTS.md)).
+- Reconcile all worktrees and branches; never leave completed work stranded in feature branches.
+- Preserve development history and all `pre_*` character bundle backups.
+- If unfinished work cannot safely be merged, push it separately with explicit recovery instructions here.
+
+### Branches
+
+- `* main`
+- `remotes/origin/HEAD -> origin/main`
+- `remotes/origin/main`
+
+### Worktrees
+
+- `D:/ChatGPT-Work/knight/knight-2d-lab cad1f1d [main]`
+
 Recent commits:
 
+- `cad1f1d Claymore pure hair & Celeste facial rebuild, V5 hair across operators, parity matrix review app`
 - `cffcbe7 Handoff: continuation brief for the incoming agent (capabilities, status matrix, routing, recipes, outstanding items)`
 - `d5ce966 Capability infrastructure: discovery, verified GPU routing, orchestrator, invocation evidence`
 - `c96543a Docs: handoff snapshot at 0432a0c (ALONSO Comfy deployed, Claymore separation promoted)`
 - `0432a0c Separation workflow: crown split, artist correction, Krita plugin, separation QA, master benchmark, remote Comfy routing`
-- `630cb89 Docs: handoff snapshot at 1ead87c (services up, ALONSO reachable, workspaces fresh)`
 
 ## Services
 
@@ -104,6 +121,14 @@ decomposed `full/` + `head/`, `open_mouth*.png`, bundle `.k2d` (+ every
 
 Never delete `pre_*` bundles or historical versions; rollback is
 non-destructive in the workspace version selector.
+
+## Permanent Git / Closeout Policy
+
+See [AGENTS.md](../AGENTS.md): before concluding any session, merge all
+validated work into `main`, reconcile worktrees and branches, verify `0 / 0`
+sync against `origin/main`, and push to GitHub. Never leave completed work
+stranded in feature branches; if unfinished work cannot safely be merged,
+preserve and push it on a separate branch with explicit recovery instructions.
 
 ## Capabilities and status
 
