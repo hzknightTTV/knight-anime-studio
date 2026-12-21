@@ -552,6 +552,22 @@ def diffusion_refine(image: np.ndarray, mask: np.ndarray, out_path: Path,
     if not cc.is_up():
         print("[hair] ComfyUI not running - procedural result kept", flush=True)
         return None, {}
+    # Hardware routing BEFORE the upload: the inputs must land on the same
+    # server that receives the prompt.  Uploading to the local ComfyUI while
+    # prompting the remote one makes LoadImage report "Invalid image file".
+    if not os.environ.get("COMFY_HOST"):
+        try:
+            import gpu_router
+            route = gpu_router.resolve("hair_diffusion")
+            if route["verified"]:
+                cc.HOST = route["comfy"]
+                print(f"[hair] gpu route -> {route['host_key']} ({route['device']})",
+                      flush=True)
+            else:
+                print("[hair] no verified preferred GPU; using local ComfyUI", flush=True)
+        except Exception as exc:  # noqa: BLE001 - routing is best-effort, never fatal
+            print(f"[hair] gpu routing unavailable ({exc!r}); using local ComfyUI",
+                  flush=True)
     COMFY_IN.mkdir(parents=True, exist_ok=True)
     h, w = image.shape[:2]
     scale = max_side / max(h, w)
@@ -591,21 +607,6 @@ def diffusion_refine(image: np.ndarray, mask: np.ndarray, out_path: Path,
              f"6.inputs.sampler_name={preset['sampler']}",
              f"6.inputs.scheduler={preset['scheduler']}"],
         out=str(out_path), timeout=timeout)
-    # hardware routing: an explicit COMFY_HOST wins; otherwise the registered
-    # GPU policy decides (DreamShaper hair passes belong on ALONSO's RTX 2060)
-    if not os.environ.get("COMFY_HOST"):
-        try:
-            import gpu_router
-            route = gpu_router.resolve("hair_diffusion")
-            if route["verified"]:
-                cc.HOST = route["comfy"]
-                print(f"[hair] gpu route -> {route['host_key']} ({route['device']})",
-                      flush=True)
-            else:
-                print("[hair] no verified preferred GPU; using local ComfyUI", flush=True)
-        except Exception as exc:  # noqa: BLE001 - routing is best-effort, never fatal
-            print(f"[hair] gpu routing unavailable ({exc!r}); using local ComfyUI",
-                  flush=True)
     print(f"[hair] diffusion refine model={model} denoise={denoise} steps={steps} "
           f"cfg={cfg} {w1}x{h1} ckpt={ckpt} host={cc.HOST}", flush=True)
     t0 = time.perf_counter()

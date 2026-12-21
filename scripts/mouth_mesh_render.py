@@ -120,6 +120,10 @@ def main() -> int:
     except Exception:
         pass
     bg.convert("RGB").save(outp)
+    only = Image.fromarray(mouth, "RGBA")
+    bg2 = Image.new("RGBA", only.size, (24, 24, 30, 255))
+    bg2.alpha_composite(only)
+    bg2.convert("RGB").save(outp.with_name(outp.stem + "_only.png"))
     doc = {"id": a.id, "k2d": str(k2d), "out": str(outp), "meshes": rep}
     if a.json:
         print(json.dumps(doc, indent=2, ensure_ascii=False))

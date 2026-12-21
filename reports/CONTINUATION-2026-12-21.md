@@ -288,3 +288,40 @@ improvement alone never promotes a candidate.
   running and the 8189 tunnel is down; local ComfyUI (RX 6700 XT, :8188) is up.
   Commands when the tunnel is restored:
   `python scripts\hair_polish.py --id <cid> --mode full-hybrid --denoise 0.65 --max-side 1440 --stage --apply`
+
+## Closeout addendum (hair reconstruction + DreamShaper 0.65)
+
+- **ALONSO ComfyUI restored and verified**: service started in a persistent
+  ssh session (CUDA_VISIBLE_DEVICES=1 = RTX 2060), 8189 tunnel live
+  (`/system_stats` -> 200, `NVIDIA GeForce RTX 2060`, 11 GB free),
+  `dreamshaper-xl-lightning.safetensors` present in `comfy-src/models/checkpoints`.
+- **Real bug fixed in `hair_polish.py`**: inputs were uploaded before GPU
+  routing switched `comfy_client.HOST`, so images landed on the local ComfyUI
+  while the prompt went to ALONSO (`Invalid image file` on LoadImage). Routing
+  now happens before the upload.
+- **DreamShaper XL Lightning @ 0.65, max side 1440, 6 steps, cfg 2.0 on the
+  2060** (verified runs):
+  - Claymore: 4 hair textures, kept=True, IoU 0.9852; 後髪右束 detail
+    18.5->35.2, 後髪左束 18.9->34.9, 後頭部 material W1 17.5->9.7.
+  - Vesper: 4 hair textures, kept=True, IoU 0.9291; detail 3.6->21.9 /
+    2.6->20.5, flat fraction 0.19-0.23 -> 0.00-0.02.
+  - Lilith: 4 hair textures, kept=False (gate kept the existing hair -
+    no churn without measured gain).
+- **Semantic hair decontamination** `scripts/hair_semantic_cut.py` (registered
+  `enhance.hair_semantic_cut` / recipe `hair.semantic_cut`): classifies each
+  hair layer against its OWN k-means hair palette, cuts face/eye/lip/clothing
+  contamination inside the face region with a curvature-smoothed feathered
+  mask, never touches bangs, and reports `skin_frac_after`. Applied: Vesper
+  `f946047f38`, Lilith `5eb4fcb30b`, Claymore `cfa4d4234b`.
+- `scripts/mouth_mesh_render.py`: rasterizes P2L mouth meshes at rest for
+  registration diagnostics.
+- Tests: 301 passed, 5 subtests passed (incl. 3 hair-cut regression tests).
+
+## Remaining honest limitations
+- Semantic masks are heuristic: the source-skin evidence limits the cut, so
+  some face paint can remain where the source face is occluded. A
+  Celeste-benchmarked component gate (structural comparison rather than
+  threshold checks) is the next step.
+- Vesper face band MAE 31.86 / Lilith 16.24 remain dominated by the small
+  facial resolution of full-body artwork; the visible neutral composite is
+  much closer to the source than before.

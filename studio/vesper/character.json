@@ -30,7 +30,7 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\vesper.k2d",
-    "sha256": "f69ee685af",
+    "sha256": "7597bda51b",
     "when": "2026-12-21 10:01:36",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\forge_work\\vesper.psd",
     "strict_verify": false,
@@ -38,7 +38,7 @@
   },
   "stage": {
     "registered": true,
-    "when": "2026-12-21 10:01:46"
+    "when": "2026-12-21 11:22:25"
   },
   "history": [
     {
@@ -157,6 +157,52 @@
           "L": 1.0
         }
       }
+    },
+    {
+      "stage": "hair_semantic_cut",
+      "when": "20261221_111748",
+      "sha256": "f946047f38",
+      "backup": "vesper.k2d.pre_haircut_20261221_111748",
+      "layers": [
+        {
+          "layer": "後頭部",
+          "cut_px": 68680,
+          "kept": true,
+          "skin_px_after": 294,
+          "skin_frac_after": 0.0244
+        },
+        {
+          "layer": "後髪右束",
+          "cut_px": 127663,
+          "kept": true,
+          "skin_px_after": 329,
+          "skin_frac_after": 0.0065
+        },
+        {
+          "layer": "後髪左束",
+          "cut_px": 41551,
+          "kept": true,
+          "skin_px_after": 525,
+          "skin_frac_after": 0.0043
+        }
+      ]
+    },
+    {
+      "stage": "hair_polish",
+      "when": "20261221_112224",
+      "patched": [
+        0,
+        1,
+        2,
+        36
+      ],
+      "mode": "full-hybrid",
+      "compare": false,
+      "iou": 0.9291
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 11:22:25"
     }
   ]
 }

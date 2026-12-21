@@ -56,7 +56,7 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\claymore.k2d",
-    "sha256": "d6c3beb123",
+    "sha256": "923c6f954e",
     "when": "2026-12-20 07:48:59",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\forge_work\\claymore.psd",
     "strict_verify": false,
@@ -84,7 +84,7 @@
   },
   "stage": {
     "registered": true,
-    "when": "2026-12-21 05:36:07"
+    "when": "2026-12-21 11:21:46"
   },
   "history": [
     {
@@ -423,6 +423,52 @@
         "edge_aa_px": 14666,
         "decontaminated_px": 616
       }
+    },
+    {
+      "stage": "hair_semantic_cut",
+      "when": "20261221_111749",
+      "sha256": "cfa4d4234b",
+      "backup": "claymore.k2d.pre_haircut_20261221_111749",
+      "layers": [
+        {
+          "layer": "後頭部",
+          "cut_px": 47854,
+          "kept": true,
+          "skin_px_after": 300,
+          "skin_frac_after": 0.0218
+        },
+        {
+          "layer": "後髪右束",
+          "cut_px": 78068,
+          "kept": true,
+          "skin_px_after": 117,
+          "skin_frac_after": 0.0008
+        },
+        {
+          "layer": "後髪左束",
+          "cut_px": 75583,
+          "kept": true,
+          "skin_px_after": 210,
+          "skin_frac_after": 0.0013
+        }
+      ]
+    },
+    {
+      "stage": "hair_polish",
+      "when": "20261221_112145",
+      "patched": [
+        0,
+        1,
+        2,
+        36
+      ],
+      "mode": "full-hybrid",
+      "compare": false,
+      "iou": 0.9852
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 11:21:46"
     }
   ],
   "naming": {

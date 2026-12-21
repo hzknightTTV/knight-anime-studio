@@ -1,6 +1,6 @@
 {
   "schema": "knight_pipeline_registry/1",
-  "version": "2026-12-21.4",
+  "version": "2026-12-21.5",
   "title": "KNIGHT Anime Studio character production pipeline",
   "updated": "2026-12-21",
   "maintainer": "KNIGHT Anime Studio (opencode)",
@@ -514,6 +514,40 @@
       "evidence": "V6 promoted: back-hair detail 4.0-4.8 -> 10-14, flat 31-43% -> 0-0.3%, material W1 7-8 -> 2-4; Claymore: 3 back-hair textures promoted, front hair rejected (material W1 7.08 -> 61.76)",
       "chars_run": [
         "knight_operator_v6",
+        "claymore"
+      ]
+    },
+    {
+      "id": "enhance.hair_semantic_cut",
+      "phase": "enhance",
+      "title": "Semantic hair decontamination",
+      "script": "scripts/hair_semantic_cut.py",
+      "helpers": [
+        "scripts/canvas_transform.py",
+        "scripts/hair_mask.py",
+        "scripts/contour_mask_refine.py"
+      ],
+      "execution": "automatic",
+      "trigger": "a hair layer carries face, eye, skin or clothing paint",
+      "inputs": [
+        "<id>.k2d",
+        "rgba.png"
+      ],
+      "outputs": [
+        "<id>.haircut.k2d",
+        "manifest history entry"
+      ],
+      "params": {
+        "front_hair": "never cut near the eye band",
+        "cut": "curvature-smoothed feathered alpha removal",
+        "gate": "skin_frac_after per layer"
+      },
+      "decision": "classify against the character palettes; cut only contamination inside the face region",
+      "fallback": "no cut when a layer is clean",
+      "evidence": "Vesper f946047f38 (237894 px, 3 layers), Lilith 5eb4fcb30b (22861 px), Claymore cfa4d4234b (201505 px)",
+      "chars_run": [
+        "vesper",
+        "lilith",
         "claymore"
       ]
     },
@@ -1859,6 +1893,17 @@
       },
       "status": "verified",
       "source": "scripts/face_reconstruct.py"
+    },
+    {
+      "id": "hair.semantic_cut",
+      "component": "hair",
+      "params": {
+        "script": "scripts/hair_semantic_cut.py",
+        "command": "python scripts/hair_semantic_cut.py --id <id> --apply",
+        "test": "scripts/hair_semantic_cut_test.py"
+      },
+      "status": "verified",
+      "source": "scripts/hair_semantic_cut.py"
     }
   ],
   "character_sequences": {
