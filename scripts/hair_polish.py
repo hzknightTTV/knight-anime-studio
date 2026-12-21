@@ -183,14 +183,38 @@ class HairReference:
     components: int = 0
     lab_all: np.ndarray | None = None   # every opaque hair pixel (evaluation)
     l_range: tuple = (0.0, 255.0)       # plausible luminance range
+    materials: list[dict] | None = None  # multi-material Lab clusters (e.g. black + platinum)
+
+    def min_material_distance(self, lab: np.ndarray) -> np.ndarray:
+        """Per-pixel distance to the nearest known hair material cluster."""
+        if not self.materials:
+            return pc.lab_distance(lab, self.med, self.scale)
+        best = None
+        for m in self.materials:
+            d = pc.lab_distance(lab, m["med"], m["scale"])
+            best = d if best is None else np.minimum(best, d)
+        return best
+
+    def has_light_material(self) -> bool:
+        """True if any material cluster represents light/silver/platinum hair."""
+        if self.materials:
+            return any(float(m["med"][0]) >= 145.0 for m in self.materials)
+        return float(self.med[0]) >= 105.0
 
     def as_dict(self) -> dict:
-        return {"detail": round(self.detail, 2), "coherence": round(self.coherence, 3),
-                "tensor_scale": self.tensor_scale, "strand_width": round(self.strand_width, 2),
-                "lic_length": self.lic_length, "highlight_l": round(self.highlight_l, 1),
-                "lab_median": [round(float(v), 1) for v in self.med],
-                "samples": int(len(self.lab)), "components": self.components,
-                "l_range": [round(float(v), 1) for v in self.l_range]}
+        out = {"detail": round(self.detail, 2), "coherence": round(self.coherence, 3),
+               "tensor_scale": self.tensor_scale, "strand_width": round(self.strand_width, 2),
+               "lic_length": self.lic_length, "highlight_l": round(self.highlight_l, 1),
+               "lab_median": [round(float(v), 1) for v in self.med],
+               "samples": int(len(self.lab)), "components": self.components,
+               "l_range": [round(float(v), 1) for v in self.l_range]}
+        if self.materials:
+            out["materials"] = [
+                {"med": [round(float(v), 1) for v in m["med"]],
+                 "frac": round(float(m["frac"]), 3)}
+                for m in self.materials
+            ]
+        return out
 
 
 def _gauss(x: np.ndarray, s: float) -> np.ndarray:
@@ -239,6 +263,33 @@ def _palette(lab: np.ndarray) -> np.ndarray:
         m = (lab[:, 0] >= bins[i]) & (lab[:, 0] < bins[i + 1])
         out[i] = np.median(lab[m][:, 1:], axis=0) if m.sum() > 20 else med_ab
     return out
+
+
+def _build_materials(lab: np.ndarray, max_clusters: int = 3) -> list[dict]:
+    """Cluster Lab samples into distinct hair materials (e.g. black + platinum)."""
+    if len(lab) < 120:
+        med, scale = pc.robust_stats(lab)
+        return [{"med": med, "scale": scale, "frac": 1.0}]
+    k = min(max_clusters, max(1, len(lab) // 200))
+    if k == 1:
+        med, scale = pc.robust_stats(lab)
+        return [{"med": med, "scale": scale, "frac": 1.0}]
+    pts = lab.astype(np.float32)
+    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 25, 0.5)
+    _, labels, _ = cv2.kmeans(pts, k, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
+    labels = labels.ravel()
+    clusters: list[dict] = []
+    for i in range(k):
+        sub = pts[labels == i]
+        frac = len(sub) / max(1, len(pts))
+        if frac < 0.08 or len(sub) < 30:
+            continue
+        med, scale = pc.robust_stats(sub)
+        clusters.append({"med": med, "scale": np.maximum(scale, 6.0), "frac": float(frac)})
+    if not clusters:
+        med, scale = pc.robust_stats(lab)
+        return [{"med": med, "scale": scale, "frac": 1.0}]
+    return sorted(clusters, key=lambda c: -c["frac"])
 
 
 def build_reference(textures: list[np.ndarray],
@@ -300,7 +351,8 @@ def build_reference(textures: list[np.ndarray],
                          strand_width=width, lic_length=lic_len,
                          palette=_palette(lab), highlight_l=hl,
                          components=len(textures), lab_all=lab_all,
-                         l_range=(max(0.0, lo - pad), min(255.0, hi + pad)))
+                         l_range=(max(0.0, lo - pad), min(255.0, hi + pad)),
+                         materials=_build_materials(lab))
 
 
 # ---------------------------------------------------------------- defect mask
@@ -328,22 +380,27 @@ def detect_structural_defect(tex: np.ndarray, ref: HairReference,
 
 def contamination_mask(tex: np.ndarray, ref: HairReference,
                        source: np.ndarray | None = None) -> np.ndarray:
-    """Foreign-material pixels inside hair alpha (skin, cloth, white patches).
+    """Foreign-material pixels inside hair alpha using multi-material ownership.
 
-    White patches are explicitly included: near-white low-chroma blobs are
-    never legitimate hair mass, even where local texture energy is high.
+    Unlike the legacy detector, near-white low-chroma pixels are only flagged
+    when the character's hair reference contains NO light/platinum material,
+    and source hair ownership is evaluated against the nearest material cluster
+    rather than assuming dark hair.
     """
     rgb = tex[..., :3].astype(np.float32)
     a = tex[..., 3]
     alpha = a > 20
     lab = pc.to_lab(rgb)
-    dist = pc.lab_distance(lab, ref.med, ref.scale)
+    dist = ref.min_material_distance(lab)
     foreign = alpha & (dist > 3.2) & (a > 80)
-    white = alpha & (lab[..., 0] > 170) & (np.hypot(lab[..., 1] - 128, lab[..., 2] - 128) < 30)
+    white = np.zeros(alpha.shape, bool)
+    if not ref.has_light_material():
+        white = alpha & (lab[..., 0] > 185) & (np.hypot(lab[..., 1] - 128, lab[..., 2] - 128) < 25) & (dist > 2.5)
     if source is not None and source.shape[:2] == tex.shape[:2]:
         sa = source[..., 3] > 20
         sl = pc.to_lab(source[..., :3])
-        src_hair = sa & (sl[..., 0] < 110)
+        src_dist = ref.min_material_distance(sl)
+        src_hair = sa & (src_dist <= 3.0)
         foreign |= alpha & sa & ~src_hair & (dist > 2.5)
     return pc.clean_mask(foreign | white, min_area=120, open_k=3, close_k=7)
 
@@ -426,22 +483,39 @@ def infer_flow(rgb: np.ndarray, donor: np.ndarray, target: np.ndarray,
 
 # ---------------------------------------------------------------- synthesis
 def lic(signal: np.ndarray, flow: dict, mask: np.ndarray,
-        length: int = 64, weight_pow: float = 1.0) -> np.ndarray:
-    """Line-integral convolution along the inferred strand flow."""
+        length: int = 64, weight_pow: float = 1.0,
+        step_size: float = 1.0) -> np.ndarray:
+    """Bidirectional streamline line-integral convolution through the flow field.
+
+    Integrates curved streamlines forward and backward with orientation
+    continuity (flipping the sampled vector whenever its dot product with the
+    previous step is negative, since double-angle orientation is undirected).
+    """
     h, w = signal.shape
-    X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
-    dx, dy = flow["dx"], flow["dy"]
-    acc = signal.astype(np.float32).copy()
-    wgt = np.ones_like(acc)
+    sig_f = signal.astype(np.float32)
+    dx_f = flow["dx"].astype(np.float32)
+    dy_f = flow["dy"].astype(np.float32)
     valid = mask.astype(np.float32)
-    for t in range(1, length + 1):
-        weight = (1.0 - t / (length + 1.0)) ** weight_pow
-        for sign in (1.0, -1.0):
-            mx = X + sign * dx * t
-            my = Y + sign * dy * t
-            s = cv2.remap(signal.astype(np.float32), mx, my, cv2.INTER_LINEAR,
-                          borderMode=cv2.BORDER_REFLECT)
-            m = cv2.remap(valid, mx, my, cv2.INTER_NEAREST,
+    X0, Y0 = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    acc = sig_f.copy()
+    wgt = np.ones_like(acc)
+    for sign in (1.0, -1.0):
+        px = X0.copy()
+        py = Y0.copy()
+        vx = sign * dx_f.copy()
+        vy = sign * dy_f.copy()
+        for t in range(1, length + 1):
+            weight = (1.0 - t / (length + 1.0)) ** weight_pow
+            nx = cv2.remap(dx_f, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            ny = cv2.remap(dy_f, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            dot = nx * vx + ny * vy
+            flip = np.where(dot < 0.0, -1.0, 1.0).astype(np.float32)
+            vx = nx * flip
+            vy = ny * flip
+            px = np.clip(px + vx * step_size, 0.0, float(w - 1))
+            py = np.clip(py + vy * step_size, 0.0, float(h - 1))
+            s = cv2.remap(sig_f, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+            m = cv2.remap(valid, px, py, cv2.INTER_NEAREST,
                           borderMode=cv2.BORDER_CONSTANT, borderValue=0)
             acc += weight * s * m
             wgt += weight * m
@@ -736,25 +810,29 @@ def deartifact(tex: np.ndarray, ref: HairReference,
                  "replaced": True}
 
 
-def palette_match_full(tex: np.ndarray, ref_lab: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """Quantile-match every hair pixel to the shared material palette.
+def palette_match_full(tex: np.ndarray, ref_lab: np.ndarray, mask: np.ndarray,
+                       blend_strength: float = 0.5) -> np.ndarray:
+    """Localized quantile-match of hair pixels blended with original gradients.
 
-    This is the cohesion pass: all components end up on the same jet-black
-    luminance/chroma distribution, so front, side and back hair read as one
-    material.  Matching is per channel and monotonic, so strand ordering and
-    detail survive (verified by the detail metric before/after).
+    ``blend_strength`` (0..1) preserves original highlights, shading and
+    multi-material color ownership instead of indiscriminately overwriting
+    every opaque pixel with a single global distribution.
     """
-    if len(ref_lab) < 50 or mask.sum() < 50:
+    if len(ref_lab) < 50 or mask.sum() < 50 or blend_strength <= 0.0:
         return tex
     lab = pc.to_lab(tex[..., :3])
-    out = tex.copy()
+    matched = lab.copy()
     for c in range(3):
-        vals = lab[..., c][mask]
+        vals = matched[..., c][mask]
         rs = np.sort(ref_lab[:, c])
         ss = np.sort(vals)
         q = np.searchsorted(ss, vals) / max(1, len(ss) - 1)
-        lab[..., c][mask] = np.interp(q, np.linspace(0, 1, len(rs)), rs)
-    out[..., :3] = pc.from_lab(lab).astype(np.uint8)
+        matched[..., c][mask] = np.interp(q, np.linspace(0, 1, len(rs)), rs)
+    alpha = float(np.clip(blend_strength, 0.0, 1.0))
+    out_lab = lab.copy()
+    out_lab[mask] = lab[mask] * (1.0 - alpha) + matched[mask] * alpha
+    out = tex.copy()
+    out[..., :3] = pc.from_lab(out_lab).astype(np.uint8)
     return out
 
 
@@ -928,25 +1006,47 @@ def polish_texture(tex: np.ndarray, ref: HairReference, mode: str = "partial",
     return final, report
 
 
+def _metric_or(d: dict, key: str, default: float) -> float:
+    """Return numeric metric value, treating 0.0 as valid (unlike ``or``)."""
+    val = d.get(key)
+    return float(default) if val is None else float(val)
+
+
 def _improved(before: dict, after: dict) -> bool:
     if not before or not after or after.get("detail_defect") is None:
         return False
     if before.get("detail_defect") is None:
         return True
-    detail_gain = after["detail_defect"] / max(before["detail_defect"], 1e-6)
-    flat_better = (after.get("flat_frac_defect") or 1) <= (before.get("flat_frac_defect") or 1)
-    material_better = (after.get("material_w1") or 999) <= (before.get("material_w1") or 999) * 1.1
+    detail_gain = float(after["detail_defect"]) / max(float(before["detail_defect"]), 1e-6)
+    flat_better = _metric_or(after, "flat_frac_defect", 1.0) <= _metric_or(before, "flat_frac_defect", 1.0)
+    material_better = _metric_or(after, "material_w1", 999.0) <= _metric_or(before, "material_w1", 999.0) * 1.1
     return bool(detail_gain >= 1.35 and flat_better and material_better)
 
 
 def _score(metrics: dict, semantic: dict | None = None) -> float:
-    detail = metrics.get("detail_defect") or 0.0
-    flat = metrics.get("flat_frac_defect")
-    mat = metrics.get("material_w1")
-    score = float(detail - (flat or 0) * 4 - (mat or 0) * 0.15)
+    """Multi-factor hair quality score.
+
+    Rewards detail matching the donor energy (rather than unbounded noise),
+    strand coherence, lower curvature, and penalizes flat regions, material
+    drift, and skin/off-palette contamination.
+    """
+    detail = _metric_or(metrics, "detail_defect", 0.0)
+    donor_detail = metrics.get("detail_donor")
+    if donor_detail is not None and float(donor_detail) > 1.0:
+        target = float(donor_detail)
+        # Reward approaching donor detail; penalize excessive high-frequency noise overshoot
+        overshoot = max(0.0, detail - target * 1.35)
+        detail_term = min(detail, target * 1.35) - 0.5 * overshoot
+    else:
+        detail_term = min(detail, 40.0)
+    flat = _metric_or(metrics, "flat_frac_defect", 0.0)
+    mat = _metric_or(metrics, "material_w1", 0.0)
+    coh = _metric_or(metrics, "coherence_defect", 0.0)
+    curv = _metric_or(metrics, "curvature", 0.0)
+    score = float(detail_term + 2.5 * coh - 4.0 * flat - 0.15 * mat - 1.5 * curv)
     if semantic:
-        score -= 12.0 * (semantic.get("skin_frac") or 0.0)
-        score -= 2.0 * (semantic.get("off_palette_frac") or 0.0)
+        score -= 12.0 * _metric_or(semantic, "skin_frac", 0.0)
+        score -= 2.0 * _metric_or(semantic, "off_palette_frac", 0.0)
     return score
 
 
