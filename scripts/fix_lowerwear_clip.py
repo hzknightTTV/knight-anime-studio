@@ -106,6 +106,23 @@ def restore_lowerwear(cid: str, apply: bool = False) -> dict:
         src_patch = src_2k[ny0:ny1, nx0:nx1]
         new_low[outer_diff] = src_patch[outer_diff]
 
+    # Solidify ANY semi-transparent or empty holes strictly inside existing opaque thigh/leg
+    # armor where source rgba.png is solid (prevents swaying hair or background from bleeding through!)
+    solid_hole = (src_a[ny0:ny1, nx0:nx1] > 210) & (new_low[..., 3] < 245) & (new_low[..., 3] > 0)
+    # Also fill completely empty holes strictly BETWEEN existing opaque left/right edges of 下装
+    yy_l, xx_l = np.mgrid[0:nh, 0:nw]
+    inner_gap = np.zeros((nh, nw), dtype=bool)
+    for row in range(nh):
+        nz = np.where(new_low[row, :, 3] > 180)[0]
+        if nz.size >= 2:
+            inner_gap[row, nz.min() : nz.max() + 1] = True
+    solid_hole = solid_hole | (inner_gap & (src_a[ny0:ny1, nx0:nx1] > 210) & (new_low[..., 3] < 245))
+    solid_px = int(solid_hole.sum())
+    if solid_px > 0:
+        src_patch = src_2k[ny0:ny1, nx0:nx1]
+        new_low[solid_hole] = src_patch[solid_hole]
+        new_low[..., 3][solid_hole] = 255
+
     # Softly tighten crop to non-empty bbox while keeping exact canvas coords
     ys, xs = np.where(new_low[..., 3] > 8)
     if ys.size > 0:
