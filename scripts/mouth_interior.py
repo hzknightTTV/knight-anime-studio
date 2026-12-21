@@ -130,6 +130,11 @@ def paint_interior(tex: np.ndarray, mapping: dict, style: dict | None = None) ->
     sep = ((np.abs(np.sin(np.nan_to_num(u) * np.pi * st["tooth_count"])) < 0.06)
            & cov & (np.nan_to_num(v) < tb * 0.92))
     col[sep] *= 0.75
+    # NOTE (2026-12-21): a smooth-shading variant (per-tooth steps, tongue
+    # groove, vignette) measured LOWER Laplacian detail (11.14 vs 12.39) and
+    # was visually indistinguishable in the atlas A/B — rejected, not kept.
+    # Chasing the detail proxy with smooth gradients does not work; sharp
+    # anatomical boundaries are what the metric rewards.
     # gums / lower lip
     gum = (np.clip((np.nan_to_num(v) - 0.86) / 0.14, 0, 1) * cov)[..., None]
     col = col * (1 - gum * 0.6) + np.array(st["gum"], np.float32) * (gum * 0.6)

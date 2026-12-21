@@ -252,8 +252,13 @@ def build(cid: str, apply: bool = False) -> dict:
     face_tex = _texture(model, payload, i_face)
     neck_tex = _texture(model, payload, i_neck) if i_neck is not None else face_tex
     uj, uj_rep = under_jaw(face_tex, neck_tex)
+    # under_jaw's origin is in face-texture-local coordinates; the bundle box
+    # must be canvas coordinates (face layer offset + local origin). Using the
+    # local origin raw placed the crescent at the canvas corner (2026-12-21 fix).
+    fx, fy = _layer_box(model, i_face)[:2]
+    uj_x, uj_y = canvas_origin((fx, fy), uj_rep["origin"])
     specs.append({"name": "顎裏", "path": "頭/顔/顎裏", "tex": uj,
-                  "x": uj_rep["origin"][0], "y": uj_rep["origin"][1],
+                  "x": uj_x, "y": uj_y,
                   "before": "輪郭ベース"})
     report["parts"]["under_jaw"] = uj_rep
     for side in ("R", "L"):
@@ -336,6 +341,67 @@ def build(cid: str, apply: bool = False) -> dict:
     return report
 
 
+def canvas_origin(layer_xy: tuple[int, int], local_origin) -> tuple[int, int]:
+    """Bundle-canvas position of a part derived in a layer's local texture space."""
+    return int(layer_xy[0] + int(local_origin[0])), int(layer_xy[1] + int(local_origin[1]))
+
+
+def fix_under_jaw_placement(cid: str, apply: bool = False) -> dict:
+    """Move an existing 顎裏 layer from face-local to canvas coordinates.
+
+    Bundles built before the 2026-12-21 fix carry the raw local origin, so the
+    crescent renders detached at the canvas corner. Recompute the origin from
+    the face/neck textures (same derivation as build()) and, with --apply,
+    rewrite only that layer's x/y behind a pre_underjawfix backup.
+    """
+    from k2d_bundle import read_bundle, write_bundle
+    char = OUT / cid
+    k2d = char / f"{cid}.k2d"
+    raw, jl, model = read_bundle(k2d)
+    payload = raw[8 + jl:]
+    names = [L.get("name") for L in model["layers"]]
+    def find(n):
+        return names.index(n) if n in names else None
+    i_face, i_neck, i_uj = find("輪郭ベース"), find("首"), find("顎裏")
+    rep: dict = {"schema": SCHEMA, "fix": "under_jaw_placement", "id": cid,
+                 "applied": False}
+    if i_face is None or i_uj is None:
+        rep["error"] = "face or under-jaw layer missing"
+        return rep
+    face_tex = _texture(model, payload, i_face)
+    neck_tex = _texture(model, payload, i_neck) if i_neck is not None else face_tex
+    _, uj_rep = under_jaw(face_tex, neck_tex)
+    fx, fy = _layer_box(model, i_face)[:2]
+    want = canvas_origin((fx, fy), uj_rep["origin"])
+    have = (int(model["layers"][i_uj]["x"]), int(model["layers"][i_uj]["y"]))
+    rep.update({"layer": i_uj, "have_xy": list(have), "want_xy": list(want),
+                "correct": have == want})
+    if rep["correct"] or not apply:
+        return rep
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    bak = k2d.with_name(f"{cid}.k2d.pre_underjawfix_{stamp}")
+    shutil.copy2(k2d, bak)
+    model["layers"][i_uj]["x"], model["layers"][i_uj]["y"] = want
+    staged = char / f"{cid}.underjawfix.k2d"
+    write_bundle(staged, model, payload)
+    shutil.copy2(staged, k2d)
+    sha = hashlib.sha256(k2d.read_bytes()).hexdigest()[:10]
+    mp = STUDIO / cid / "character.json"
+    try:
+        m = json.loads(mp.read_text(encoding="utf-8"))
+        m.setdefault("rig", {})["sha256"] = sha
+        m.setdefault("history", []).append(
+            {"stage": "underjawfix", "when": stamp, "sha256": sha,
+             "from_xy": list(have), "to_xy": list(want)})
+        mp.write_text(json.dumps(m, indent=2, ensure_ascii=False), encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+    subprocess.run([sys.executable, str(SCRIPTS / "studio.py"), "register", cid],
+                   cwd=str(LAB), capture_output=True, text=True, timeout=600)
+    rep.update({"applied": True, "backup": str(bak), "sha256": sha})
+    return rep
+
+
 def _closed_curve(curve: dict | None, eye_tex: np.ndarray, lid_x: int,
                   lid_y: int) -> list[float] | None:
     """Y of the painted closed lash line for every eye-curve sample (canvas space)."""
@@ -370,11 +436,14 @@ def main() -> int:
     ap.add_argument("--audit", action="store_true")
     ap.add_argument("--stage", action="store_true")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--fix-under-jaw", action="store_true",
+                    help="repair a misplaced 顎裏 box (local origin used as canvas coords)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    if not (a.audit or a.stage or a.apply):
-        ap.error("pass --audit, --stage or --apply")
-    rep = build(a.id, apply=a.apply)
+    if not (a.audit or a.stage or a.apply or a.fix_under_jaw):
+        ap.error("pass --audit, --stage, --apply or --fix-under-jaw")
+    rep = (fix_under_jaw_placement(a.id, apply=a.apply) if a.fix_under_jaw
+           else build(a.id, apply=a.apply))
     print(json.dumps(rep, indent=2, ensure_ascii=False) if a.json else
           f"[facial] {a.id}: {rep.get('insert', {}).get('inserted')} applied={rep.get('applied')}")
     return 0 if not rep.get("error") else 2

@@ -56,10 +56,38 @@ def bbox(m: np.ndarray):
 
 
 def normalize(m: np.ndarray, size=(512, 512)):
+    """Aspect-preserving fit of the mask bbox into a square canvas.
+
+    Stretching a tall character bbox to a square (the old behaviour) distorts
+    source and render by different factors whenever their bbox aspects differ,
+    which crushed Claymore's IoU to 0.30 despite a visually correct rig.
+    """
     b = bbox(m)
     crop = Image.fromarray(m.astype(np.uint8) * 255).crop(b)
-    crop = crop.resize(size, Image.Resampling.BILINEAR)
-    return np.asarray(crop) > 127
+    scale = min(size[0] / max(1, crop.size[0]), size[1] / max(1, crop.size[1]))
+    nw, nh = max(1, round(crop.size[0] * scale)), max(1, round(crop.size[1] * scale))
+    resized = crop.resize((nw, nh), Image.Resampling.BILINEAR)
+    canvas = Image.new("L", size, 0)
+    canvas.paste(resized, ((size[0] - nw) // 2, (size[1] - nh) // 2))
+    return np.asarray(canvas) > 127
+
+
+def main_component(m: np.ndarray) -> np.ndarray:
+    """Largest connected component only.
+
+    Silhouette metrics must describe the character, not stray specks: a single
+    detached blob (e.g. a misplaced layer) otherwise expands the bbox and
+    poisons IoU/coverage. Detached components are still reported separately
+    from the full mask.
+    """
+    if not m.any():
+        return m
+    import cv2
+    n, lbl, stats, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), 8)
+    if n <= 2:
+        return m
+    main = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    return lbl == main
 
 
 def profile(m: np.ndarray, rows: int = 64) -> np.ndarray:
@@ -156,14 +184,33 @@ def feature_checks(model: dict) -> dict:
     return out
 
 
-def layer_alignment(model: dict, payload: bytes, src: np.ndarray) -> dict:
-    """Each drawn layer's opaque pixels must sit inside the source silhouette."""
+def layer_alignment(model: dict, payload: bytes, src: np.ndarray,
+                    ren: np.ndarray | None = None) -> dict:
+    """Each drawn layer's opaque pixels must sit inside the source silhouette.
+
+    Render-space mapping (fixed 2026-12-21): bundle canvas coordinates are
+    mapped into source space by the affine transform between the render's
+    main-component bbox and the source's silhouette bbox - NOT by scaling
+    from the canvas origin, which is wrong whenever either canvas pads the
+    character asymmetrically (2048 bundle vs 1024 source). The metric is the
+    fraction of the layer's own mapped pixels inside the dilated silhouette,
+    not the fill ratio of its bounding box (boxes legitimately contain
+    background between limbs/strands).
+    """
     import io
-    sm = mask_of(src)
+    import cv2
+    sm = main_component(mask_of(src))
     sb = bbox(sm)
+    if ren is not None:
+        rb = bbox(main_component(mask_of(ren)))
+    else:
+        rb = (0, 0, model["size"][0], model["size"][1])
+    if sb is None or rb is None:
+        return {}
     H, W = sm.shape
-    # source canvas is 1024, bundle canvas 2048 - normalize by bbox
-    scale = (sb[3] - sb[1]) / max(1, model["size"][1]) if model.get("size") else 0.5
+    sx = (sb[2] - sb[0]) / max(1, rb[2] - rb[0])
+    sy = (sb[3] - sb[1]) / max(1, rb[3] - rb[1])
+    allowed = cv2.dilate(sm.astype(np.uint8), np.ones((13, 13), np.uint8)).astype(bool)
     outside = {}
     for L in model["layers"]:
         if L.get("hidden") or not L.get("len"):
@@ -173,26 +220,20 @@ def layer_alignment(model: dict, payload: bytes, src: np.ndarray) -> dict:
         except Exception:  # noqa: BLE001
             continue
         m = a[:, :, 3] > 30
-        if m.sum() < 50:
+        npx = int(m.sum())
+        if npx < 50:
             continue
         ys, xs = np.where(m)
-        # map layer-local pixels into the 1024 source space via the bundle scale
-        gx0 = (L["x"] + xs.min()) * scale
-        gy0 = (L["y"] + ys.min()) * scale
-        gx1 = (L["x"] + xs.max()) * scale
-        gy1 = (L["y"] + ys.max()) * scale
-        pad = 12
-        box = (max(0, int(gx0) - pad), max(0, int(gy0) - pad), min(W, int(gx1) + pad), min(H, int(gy1) + pad))
-        region = sm[box[1]:box[3], box[0]:box[2]]
-        if region.size == 0:
-            continue
-        if region.sum() == 0:
-            outside[L["name"]] = 1.0
-            continue
-        # fraction of the layer's mapped box that overlaps the source silhouette
-        overlap = region.sum() / region.size
-        if overlap < 0.15:
-            outside[L["name"]] = round(1 - overlap, 3)
+        if npx > 20000:  # subsample large layers; the fraction is what matters
+            sel = np.linspace(0, npx - 1, 20000).astype(int)
+            ys, xs = ys[sel], xs[sel]
+        gx = sb[0] + (L["x"] + xs - rb[0]) * sx
+        gy = sb[1] + (L["y"] + ys - rb[1]) * sy
+        ix = np.clip(np.round(gx).astype(int), 0, W - 1)
+        iy = np.clip(np.round(gy).astype(int), 0, H - 1)
+        inside = float(allowed[iy, ix].mean())
+        if inside < 0.85:
+            outside[L["name"]] = round(1 - inside, 3)
     return outside
 
 
@@ -225,13 +266,14 @@ def main() -> int:
     src = np.asarray(Image.open(src_p).convert("RGBA"))
     ren = np.asarray(Image.open(render).convert("RGBA"))
     sm, rm = mask_of(src), mask_of(ren)
-    sn, rn = normalize(sm), normalize(rm)
+    det = components(rm)  # detached detection always sees the full mask
+    sm_m, rm_m = main_component(sm), main_component(rm)
+    sn, rn = normalize(sm_m), normalize(rm_m)
     iou = float((sn & rn).sum() / max(1, (sn | rn).sum()))
-    cov = region_coverage(sm, rm)
-    det = components(rm)
-    pf = float(np.corrcoef(profile(sm), profile(rm))[0, 1])
+    cov = region_coverage(sm_m, rm_m)
+    pf = float(np.corrcoef(profile(sm_m), profile(rm_m))[0, 1])
     feat = feature_checks(model)
-    align = layer_alignment(model, payload, src)
+    align = layer_alignment(model, payload, src, ren)
 
     fails = []
     if iou < IOU_MIN:

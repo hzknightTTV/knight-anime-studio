@@ -1,8 +1,8 @@
 {
   "schema": "knight_pipeline_registry/1",
-  "version": "2026-12-20.7",
+  "version": "2026-12-21.2",
   "title": "KNIGHT Anime Studio character production pipeline",
-  "updated": "2026-12-20",
+  "updated": "2026-12-21",
   "maintainer": "KNIGHT Anime Studio (opencode)",
   "source_of_truth_note": "execution fields describe what the code actually runs; documented-only stages are marked status=documented. Evidence is from manifests (studio/<id>/character.json history), reports/ and measured runs - never from intent alone.",
   "engines": {
@@ -406,7 +406,8 @@
       ],
       "not_backported": [
         "knight_operator_v6 is still missing these parts"
-      ]
+      ],
+      "evidence": "Claymore: layers present; under-jaw placement bug fixed 2026-12-21 (face-local origin was used as canvas coords, crescent rendered detached at canvas corner and poisoned render_qa; now facial_layers.canvas_origin + fix_under_jaw_placement, layer moved (27,189)->(961,269))"
     },
     {
       "id": "enhance.hair_polish",
@@ -605,7 +606,7 @@
         "optional QA copy repairs"
       ],
       "decision": "routes anime defects to comfyui/illustrious_xl_v2; repairs only in a QA copy unless --apply",
-      "known_issue": "render-relative geometry compares a 2048 bundle against the 1024 source and does not know the new facial layers - it blocks Claymore while the rig visual gate and the live stage pass. Tool mismatch, not a hidden defect.",
+      "known_issue": "RESOLVED 2026-12-21 (render-space): render_qa now uses aspect-preserving bbox normalization, main-component silhouettes and bbox-affine layer mapping; Claymore render_qa PASS (IoU 0.9657, coverage 0.97-0.995). Remaining auto_qa defects are decomposition layer-space checks on outputs head/full PNG working state (face/mouth PNGs renamed aside during facial recon; head-canvas drift), not the shipped bundle.",
       "chars_run": [
         "knight_operator_v4",
         "claymore"
@@ -855,6 +856,259 @@
       "chars_run": [
         "claymore"
       ]
+    },
+    {
+      "id": "enhance.crown_split",
+      "phase": "enhance",
+      "title": "Crown lock split + hairline softening (measured duplicate-locks repair)",
+      "script": "scripts/crown_split.py",
+      "doc": "reports/SEPARATION-2026-12-21.md",
+      "execution": "automatic",
+      "trigger": "two hair layers carry competing crown paintings (cross-layer NCC high in crown band)",
+      "inputs": [
+        "<id>.k2d",
+        "face layer (hairline curve)"
+      ],
+      "outputs": [
+        "staged bundle + crown A/B sheet",
+        "report.json with detection metrics",
+        "promoted bundle + pre_crownsplit backup (--apply)"
+      ],
+      "params": {
+        "band": "above hairline+8 per column",
+        "reconstruct": "loser adopts winner painting (warmth/skin-guarded), Laplacian hairline blend, alpha-weighted decontaminated blend inputs, [0,255] clamp"
+      },
+      "decision": "detect cross-layer/mirror NCC + flow divergence; score copies (detail/flat/palette/coverage); loser adopts winner in band; gate: IoU, coverage, face-skin MAE<1, no new skin/oversaturation, detail mean retained>=0.90, flat<=0.02",
+      "fallback": "gate rejection keeps staged bundle for inspection; original untouched",
+      "evidence": "Claymore 2026-12-21: cross-layer NCC 0.5951, back-head wins 22.27 vs 20.57, adopted 15921px, face skin MAE 0.0, bundle sha 6f1a26d78a; zoomed sheet shows double contour arcs removed",
+      "chars_run": [
+        "claymore"
+      ]
+    },
+    {
+      "id": "enhance.krita_plugin",
+      "phase": "enhance",
+      "title": "Krita headless layered-document jobs (registered pykrita plugin)",
+      "script": "scripts/krita_refine.py (driver) + scripts/krita_plugin/knight_polish/ (plugin)",
+      "doc": "reports/SEPARATION-2026-12-21.md",
+      "execution": "automatic",
+      "trigger": "a component needs editable layered inspection/correction (masks, selections, lock groups, A/B exports)",
+      "inputs": [
+        "component PNGs at bundle-canvas offsets",
+        "job JSON (KNIGHT_KRITA_JOB)"
+      ],
+      "outputs": [
+        ".kra layered document (groups, paint layers, transparency/selection masks)",
+        "per-node and composite PNG exports",
+        "result JSON"
+      ],
+      "params": {
+        "launch": "krita.com --nosplash with NO file arguments (never pass .py/artwork as documents)",
+        "enablement": "[python] enable_knight_polish=true in kritarc (plugin_importer mechanism), backed up",
+        "mask_api": "Document.createTransparencyMask(name) on active node + Grayscale8 setPixelData (ARGB payload hangs save; createNode+addChildNode mask corrupts save)"
+      },
+      "decision": "plugin executes job at startup via QTimer, writes result JSON, quits; host polls result file (launcher exits early)",
+      "fallback": "no result file after grace -> kill and report; manual Krita GUI remains available",
+      "evidence": "Krita 5.3.5: probe jobs + Claymore validation doc (13 layers, mask, selection mask, exports, .kra) and V6 validation doc (6 layers) both ok=true 2026-12-21",
+      "chars_run": [
+        "claymore",
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "refine.component_cleanup",
+      "phase": "enhance",
+      "title": "Host-side component cleanup (foreign purge / edge decontamination / alpha AA)",
+      "script": "scripts/krita_refine.py refine_layer",
+      "execution": "conditional",
+      "trigger": "a component shows interior foreign pixels or edge colour bleed (separation_qa evidence)",
+      "inputs": [
+        "component RGBA"
+      ],
+      "outputs": [
+        "refined RGBA (staged only)",
+        "per-op report counts"
+      ],
+      "params": {
+        "purge": "interior-only warm pixels (edge strand shading protected; protect_mask for face-containing layers)",
+        "decontaminate": "alpha<200 edge pixels with solid-neighbour support den>0.25 only",
+        "aa_alpha": "opt-in only; disabled by default (speckles wisp strands)"
+      },
+      "decision": "promotion requires separation_qa comparison AND enlarged visual inspection vs accepted version; metrics alone never promote",
+      "fallback": "keep accepted texture (default)",
+      "evidence": "Claymore front hair 2026-12-21: aggressive settings speckled strand tips (visual gate REJECTED); conservative settings still purge-holed warm shadow strands — warmth is not a safe skin proxy on this artwork. Not promoted.",
+      "chars_run": [
+        "claymore"
+      ]
+    },
+    {
+      "id": "refine.master_benchmark",
+      "phase": "enhance",
+      "title": "Master-source reconstruction benchmark (M1 master-RGB / M2 BiRefNet alpha)",
+      "script": "scripts/component_benchmark.py",
+      "doc": "reports/SEPARATION-2026-12-21.md",
+      "execution": "conditional",
+      "trigger": "decomposition-era texture is detail-poor vs the enhanced master",
+      "inputs": [
+        "enhanced master view",
+        "optional BiRefNet RGBA of the master (matte_birefnet.py, env-comfy torch)"
+      ],
+      "outputs": [
+        "candidate textures M1/M2",
+        "separation_qa report",
+        "checkerboard sheet"
+      ],
+      "params": {
+        "M1": "master RGB where master solid, current alpha/shape",
+        "M2": "M1 RGB + BiRefNet alpha gated by master alpha + dilated current alpha + skin exclusion, speckles removed"
+      },
+      "decision": "promote only on localized-defect win vs accepted texture + visual A/B; detail/IoU alone insufficient",
+      "fallback": "keep accepted texture",
+      "evidence": "Claymore front hair 2026-12-21: M1 detail +1.0% (parity, not promoted); M2 detail +26% but halo 2.94->5.80 and silhouette expansion (not promoted). Reproduced exactly by generalized CLI.",
+      "chars_run": [
+        "claymore"
+      ],
+      "limitation": "ViTMatte/SAM2/LaMa weights not present locally (code only in env-comfy); BiRefNet weights cached (ZhengPeng7/BiRefNet) and runnable via env-comfy after timm install"
+    },
+    {
+      "id": "refine.krita_manual",
+      "phase": "enhance",
+      "title": "Manual Krita correction session (.kra artist editing)",
+      "script": "scripts/krita_refine.py --install-plugin, then open .kra in Krita",
+      "execution": "manual",
+      "trigger": "automated candidates fail localized visual review (lock separation, occluded artwork, strand reconstruction)",
+      "inputs": [
+        "validation .kra from enhance.krita_plugin"
+      ],
+      "outputs": [
+        "artist-edited layers/masks exported via plugin job or GUI"
+      ],
+      "params": {
+        "ai_diffusion": "user-installed Krita AI Diffusion plugin present in pykrita dir; not driven headless by knight_polish (manual/GUI only, gated per-component)"
+      },
+      "decision": "artist edits are non-destructive (masks/layers); exports return through separation_qa + composite render gates before any bundle patch",
+      "fallback": "originals preserved in .kra groups HAIR_ORIGINAL",
+      "chars_run": [
+        "claymore"
+      ]
+    },
+    {
+      "id": "verify.separation_qa",
+      "phase": "verify",
+      "title": "Localized separation QA (speckles, transition width, halo, contamination, detail)",
+      "script": "scripts/separation_qa.py",
+      "execution": "automatic",
+      "trigger": "any component candidate (cleanup, master benchmark, Krita export) before promotion",
+      "inputs": [
+        "component RGBA (+ optional reference)"
+      ],
+      "outputs": [
+        "metrics JSON (speckle_px, transition_width, halo_saturation, skin_contamination_frac, detail)"
+      ],
+      "decision": "compare candidate vs accepted + master; localized defects override global IoU/coverage",
+      "evidence": "Claymore/V6 hair baselined 2026-12-21 (e.g. V6 front hair detail_mean 8.2 flat 0.059 vs Claymore 27.2/0.0)",
+      "chars_run": [
+        "claymore",
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "enhance.artist_correction",
+      "phase": "enhance",
+      "title": "Visually-directed localized artwork correction (traced polygons, flow-guided)",
+      "script": "scripts/artist_correction.py",
+      "doc": "reports/SEPARATION-2026-12-21.md",
+      "execution": "conditional",
+      "trigger": "high-magnification inspection (100/200/400%) shows localized defects: fragments, contamination, damaged edges, disconnected residue",
+      "inputs": [
+        "component RGBA",
+        "correction spec JSON (per-character geometry, tracked under workflows/corrections/)"
+      ],
+      "outputs": [
+        "corrected RGBA",
+        "guide overlay (polygons + strand streamlines)",
+        "correction report JSON"
+      ],
+      "params": {
+        "ops": [
+          "remove_components",
+          "remove_polygon(zero|donor)",
+          "fill_holes_in_polygon(enclosed only)",
+          "edge_rebuild_in_polygon",
+          "remove_warm_in_polygon",
+          "remove_dark_in_polygon",
+          "alpha_contrast_in_polygon",
+          "flow_fill_polygon",
+          "flow_edge_snap"
+        ],
+        "flow": "polish_core orientation_field + propagate_orientation + trace_field (same engine as crown_split)",
+        "rule": "no global erosion/dilation/feathering/threshold passes; every change is an explicit traced region"
+      },
+      "decision": "each op is a deliberate visual decision recorded in the spec; composite render + separation_qa + zoomed A/B gates before bundle promotion",
+      "fallback": "rejected spec keeps the accepted texture; original never overwritten",
+      "evidence": "Claymore front hair v6 (2026-12-21): skin/ear residual erased and disconnected fragments removed, crown dash erased, sides sharpened; separation_qa skin_contamination 0.0171->0.0112, halo 2.94->2.57, detail ratio 1.017; composite A/B zoomed clean; promoted sha 3acbfc3478",
+      "chars_run": [
+        "claymore"
+      ],
+      "limitation": "flow_fill inside a fully erased patch produces blotchy donors unless the patch is small; Krita manual brush work remains the fallback for large reconstruction"
+    },
+    {
+      "id": "infra.remote_comfy",
+      "phase": "enhance",
+      "title": "Remote ComfyUI routing (ALONSO RTX 2060)",
+      "script": "scripts/comfy_client.py (COMFY_HOST) + scripts/remote_exec.py",
+      "execution": "conditional",
+      "trigger": "GPU policy or user directs a pass to ALONSO instead of the local RX 6700 XT",
+      "inputs": [
+        "COMFY_HOST env (e.g. http://127.0.0.1:8189 via ssh tunnel)",
+        "local ComfyUI deployment on ALONSO (C:\\Users\\1\\knight-anime-studio\\comfy-src, env-cuda torch cu128)"
+      ],
+      "outputs": [
+        "diffusion outputs as usual"
+      ],
+      "params": {
+        "gpu_pin": "CUDA_VISIBLE_DEVICES=GPU-6906e27d-...(RTX 2060 UUID); torch default is the 4060",
+        "input_transport": "comfy_client.upload_image -> POST /upload/image (local input dir is invisible to a remote server)",
+        "tunnel": "ssh -N -L 127.0.0.1:8189:127.0.0.1:8188 1@100.70.231.35",
+        "keepalive": "ComfyUI must run foreground in a persistent ssh session (Windows OpenSSH kills children when the session ends)"
+      },
+      "decision": "verify system_stats device name before trusting a run; never assume the requested GPU is the one used",
+      "fallback": "local ComfyUI (127.0.0.1:8188) when COMFY_HOST is unset",
+      "evidence": "Claymore hair DreamShaper XL Lightning @0.65 on the 2060: 4 textures, 6-8 s each, system_stats confirmed 'NVIDIA GeForce RTX 2060'; all four components improved detail AND material W1 vs the previously accepted bundle; promoted pre_hairpolish_20261221_040722",
+      "chars_run": [
+        "claymore"
+      ]
+    },
+    {
+      "id": "verify.artist_qa",
+      "phase": "verify",
+      "title": "Separation QA + composite/zoom gates for artist corrections",
+      "script": "scripts/separation_qa.py",
+      "execution": "automatic",
+      "trigger": "any corrected component before promotion",
+      "inputs": [
+        "candidate RGBA",
+        "accepted RGBA"
+      ],
+      "outputs": [
+        "localized metrics + comparison JSON"
+      ],
+      "params": {
+        "checks": [
+          "speckles",
+          "transition_width",
+          "halo_saturation",
+          "skin_contamination_frac",
+          "detail_mean/median",
+          "flat_frac"
+        ]
+      },
+      "decision": "localized defects override global IoU; visual A/B at native + 2x/4x on checker/black/white is required before promotion",
+      "fallback": "keep accepted version",
+      "chars_run": [
+        "claymore",
+        "knight_operator_v6"
+      ]
     }
   ],
   "recipes": [
@@ -1009,6 +1263,90 @@
       },
       "status": "verified",
       "source": "reports/ITERATIONS.md"
+    },
+    {
+      "id": "hair.crown_split_reconcile",
+      "component": "hair",
+      "params": {
+        "script": "crown_split.py",
+        "band": "above hairline+8",
+        "gate_detail_mean_retained": ">=0.90"
+      },
+      "measured": {
+        "cross_layer_ncc": 0.5951,
+        "adopt_px": 15921,
+        "face_skin_mae": 0.0
+      },
+      "status": "verified",
+      "source": "reports/SEPARATION-2026-12-21.md"
+    },
+    {
+      "id": "krita.headless_plugin_job",
+      "component": "component",
+      "params": {
+        "plugin": "knight_polish (pykrita)",
+        "launch": "krita.com --nosplash, KNIGHT_KRITA_JOB env, no file args"
+      },
+      "measured": {
+        "claymore_layers": 13,
+        "v6_layers": 6,
+        "kra_saved": true
+      },
+      "status": "verified",
+      "source": "reports/SEPARATION-2026-12-21.md"
+    },
+    {
+      "id": "separation.master_benchmark_gate",
+      "component": "hair",
+      "params": {
+        "script": "component_benchmark.py",
+        "candidates": [
+          "M1_masterRGB",
+          "M2_birefAlpha"
+        ]
+      },
+      "measured": {
+        "claymore_front_M1_detail_ratio": 1.01,
+        "claymore_front_M2_halo": "2.94->5.80"
+      },
+      "status": "verified",
+      "source": "reports/SEPARATION-2026-12-21.md#benchmark"
+    },
+    {
+      "id": "hair.dreamshaper65.alonso",
+      "component": "hair",
+      "params": {
+        "model": "dreamshaper-lightning",
+        "denoise": 0.65,
+        "max_side": 1440,
+        "comfy_host": "http://127.0.0.1:8189 (ALONSO RTX 2060)"
+      },
+      "measured": {
+        "detail": {
+          "後頭部": "20.5->32.5",
+          "後髪右束": "20.1->24.4",
+          "後髪左束": "20.7->26.4",
+          "前髪": "30.6->30.9"
+        },
+        "material_w1": "all four improved",
+        "seconds_per_texture": "6-8"
+      },
+      "status": "verified",
+      "source": "reports/SEPARATION-2026-12-21.md"
+    },
+    {
+      "id": "hair.artist_correction_v6",
+      "component": "hair",
+      "params": {
+        "spec": "workflows/corrections/claymore_front_hair_v6.json"
+      },
+      "measured": {
+        "skin_contamination": "0.0171->0.0112",
+        "halo": "2.94->2.57",
+        "detail_ratio": 1.017
+      },
+      "status": "verified",
+      "source": "reports/SEPARATION-2026-12-21.md"
     }
   ],
   "character_sequences": {
@@ -1031,7 +1369,13 @@
         "facial_layers",
         "register",
         "painted_blink_curve",
-        "register"
+        "register",
+        "underjawfix (facial_layers canvas-origin bug)",
+        "crown_split (winner=back-head, sha 6f1a26d78a)",
+        "render_qa affine fix (PASS IoU .9657)",
+        "krita validation doc + master benchmark (no promotion)",
+        "hair_polish full-procedural (flow-LIC, staged; kept=False)",
+        "hair_polish full-hybrid DreamShaper 0.65 on ALONSO 2060 (promoted)"
       ],
       "hair_commands_recovered": {
         "report": "reports/CLAYMORE-POLISH-2026-12-20.md#5",

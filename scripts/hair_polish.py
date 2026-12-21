@@ -569,6 +569,14 @@ def diffusion_refine(image: np.ndarray, mask: np.ndarray, out_path: Path,
         rgb = np.where(ba[..., None] > 20, rgb, med).astype(np.uint8)
     Image.fromarray(rgb.astype(np.uint8)).save(COMFY_IN / f"{stem}.png")
     Image.fromarray(bm).save(COMFY_IN / f"{stem}_mask.png")
+    # remote ComfyUI (COMFY_HOST, e.g. ssh-forwarded ALONSO RTX 2060) cannot
+    # see the local input dir - upload the two inputs through the API
+    img_name, mask_name = f"{stem}.png", f"{stem}_mask.png"
+    try:
+        img_name = cc.upload_image(COMFY_IN / img_name)
+        mask_name = cc.upload_image(COMFY_IN / mask_name)
+    except Exception as exc:  # noqa: BLE001 - local server reads files directly
+        print(f"[hair] input upload skipped ({exc!r}); using local filenames", flush=True)
     wf = LAB / "workflows" / preset.get("workflow", "sdxl_masked_refine_api.json")
     if not wf.exists():
         return None, {}
@@ -576,7 +584,7 @@ def diffusion_refine(image: np.ndarray, mask: np.ndarray, out_path: Path,
         workflow=str(wf),
         set=[f"1.inputs.ckpt_name={ckpt}",
              f"2.inputs.text={prompt}", f"3.inputs.text={negative}",
-             f"4.inputs.image={stem}.png", f"14.inputs.image={stem}_mask.png",
+             f"4.inputs.image={img_name}", f"14.inputs.image={mask_name}",
              f"6.inputs.denoise={denoise}", f"6.inputs.steps={steps}",
              f"6.inputs.cfg={cfg}", f"6.inputs.seed={seed}",
              f"6.inputs.sampler_name={preset['sampler']}",

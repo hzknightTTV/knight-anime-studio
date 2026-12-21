@@ -1,0 +1,17 @@
+{
+  "layer": "前髪",
+  "texture_ref": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\claymore\\krita_refine_claymore\\前髪_orig.png",
+  "notes": "v6 eraser-separation approach (no fill tools for surgical removal): skin/ear residual is erased in its traced polygon; strand fragments disconnected BY that erasure are then removed as components (they no longer belong to any standing strand). The see-through area is absorbed by the back-hair layer in composite (verified in staged render + head-turn capture). Crown dash erased similarly. Flow edge-snap retained only for silhouette edge refinement (crown/tufts), alpha contrast on side bands.",
+  "flow_guide": true,
+  "ops": [
+    {"op": "remove_components", "max_area": 120},
+    {"op": "remove_dark_in_polygon", "polygon": [[130, 6], [178, 6], [178, 42], [130, 42]], "lum_max": 110},
+    {"op": "remove_warm_in_polygon", "polygon": [[172, 148], [214, 148], [214, 198], [172, 198]], "warmth_min": 8},
+    {"op": "remove_components", "max_area": 600},
+    {"op": "flow_edge_snap", "polygon": [[95, 85], [165, 85], [165, 150], [95, 150]]},
+    {"op": "remove_warm_in_polygon", "polygon": [[108, 118], [155, 118], [155, 142], [108, 142]], "warmth_min": 10},
+    {"op": "flow_edge_snap", "polygon": [[28, 34], [52, 12], [128, 3], [200, 8], [230, 30], [224, 48], [180, 22], [120, 14], [60, 22]]},
+    {"op": "alpha_contrast_in_polygon", "polygon": [[0, 140], [22, 140], [16, 330], [0, 330]], "strength": 1.6},
+    {"op": "alpha_contrast_in_polygon", "polygon": [[234, 140], [256, 140], [256, 330], [242, 330]], "strength": 1.6}
+  ]
+}

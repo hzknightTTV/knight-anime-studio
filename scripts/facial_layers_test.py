@@ -1,7 +1,8 @@
 """Tests for semantic facial layer derivation (no bundle I/O)."""
 import numpy as np
 
-from facial_layers import _closed_curve, closed_lid, split_iris, under_jaw
+from facial_layers import (_closed_curve, canvas_origin, closed_lid, split_iris,
+                           under_jaw)
 
 
 def _iris():
@@ -46,6 +47,18 @@ def test_under_jaw_is_a_soft_crescent():
     a = out[..., 3]
     assert rep["alpha_px"] > 20
     assert a[0, 0] == 0 and a.max() < 255  # soft, not a hard slab
+
+
+def test_canvas_origin_adds_layer_offset_to_local_origin():
+    # regression: 顎裏 was placed at the raw face-local origin (canvas corner)
+    face = np.zeros((100, 80, 4), np.uint8)
+    face[10:80, 20:60] = [220, 190, 180, 255]
+    neck = np.zeros((100, 80, 4), np.uint8)
+    neck[75:100, 25:55] = [190, 150, 145, 255]
+    _, rep = under_jaw(face, neck)
+    assert canvas_origin((934, 80), rep["origin"]) == (934 + rep["origin"][0],
+                                                       80 + rep["origin"][1])
+    assert canvas_origin((934, 80), rep["origin"]) != tuple(rep["origin"])
 
 
 def test_closed_curve_samples_lash_line_for_every_curve_point():

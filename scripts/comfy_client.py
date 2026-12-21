@@ -28,7 +28,9 @@ from pathlib import Path
 LAB = Path(__file__).resolve().parent.parent
 COMFY = LAB / "comfy-src"
 COMFY_PY = LAB / "env-comfy" / "Scripts" / "python.exe"
-HOST = "http://127.0.0.1:8188"
+# COMFY_HOST selects the ComfyUI endpoint, e.g. an ssh-forwarded ALONSO RTX
+# 2060 instance (http://127.0.0.1:8189) instead of the local RX 6700 XT.
+HOST = os.environ.get("COMFY_HOST", "http://127.0.0.1:8188")
 
 
 def http_json(path: str, payload: dict | None = None, timeout: int = 60):
@@ -44,6 +46,31 @@ def http_json(path: str, payload: dict | None = None, timeout: int = 60):
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")
         raise RuntimeError(f"HTTP {e.code} from {path}: {body[:2000]}") from None
+
+
+def upload_image(path: Path, name: str | None = None, timeout: int = 120) -> str:
+    """Upload a local image to the server's input dir; returns the stored name.
+
+    Required when HOST is remote (e.g. an ssh-forwarded ALONSO ComfyUI):
+    writing into the local comfy-src/input is invisible to that server.
+    """
+    import uuid
+    path = Path(path)
+    fname = name or path.name
+    boundary = "----knight" + uuid.uuid4().hex
+    parts = [
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; "
+        f"filename=\"{fname}\"\r\nContent-Type: image/png\r\n\r\n".encode(),
+        path.read_bytes(), b"\r\n",
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\ntrue\r\n".encode(),
+        f"--{boundary}--\r\n".encode(),
+    ]
+    req = urllib.request.Request(
+        HOST + "/upload/image", data=b"".join(parts),
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        resp = json.loads(r.read().decode("utf-8"))
+    return resp.get("name") or fname
 
 
 def is_up() -> bool:

@@ -1,0 +1,91 @@
+{
+  "metrics": {
+    "current": {
+      "pixels": 41026,
+      "components": 1,
+      "speckle_count": 0,
+      "speckle_px": 0,
+      "transition_width": 1.877,
+      "edge_band_px": 9210,
+      "halo_saturation": 2.94,
+      "skin_contamination_frac": 0.0171,
+      "detail_mean": 27.177,
+      "detail_median": 24.494,
+      "flat_frac": 0.0
+    },
+    "M1f": {
+      "pixels": 41026,
+      "components": 1,
+      "speckle_count": 0,
+      "speckle_px": 0,
+      "transition_width": 1.877,
+      "edge_band_px": 9210,
+      "halo_saturation": 2.78,
+      "skin_contamination_frac": 0.018,
+      "detail_mean": 27.452,
+      "detail_median": 24.432,
+      "flat_frac": 0.0
+    },
+    "M2f": {
+      "pixels": 48790,
+      "components": 1,
+      "speckle_count": 0,
+      "speckle_px": 0,
+      "transition_width": 0.381,
+      "edge_band_px": 1872,
+      "halo_saturation": 5.8,
+      "skin_contamination_frac": 0.0259,
+      "detail_mean": 34.36,
+      "detail_median": 29.333,
+      "flat_frac": 0.0
+    }
+  },
+  "vs_current": {
+    "M1f": {
+      "speckle_px": [
+        0,
+        0
+      ],
+      "transition_width": [
+        1.877,
+        1.877
+      ],
+      "halo_saturation": [
+        2.78,
+        2.94
+      ],
+      "skin_contamination_frac": [
+        0.018,
+        0.0171
+      ],
+      "detail_mean_ratio": 1.01,
+      "flat_frac": [
+        0.0,
+        0.0
+      ]
+    },
+    "M2f": {
+      "speckle_px": [
+        0,
+        0
+      ],
+      "transition_width": [
+        0.381,
+        1.877
+      ],
+      "halo_saturation": [
+        5.8,
+        2.94
+      ],
+      "skin_contamination_frac": [
+        0.0259,
+        0.0171
+      ],
+      "detail_mean_ratio": 1.264,
+      "flat_frac": [
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

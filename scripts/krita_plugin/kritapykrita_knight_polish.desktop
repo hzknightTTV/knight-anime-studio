@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=knight_polish
+Name=KNIGHT Polish
+Name[en_GB]=KNIGHT Polish
+Comment=Headless layered-document jobs for KNIGHT Anime Studio (KNIGHT_KRITA_JOB)
+Comment[en_GB]=Headless layered-document jobs for KNIGHT Anime Studio (KNIGHT_KRITA_JOB)
