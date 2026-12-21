@@ -30,7 +30,7 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\vesper.k2d",
-    "sha256": "7655e1c5cd",
+    "sha256": "f69ee685af",
     "when": "2026-12-21 10:01:36",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\forge_work\\vesper.psd",
     "strict_verify": false,
@@ -110,6 +110,44 @@
         "pass": true,
         "ipd_px": 88.57,
         "ipd_error_px": 0.48,
+        "iris_inside_sclera": {
+          "R": 1.0,
+          "L": 1.0
+        },
+        "sclera_inside_curves": {
+          "R": 1.0,
+          "L": 1.0
+        }
+      }
+    },
+    {
+      "stage": "face_reconstruct",
+      "when": "20261221_105048",
+      "sha256": "61ca3083ff",
+      "backup": "vesper.k2d.pre_facerecon_20261221_105048",
+      "audit": {
+        "pass": true,
+        "ipd_px": 88.0,
+        "ipd_error_px": -0.08,
+        "iris_inside_sclera": {
+          "R": 1.0,
+          "L": 1.0
+        },
+        "sclera_inside_curves": {
+          "R": 1.0,
+          "L": 1.0
+        }
+      }
+    },
+    {
+      "stage": "face_reconstruct",
+      "when": "20261221_105211",
+      "sha256": "f69ee685af",
+      "backup": "vesper.k2d.pre_facerecon_20261221_105211",
+      "audit": {
+        "pass": true,
+        "ipd_px": 88.0,
+        "ipd_error_px": -0.08,
         "iris_inside_sclera": {
           "R": 1.0,
           "L": 1.0

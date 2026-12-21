@@ -208,16 +208,18 @@ def test_no_pale_crescent_below_eye_from_lid_layer():
 def test_face_base_has_no_holes_and_no_baked_hair():
     src = synth_character(300, 700, hair=True)
     canvas, tr = source_in_canvas(src, (512, 512))
-    old = np.zeros((120, 100, 4), np.uint8)
-    old[10:110, 10:90] = (200, 190, 190, 255)
-    old[44:52, 20:80, 3] = 0  # decomposition hole over the mouth
-    lm = fr.measure_face(canvas, face_box_canvas(src.size, tr))
+    fb = face_box_canvas(src.size, tr)
+    old = np.zeros((fb["h"], fb["w"], 4), np.uint8)
+    old[2:-2, 2:-2] = (200, 190, 190, 255)
+    cy, cx = fb["h"] // 2, fb["w"] // 2
+    old[cy - 4:cy + 4, cx - 20:cx + 20, 3] = 0  # decomposition hole over the mouth
+    lm = fr.measure_face(canvas, fb)
     out = fr.build_face_base(lm, canvas, old)
     a = out[..., 3].astype(np.float32) / 255
     # the hole is filled
-    assert a[48, 50] > 0.5
-    # the black fringe was not baked in: the region under it is skin-bright
-    y0, x0 = 40, 40
+    assert a[cy, cx] > 0.5
+    # the black fringe was not baked in: the face core is skin-bright
+    y0, x0 = cy, cx
     assert out[y0, x0, :3].mean() > 90
 
 

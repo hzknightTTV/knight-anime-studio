@@ -60,10 +60,12 @@ SPECS = LAB / "workflows" / "face_specs"
 SCHEMA = "knight_face_reconstruct/1"
 SS = 6  # supersampling for every painted shape
 
-# draw order used when a semantic part has to be inserted
-ORDER = ["輪郭ベース", "頬", "鼻", "眉R", "眉L",
+# canonical Live2D facial draw order (back -> front); mouth atlases are dynamic
+# meshes and stay where the rig put them
+ORDER = ["輪郭ベース", "頬", "鼻",
          "白目R", "瞳ベースR", "瞳孔R", "ハイライト1R", "上まぶた肌R", "上まつ毛R", "下まつ毛R", "閉じ目R",
-         "白目L", "瞳ベースL", "瞳孔L", "ハイライト1L", "上まぶた肌L", "上まつ毛L", "下まつ毛L", "閉じ目L"]
+         "白目L", "瞳ベースL", "瞳孔L", "ハイライト1L", "上まぶた肌L", "上まつ毛L", "下まつ毛L", "閉じ目L",
+         "眉R", "眉L"]
 
 
 # ---------------------------------------------------------------- k2d helpers
@@ -130,13 +132,20 @@ def measure_face(src_c: Image.Image, face_box: dict) -> dict:
         # diameter, sqrt(area) would only measure the ring's stroke
         e["rx"] = max(2.0, e["w"] * 0.5 * 1.15)
         e["ry"] = max(1.5, e["h"] * 0.5 * 1.02)
-    # faces are symmetric: one eye occluded by hair must not shrink the other
+    # faces are symmetric: one eye occluded by hair must not shrink or lower
+    # the other.  Sizes are averaged (weighted to the more visible eye); the
+    # vertical centres are levelled unless the head is genuinely tilted.
     rxs = sorted((eyeR["rx"], eyeL["rx"]))
     rys = sorted((eyeR["ry"], eyeL["ry"]))
     rx_sym = rxs[1] * 0.65 + rxs[0] * 0.35
     ry_sym = rys[1] * 0.65 + rys[0] * 0.35
+    ipd0 = abs(eyeL["cx"] - eyeR["cx"])
+    dy = abs(eyeL["cy"] - eyeR["cy"])
+    level_y = 0.5 * (eyeR["cy"] + eyeL["cy"]) if dy < max(3.0, ipd0 * 0.20) else None
     for e in (eyeR, eyeL):
         e["rx"], e["ry"] = rx_sym, ry_sym
+        if level_y is not None:
+            e["cy"] = level_y
 
     # lips: pink/red pixels below 62% of the face
     lip = (R - G > 22) & (R - B > 8) & (R > 115) & (A > 128) & roi
@@ -311,9 +320,10 @@ def build_eye(side: str, lm: dict, src_c: Image.Image, spec: dict) -> dict[str, 
             if pat.shape[1] < fix.shape[1]:
                 fix[:, pat.shape[1]:] = fix[:, pat.shape[1] - 1:pat.shape[1]]
             pat = fix
-        # keep the source pattern, but reject skin that leaked into the patch
-        skin_px = (pat[..., 0] - pat[..., 1] > 8) & (pat[..., 0] > 180) & (pat[..., 2] > 150)
-        pat = np.where(skin_px[..., None], iris_col[None, None, :], pat)
+        # keep the source pattern, but reject low-saturation pixels that leaked
+        # into the patch (skin, sclera, lashes) - the iris itself is chromatic
+        psat = pat.max(-1) - pat.min(-1)
+        pat = np.where((psat < 30)[..., None], iris_col[None, None, :], pat)
         col = pat * (0.85 + 0.25 * radial[..., None])
     else:
         col = iris_col[None, None, :] * (0.75 + 0.35 * radial[..., None])
@@ -508,6 +518,9 @@ def build_face_base(lm: dict, src_c: Image.Image, old_tex: np.ndarray) -> np.nda
     a8 = cv2.morphologyEx(a8, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     fill = hull.astype(np.float32) * np.clip(prior * 1.25, 0, 1)
     alpha = cv2.GaussianBlur(np.maximum(a8.astype(np.float32), fill), (0, 0), 1.0)
+    # trim the face base to the landmark prior: hair outside the face core is
+    # never part of the face, even if the rig's old alpha covered it
+    alpha *= np.clip(prior * 1.6, 0, 1)
     alpha = np.clip(alpha, 0, 1)
 
     R, G, B = crop[..., 0], crop[..., 1], crop[..., 2]
@@ -633,6 +646,26 @@ def rebuild(model: dict, old_payload: bytes, tex: dict[str, bytes], boxes: dict[
         off += len(blob)
     new_payload = b"".join(parts)
     return nm, new_payload
+
+
+def normalize_facial_order(model: dict) -> int:
+    """Sort the facial layers into the canonical draw order without moving
+    anything else.  Returns the number of layers whose position changed.
+
+    The decomposition/assembly can emit e.g. a pupil behind a lash or a brow in
+    front of an iris; the engine deforms these layers, so a wrong order becomes
+    a visible defect during blink/gaze, not just at rest.
+    """
+    layers = model.get("layers") or []
+    facial = [(i, L) for i, L in enumerate(layers) if L.get("name") in ORDER]
+    if len(facial) < 2:
+        return 0
+    positions = [i for i, _ in facial]
+    ordered = sorted((L for _, L in facial), key=lambda L: ORDER.index(L["name"]))
+    moved = sum(1 for pos, L in zip(positions, ordered) if layers[pos] is not L)
+    for pos, L in zip(positions, ordered):
+        layers[pos] = L
+    return moved
 
 
 def composite(model: dict, payload: bytes, hide: set[str] | None = None) -> Image.Image:
@@ -840,6 +873,7 @@ def main() -> int:
     boxes["鼻"] = box
 
     new_m, new_pay = rebuild(model, payload, tex, boxes)
+    moved = normalize_facial_order(new_m)
     sync_curves(new_m, new_pay, {L["name"]: L for L in new_m["layers"]})
     # mark painted blink so the engine uses the painted closed lid
     new_m["paintedBlink"] = True
@@ -853,7 +887,8 @@ def main() -> int:
     sha = hashlib.sha256(staged.read_bytes()).hexdigest()[:10]
     ab = cdir / "sheets" / f"{cid}_face_reconstruct_ab.png"
     ab_sheet(before, after, src_c, lm, ab)
-    rep.update({"staged": str(staged), "sha256": sha, "ab_sheet": str(ab), "transform": tr})
+    rep.update({"staged": str(staged), "sha256": sha, "ab_sheet": str(ab), "transform": tr,
+                "order_moved": moved})
     print(json.dumps(rep, indent=2, ensure_ascii=False))
     if args.json:
         (cdir / "sheets" / "face_reconstruct.json").write_text(json.dumps(rep, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 10:36:53
+Generated: 2026-12-21 10:54:06
 
 ## Repository
 
-- Branch: `main` at **`affbd44`**
+- Branch: `main` at **`b94e005`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,15 +24,15 @@ Generated: 2026-12-21 10:36:53
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab affbd44 [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab b94e005 [main]`
 
 Recent commits:
 
+- `b94e005 Facial detail sheet: tight-crop and upscale layers so tiny eye/lid parts are inspectable`
 - `affbd44 Face reconstruction from source (Lilith 672cf0b08c), add Vesper end-to-end (7655e1c5cd), previewer upgrades`
 - `09eca2d Review workspace: fix horizontal overflow, add click-to-enlarge layer lightbox & session handoff`
 - `21e6d3f Lilith eyes: remove circular baked skin rings from irises (f6840e7453), tighten sclera & fix manifest labels`
 - `66de6f5 Rename character display names: Seraphine, Morrigan, Eve, Lilith`
-- `819a5db Add Lilith end-to-end character (1024x1024 square-padded fix, sil_iou=0.9849, 551a9c3c1a)`
 
 ## Services
 
@@ -58,10 +58,10 @@ Recent commits:
 | knight_operator_v5 | yes | `24b0c680e9` | `24b0c680e9` |
 | knight_operator_v5legacy | no active bundle | - | - |
 | knight_operator_v6 | yes | `a2b896102b` | `a2b896102b` |
-| lilith | yes | `672cf0b08c` | `672cf0b08c` |
+| lilith | yes | `b994df8a77` | `b994df8a77` |
 | oc_celeste | yes | `364eccf292` | `364eccf292` |
 | second_char | no active bundle | - | - |
-| vesper | yes | `7655e1c5cd` | `7655e1c5cd` |
+| vesper | yes | `f69ee685af` | `f69ee685af` |
 
 ## Current plan
 
@@ -328,6 +328,33 @@ improvement alone never promotes a candidate.
 - The stage camera cannot be driven programmatically; facial close-ups are
   verified in the review workspace and the A/B sheets instead.
 - `inputs/Lillith` (the user's source file) is intentionally left untracked.
+
+## Closeout addendum (facial diagnosis pass)
+
+- **Vesper face (`f69ee685af`)**: diagnosed before enhancing. Confirmed and
+  fixed: left/right eye vertical asymmetry (10 px - now levelled), wrong
+  facial draw order (16 layers re-sorted into the canonical Live2D order:
+  sclera -> iris -> pupil -> glint -> lid -> upper lash -> lower lash ->
+  closed lid), missing `眉L` and `鼻`, face-base interior holes that showed
+  the neck as grey patches, and face-base hair baked in (landmark-prior alpha
+  trim). Audited: IPD error -0.08 px, iris-inside-sclera 1.0,
+  sclera-inside-curves 1.0, mint spiral palette dE 28.0/25.3, mouth mesh
+  rest bbox bottom-aligned with the measured lips.
+- **Reusable diagnostics**: `scripts/mouth_mesh_render.py` rasterizes the
+  P2L mouth meshes at rest (the mouth is a mesh, invisible in layer
+  composites) so mouth registration can be checked against source lips;
+  `facial_landmarks.py` now pads non-square sources; `face_reconstruct.py`
+  normalizes facial draw order and levels eye symmetry.
+- Full suite: 298 passed, 5 subtests passed.
+
+## Known defects still open
+- Vesper face band MAE 29.08 (hair over the face and the pale face base
+  dominate the metric); her brow is still partly occluded by `前髪`.
+- Lilith face band MAE 16.15.
+- Hair DreamShaper 0.65 pass not run in this session: ALONSO ComfyUI is not
+  running and the 8189 tunnel is down; local ComfyUI (RX 6700 XT, :8188) is up.
+  Commands when the tunnel is restored:
+  `python scripts\hair_polish.py --id <cid> --mode full-hybrid --denoise 0.65 --max-side 1440 --stage --apply`
 
 ## Resume
 
