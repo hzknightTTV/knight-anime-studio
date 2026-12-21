@@ -168,3 +168,26 @@ improvement alone never promotes a candidate.
 8. `auto_qa` layer-space checks remain noisy on decomposition PNGs.
 9. True hair-lock separation for bridged masses (flow watershed or manual).
 10. ALONSO ComfyUI runs in a persistent ssh session, not a service.
+
+## Session closeout (2026-12-21, second pass)
+
+### Completed & promoted
+- **Claymore (`80fee9f97e`)**: Replaced face-contaminated `full/back hair.png` layers with pure faceless silver hair from `head/claymore/back hair.png` (`後頭部` `skin_frac=0.0002`, `flat=0.0000`, `detail=7.08`), decontaminated crown edges, cleaned static baked eyes & center forehead smudge out of `輪郭ベース`, realigned all eye parts to measured sockets, rebuilt 4x supersampled sclera/iris/pupil/dual-glint highlight/winged lashes/closed lid/crescent under-jaw, rebuilt anti-aliased `口P2L_0` teeth/tongue, enabled `cornealGloss: true`. Verified on live WebGPU stage, `render_qa` PASS (`iou=0.9635`, `profile_corr=0.9992`), 0 audit defects.
+- **V5 hair workflow across all operators (ALONSO RTX 2060, `hair.dreamshaper65.alonso`, DreamShaper XL Lightning @ 0.65)**:
+  - `knight_operator` (`b2d7f016e5`): detail 3.01-11.21 -> 7.53-17.23, flat -> 0.000-0.015, W1 improved on back strands.
+  - `knight_operator_v3` (`5cd8429896`): detail 2.90-14.14 -> 7.66-16.86, flat -> 0.000-0.005.
+  - `knight_operator_v4` (`52bbb337b0`): detail 2.90-6.58 -> 7.42-11.52, flat 0.24-0.29 -> 0.000-0.009.
+  - `knight_operator_v5` (`45112d9cd1`): detail 1.85-8.52 -> 9.53-12.59, flat 0.33-0.47 -> 0.001-0.005.
+  - `knight_operator_v6` (`40289cdbf6`): superior existing V5 hair preserved; 7 Celeste facial layers backported.
+- **Celeste demo facial parity**: 6/6 characters now carry `paintedBlink: true`, `browAmp: 15`, `瞳孔`, `ハイライト1`, `閉じ目`, and `顎裏` (`knight_operator_v5` emits right-eye parts where bangs occlude left eye).
+- **Review workspace (`http://127.0.0.1:8801`)**: Added `GET /api/parity` JSON endpoint, Library parity matrix dashboard with quick actions (`Inspect`, `Compare vs Celeste`, `Stage`), fixed paired A/B synchronized viewer bug, added Compare filter chips (`all`/`diff`/`hair`/`eye`/`face`), background selector (`dark`/`checker`/`white`/`black`), alpha mask toggle, and `?tab=&b=` deep-linking. All workspace sheets refreshed (0 audit defects).
+- **Registry**: Added `hair.pure_back_hair_swap`, `face.celeste_demo_upgrade`, and `verify.parity_matrix` to `workflows/pipeline_registry.json`. Verified discoverable via `capability_index.py`.
+- **Tests**: `270 passed, 5 subtests passed`. All `pre_*` bundle backups preserved.
+
+### Remaining visual & workflow deficiencies
+1. **Claymore mislabeled decomposition layers**: `[12] 鼻` carries chest armor pixels and `[27]/[28] 眉R/L` carry shoulder armor pixels (kept intact so armor remains visible); proper semantic relabeling/extraction of dedicated eyebrows & nose belongs in a future decomposition/rig pass.
+2. **Operators `後頭部` face-occluded center**: `knight_operator`, `v3`, `v4`, and `v5` still have face/skin pixels or flat occluded fill inside the center of `後頭部` (hidden behind `輪郭ベース` at rest, but visible if isolating `头发`). Replacing with pure faceless hair requires clean faceless source separation or manual Krita masking.
+3. **`knight_operator_v4` render_qa IoU**: `0.8761` (still `PASS=True`, `profile_corr=0.9997`, sheet IoU `0.9777`, zero detached/misaligned layers) — slightly tighter silhouette margin against `rgba.png` than other rigs.
+4. **Claymore mid-blink & teeth**: Full blink (`eyeOpen=0`) is crisp, while frozen mid-blink frames show slightly soft descending lid edges; `口P2L_0` teeth arch is clean and anti-aliased but further anatomical polish (hand-painted lip/teeth/tongue texture) can bring it closer to Celeste's illustrated mouth.
+5. **Operator facial layers are procedurally derived**: `facial_layers.py` lifts/paints pupil, highlight, closed lid, and under-jaw from existing textures rather than originating from an NB3-style semantic decomposition.
+6. **Workflow gaps carried over**: `knight_operator_v5` / `v4` / `v3` / `v1` automated `hair_polish` gate returned `kept=False` solely due to warm-pixel checks in the face-occluded center (requiring a face-occlusion mask in `hair_polish` semantic checks); ViTMatte/SAM2/LaMa weights still missing; HYDRA vision QA advisory only; NATS publishing unavailable; ALONSO ComfyUI runs in an ssh session rather than a service.

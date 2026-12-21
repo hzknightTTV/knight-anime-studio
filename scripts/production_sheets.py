@@ -901,7 +901,23 @@ panel("compare", `<h2>universal comparison - any two characters or versions</h2>
   <div class="kpi" id="c-kpi"></div>
   <h2 style="margin-top:14px">rig / model differences (recovered fields only)</h2>
   <table id="c-rig"></table>
-  <h2 style="margin-top:14px">semantic component matches - click a thumbnail for the synchronized viewer</h2>
+  <h2 style="margin-top:14px">semantic component matches - click a thumbnail for the synchronized A/B viewer</h2>
+  <div class="toolbar" id="c-filters">
+    <button class="chip on" data-f="all">all</button>
+    <button class="chip" data-f="diff">differences only</button>
+    <button class="chip" data-f="hair">hair</button>
+    <button class="chip" data-f="eye">eyes</button>
+    <button class="chip" data-f="face">face &amp; mouth</button>
+    <span style="flex:1"></span>
+    <label>bg</label>
+    <select id="c-bg" style="background:#1d1d26;color:#e6e6ee;border:1px solid #2c2c38;border-radius:6px;padding:3px 6px">
+      <option value="#0a0a0e">dark</option>
+      <option value="repeating-conic-gradient(#383a44 0% 25%, #262830 0% 50%) 50% / 14px 14px">checker</option>
+      <option value="#ffffff">white</option>
+      <option value="#000000">black</option>
+    </select>
+    <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input id="c-alpha" type="checkbox"> alpha mask</label>
+  </div>
   <div id="c-matches"></div>
   <h2 style="margin-top:14px">live A/B - both characters driven with the same parameters</h2>
   <div class="toolbar">
@@ -931,15 +947,17 @@ function cmpVersionOptions(sel, cid, value){
   sel.innerHTML = `<option value="">current (${esc(c.current_sha||"-")})</option>` +
     vs.map(v=>`<option value="${esc(v.file)}" ${v.file===value?"selected":""}>${esc(v.kind)} ${esc(v.stamp)} · ${esc(v.sha||"")}</option>`).join("");
 }
+let CMP_FILTER = "all";
 function cmpInit(){
   if(!LIB.length){ setTimeout(cmpInit, 300); return; }
+  const qp = new URLSearchParams(location.search);
   const p = cmpPair();
-  const a = p.a || D.id;
-  const b = p.b || (a === "oc_celeste" ? "knight_operator_v6" : "oc_celeste");
+  const a = qp.get("a") || p.a || D.id;
+  const b = qp.get("b") || p.b || (a === "oc_celeste" ? "knight_operator_v6" : "oc_celeste");
   cmpCharOptions(document.getElementById("c-a"), a);
   cmpCharOptions(document.getElementById("c-b"), b);
-  cmpVersionOptions(document.getElementById("c-av"), a, p.av || "");
-  cmpVersionOptions(document.getElementById("c-bv"), b, p.bv || "");
+  cmpVersionOptions(document.getElementById("c-av"), a, qp.get("av") || p.av || "");
+  cmpVersionOptions(document.getElementById("c-bv"), b, qp.get("bv") || p.bv || "");
   document.getElementById("c-a").onchange = (e)=>{ cmpVersionOptions(document.getElementById("c-av"), e.target.value, ""); };
   document.getElementById("c-b").onchange = (e)=>{ cmpVersionOptions(document.getElementById("c-bv"), e.target.value, ""); };
   document.getElementById("c-swap").onclick = ()=>{
@@ -950,6 +968,15 @@ function cmpInit(){
     runCompare();
   };
   document.getElementById("c-run").onclick = runCompare;
+  document.querySelectorAll("#c-filters button[data-f]").forEach(btn=>{
+    btn.onclick = ()=>{
+      CMP_FILTER = btn.dataset.f;
+      document.querySelectorAll("#c-filters button[data-f]").forEach(x=>x.classList.toggle("on", x===btn));
+      renderCompare();
+    };
+  });
+  document.getElementById("c-bg").onchange = renderCompare;
+  document.getElementById("c-alpha").onchange = renderCompare;
   if(!CMP) runCompare();
 }
 async function runCompare(){
@@ -984,26 +1011,38 @@ function renderCompare(){
     ? `<tr><th>field</th><th>A</th><th>B</th></tr>` + Object.entries(diff).map(([k,v])=>
         `<tr><td>${esc(k)}</td><td><code>${esc(JSON.stringify(v.a))}</code></td><td><code>${esc(JSON.stringify(v.b))}</code></td></tr>`).join("")
     : `<tr><td class="good">no recovered model-field differences</td></tr>`;
-  document.getElementById("c-matches").innerHTML = (CMP.matches||[]).map((m,mi)=>{
+  const bg = (document.getElementById("c-bg") || {}).value || "#0a0a0e";
+  const useAlpha = !!(document.getElementById("c-alpha") || {}).checked;
+  const matches = (CMP.matches||[]).filter(m=>{
+    if(CMP_FILTER==="diff") return m.status!=="both";
+    const key = ((m.category||"") + " " + (m.label||"")).toLowerCase();
+    if(CMP_FILTER==="hair") return key.includes("hair");
+    if(CMP_FILTER==="eye") return key.includes("eye") || key.includes("lash") || key.includes("pupil") || key.includes("brow") || key.includes("sclera") || key.includes("iris");
+    if(CMP_FILTER==="face") return key.includes("face") || key.includes("mouth") || key.includes("jaw") || key.includes("nose") || key.includes("ear") || key.includes("chin");
+    return true;
+  });
+  document.getElementById("c-matches").innerHTML = matches.length ? matches.map((m,mi)=>{
     const rows = m.pairs.map((p,pi)=>{
       const a=p.a, b=p.b;
-      const cell = (e, side) => {
+      const aVer = CMP.a.version==="current"?"":CMP.a.version;
+      const bVer = CMP.b.version==="current"?"":CMP.b.version;
+      const uA = a ? cmpUrl(CMP.a.id, aVer, a.idx, useAlpha) : "";
+      const uB = b ? cmpUrl(CMP.b.id, bVer, b.idx, useAlpha) : "";
+      const cell = (e, side, url) => {
         if(!e) return `<td style="color:#666">not available</td>`;
-        const ver = side==="A" ? (CMP.a.version==="current"?"":CMP.a.version) : (CMP.b.version==="current"?"":CMP.b.version);
-        const cid = side==="A" ? CMP.a.id : CMP.b.id;
-        return `<td><figure style="margin:0"><img loading="lazy" style="width:150px;height:110px;object-fit:contain;background:#0a0a0e;border:1px solid #2c2c38;border-radius:6px;cursor:zoom-in"
-          data-a="${side==='A'?cmpUrl(cid,ver,e.idx,false):''}" data-b="${side==='B'?cmpUrl(cid,ver,e.idx,false):''}"
-          src="${cmpUrl(cid,ver,e.idx,false)}"><figcaption style="font-size:10px;color:#9a9aa8">${esc(e.name)}${e.hidden?" · hidden":""}<br>${esc((e.box||[]).join(","))}</figcaption></figure></td>`;
+        return `<td><figure style="margin:0"><img loading="lazy" style="width:150px;height:110px;object-fit:contain;background:${bg};border:1px solid #2c2c38;border-radius:6px;cursor:zoom-in"
+          data-pa="${esc(uA||uB)}" data-pb="${esc(uB||uA)}" data-lbl="${esc(m.label + ' · ' + e.name)}"
+          src="${esc(url)}"><figcaption style="font-size:10px;color:#9a9aa8">${esc(e.name)}${e.hidden?" · hidden":""}<br>${esc((e.box||[]).join(","))}</figcaption></figure></td>`;
       };
-      return `<tr>${cell(a,"A")}${cell(b,"B")}<td style="color:#9a9aa8;font-size:11px">pair score ${p.score??"-"}${p.inferred?" · inferred pairing":""}</td></tr>`;
+      return `<tr>${cell(a,"A",uA)}${cell(b,"B",uB)}<td style="color:#9a9aa8;font-size:11px">pair score ${p.score??"-"}${p.inferred?" · inferred pairing":""}</td></tr>`;
     }).join("");
-    return `<details ${mi<6?"open":""} style="margin:8px 0;background:#17171e;border:1px solid #2c2c38;border-radius:10px;padding:8px">
+    return `<details ${mi<6||CMP_FILTER!=="all"?"open":""} style="margin:8px 0;background:#17171e;border:1px solid #2c2c38;border-radius:10px;padding:8px">
       <summary style="cursor:pointer"><b>${esc(m.label)}</b> <span style="color:#9a9aa8">${esc(m.category)}</span>
         <span class="badge ${m.status==="both"?"good":"warn"}">${esc(m.status)}</span></summary>
       <table>${rows}</table></details>`;
-  }).join("");
+  }).join("") : `<div style="color:#9a9aa8;padding:12px">no categories match filter "${esc(CMP_FILTER)}"</div>`;
   document.querySelectorAll("#c-matches img").forEach(im=>{
-    im.onclick = ()=>{ const a=im.dataset.a, b=im.dataset.b; openCmpViewer(a||b, b||a, (a?"A":"B")+" layer"); };
+    im.onclick = ()=>{ openCmpViewer(im.dataset.pa, im.dataset.pb, im.dataset.lbl || "A / B"); };
   });
 }
 function openCmpViewer(aUrl, bUrl, label){
@@ -1212,7 +1251,8 @@ document.getElementById("w-save-override").onclick=async()=>{
 };
 refreshWorkflow();
 
-show("overview");
+const _initTab = new URLSearchParams(location.search).get("tab");
+show(_initTab && TABS.some(t=>t[0]===_initTab) ? _initTab : "overview");
 </script></body></html>"""
 
 

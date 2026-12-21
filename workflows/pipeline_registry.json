@@ -1432,6 +1432,80 @@
       },
       "status": "verified",
       "source": "reports/SEPARATION-2026-12-21.md"
+    },
+    {
+      "id": "hair.pure_back_hair_swap",
+      "component": "hair",
+      "params": {
+        "script": "scripts/claymore_upgrade.py",
+        "source": "outputs/studio/<id>/head/<id>/back hair.png",
+        "edge_decontaminate": true,
+        "scale": "2x Lanczos to 2048x2048 K2D canvas"
+      },
+      "measured": {
+        "claymore_skin_frac": {
+          "後頭部": 0.0002,
+          "後髪右束": 0.0029,
+          "後髪左束": 0.0041,
+          "前髪": 0.0042
+        },
+        "claymore_flat_frac": 0.0,
+        "claymore_profile_corr": 0.9992
+      },
+      "status": "verified",
+      "source": "scripts/claymore_upgrade.py"
+    },
+    {
+      "id": "face.celeste_demo_upgrade",
+      "component": "face",
+      "params": {
+        "script": "scripts/claymore_upgrade.py (full rebuild) + scripts/facial_layers.py (backport)",
+        "supersample": "4x",
+        "flags": {
+          "paintedBlink": true,
+          "browAmp": 15,
+          "cornealGloss": true
+        },
+        "parts": [
+          "輪郭ベース",
+          "白目R/L",
+          "瞳ベースR/L",
+          "瞳孔R/L",
+          "ハイライト1R/L",
+          "上まつ毛R/L",
+          "下まつ毛R/L",
+          "上まぶた肌R/L",
+          "閉じ目R/L",
+          "顎裏",
+          "口P2L_0"
+        ]
+      },
+      "measured": {
+        "parity_across_chars": "6/6 pass render_qa, 0 audit defects, paintedBlink=True, browAmp=15"
+      },
+      "status": "verified",
+      "source": "scripts/claymore_upgrade.py"
+    },
+    {
+      "id": "verify.parity_matrix",
+      "component": "workspace",
+      "params": {
+        "endpoint": "GET http://127.0.0.1:8801/api/parity",
+        "compare_deep_link": "http://127.0.0.1:8801/workspace/<id>?tab=compare&b=oc_celeste",
+        "features": [
+          "parity scoreboard",
+          "filter chips",
+          "bg selector (dark/checker/white/black)",
+          "alpha mask toggle",
+          "fixed paired A/B viewer"
+        ]
+      },
+      "measured": {
+        "chars_reported": 7,
+        "tests_passed": "workspace_server_test + character_compare_test (19 passed)"
+      },
+      "status": "verified",
+      "source": "scripts/workspace_server.py + scripts/production_sheets.py"
     }
   ],
   "character_sequences": {

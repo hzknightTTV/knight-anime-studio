@@ -27,7 +27,7 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\knight_operator_v3.k2d",
-    "sha256": "e7716e7ea9",
+    "sha256": "5cd8429896",
     "when": "2026-12-19 12:52:00",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v3\\forge_work\\knight_operator_v3.psd",
     "strict_verify": false,
@@ -35,7 +35,7 @@
   },
   "stage": {
     "registered": true,
-    "when": "2026-12-19 12:26:44"
+    "when": "2026-12-21 05:42:00"
   },
   "history": [
     {
@@ -80,6 +80,35 @@
     {
       "stage": "register",
       "when": "2026-12-19 12:26:44"
+    },
+    {
+      "stage": "hair_polish_v5_ds065",
+      "when": "20261221_054154",
+      "sha256": "47d7a38fcb",
+      "recipe": "hair.dreamshaper65.alonso",
+      "host": "alonso_2060"
+    },
+    {
+      "stage": "facial_layers",
+      "when": "20261221_054156",
+      "sha256": "5cd8429896",
+      "parts": [
+        "closedL",
+        "closedR",
+        "irisL",
+        "irisR",
+        "iris_baseL",
+        "iris_baseR",
+        "under_jaw"
+      ]
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 05:41:57"
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 05:42:00"
     }
   ],
   "naming": {

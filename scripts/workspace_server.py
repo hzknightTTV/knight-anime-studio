@@ -490,30 +490,140 @@ def library(root: Path = OUT, include_demo: bool = True) -> list[dict]:
     return rows
 
 
+def parity_matrix(root: Path = OUT) -> list[dict]:
+    """Cross-character parity summary vs the Celeste demo recipe (for UI + agents)."""
+    import sys
+    if str(SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS))
+    from k2d_bundle import read_bundle
+    rows = []
+    for r in library(root, include_demo=True):
+        cid = r["id"]
+        if cid == "oc_celeste":
+            p = LAB / "forge-src" / "stage" / "oc_celeste.k2d"
+        else:
+            p = current_k2d(cid, root)
+        if not p.exists():
+            continue
+        try:
+            _, _, m = read_bundle(p)
+        except Exception:
+            continue
+        names = {L.get("name", "") for L in m.get("layers", [])}
+        # latest metrics/sheets summary if present
+        iou = None
+        face_mae = None
+        defects = None
+        cdir = root / cid
+        if cdir.exists():
+            rq_files = sorted(cdir.glob("render_qa*.json"), key=lambda f: f.stat().st_mtime)
+            if rq_files:
+                try:
+                    rep = json.loads(rq_files[-1].read_text(encoding="utf-8"))
+                    iou = rep.get("silhouette_iou")
+                except (OSError, ValueError):
+                    pass
+        mp = root / cid / "metrics.json"
+        if mp.exists():
+            try:
+                mt = json.loads(mp.read_text(encoding="utf-8"))
+                if iou is None:
+                    iou = mt.get("iou")
+                face_mae = (mt.get("regions") or {}).get("face", {}).get("mae") or mt.get("face_mae")
+                defects = mt.get("audit_defects")
+            except (OSError, ValueError):
+                pass
+        rows.append({
+            "id": cid,
+            "title": r.get("title") or cid,
+            "display": r.get("display") or "",
+            "kind": r.get("kind") or "studio",
+            "sha": _sha10(p) or r.get("current_sha"),
+            "layers": len(m.get("layers", [])),
+            "paintedBlink": bool(m.get("paintedBlink")),
+            "browAmp": m.get("browAmp"),
+            "cornealGloss": bool(m.get("cornealGloss")),
+            "pupil": ("瞳孔R" in names or "瞳孔L" in names),
+            "highlight": ("ハイライト1R" in names or "ハイライト1L" in names),
+            "closedLid": ("閉じ目R" in names or "閉じ目L" in names),
+            "underJaw": ("顎裏" in names),
+            "iou": round(float(iou), 4) if iou is not None else None,
+            "faceMae": round(float(face_mae), 2) if face_mae is not None else None,
+            "defects": defects,
+            "workspace_url": f"/workspace/{cid}" if (r.get("workspace") or r.get("kind") == "studio") else None,
+            "compare_url": f"/workspace/{cid}?tab=compare&b=oc_celeste" if cid != "oc_celeste" and (r.get("workspace") or r.get("kind") == "studio") else None,
+            "stage_url": f"http://127.0.0.1:8798/stage/?char={cid}",
+        })
+    return rows
+
+
 def library_html(root: Path = OUT) -> str:
-    """Self-updating character library page - new characters appear automatically."""
+    """Self-updating character library page with demo parity scoreboard."""
     rows = library(root)
     cards = []
     for r in rows:
         href = f"/workspace/{r['id']}" if r.get("workspace") or r.get("kind") == "studio" else r.get("stage_url") or "#"
         vers = len(r.get("versions") or [])
+        cmp_btn = (f'<a class="mini" href="/workspace/{r["id"]}?tab=compare&b=oc_celeste" onclick="event.stopPropagation()">Compare vs Celeste</a>'
+                   if r["id"] != "oc_celeste" and (r.get("workspace") or r.get("kind") == "studio") else '')
+        stage_btn = f'<a class="mini" href="http://127.0.0.1:8798/stage/?char={r["id"]}" target="_blank" onclick="event.stopPropagation()">Stage</a>'
         cards.append(
-            f'<a class="card" href="{href}">'
-            f'<img loading="lazy" src="{r["thumbnail"]}" alt="">'
+            f'<div class="card"><a href="{href}">'
+            f'<img loading="lazy" src="{r["thumbnail"]}" alt=""></a>'
             f'<div class="meta"><b>{r["title"]}</b><span>{r.get("display") or ""} '
             f'&middot; {r.get("revision") or ""} &middot; {r["id"]}</span><span>{vers} version(s) &middot; sha '
-            f'{r.get("current_sha") or "-"}</span></div></a>')
+            f'{r.get("current_sha") or "-"}</span>'
+            f'<div class="actions"><a class="mini primary" href="{href}">Inspect</a>{cmp_btn}{stage_btn}</div></div></div>')
+
+    parity = parity_matrix(root)
+    def _chk(v):
+        return '<span class="ok">Y</span>' if v else '<span class="no">-</span>'
+    prows = []
+    for p in parity:
+        is_demo = p["id"] == "oc_celeste"
+        badge = ' <span class="tag">DEMO</span>' if is_demo else ''
+        actions = (f'<a class="mini" href="{p["compare_url"]}">vs Celeste</a> ' if p.get("compare_url") else '')
+        actions += f'<a class="mini" href="{p["stage_url"]}" target="_blank">Stage</a>'
+        prows.append(
+            f'<tr class="{"demo" if is_demo else ""}">'
+            f'<td><b>{p["title"]}</b>{badge}<br><span class="dim">{p["id"]}</span></td>'
+            f'<td><code>{p["sha"] or "-"}</code></td>'
+            f'<td>{p["layers"]}</td>'
+            f'<td>{_chk(p["paintedBlink"])}</td>'
+            f'<td>{p["browAmp"] if p["browAmp"] is not None else "-"}</td>'
+            f'<td>{_chk(p["pupil"])}</td>'
+            f'<td>{_chk(p["highlight"])}</td>'
+            f'<td>{_chk(p["closedLid"])}</td>'
+            f'<td>{_chk(p["underJaw"])}</td>'
+            f'<td>{p["iou"] if p["iou"] is not None else "-"}</td>'
+            f'<td>{actions}</td></tr>')
     return f"""<!doctype html><html><head><meta charset="utf-8">
 <title>KNIGHT Anime Studio - character library</title>
 <style>body{{margin:0;background:#0e0e12;color:#e6e6ee;font:13px/1.4 "Segoe UI",system-ui,sans-serif}}
-header{{padding:14px 18px;border-bottom:1px solid #2c2c38;font-size:16px;font-weight:600}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;padding:16px}}
-.card{{background:#17171e;border:1px solid #2c2c38;border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;display:block}}
-.card:hover{{border-color:#ff3d6e}}.card img{{width:100%;aspect-ratio:1/1;object-fit:contain;background:#0a0a0e}}
-.meta{{padding:8px 10px;display:grid;gap:2px}}.meta b{{font-size:13px}}.meta span{{color:#9a9aa8;font-size:11px}}
-</style></head><body><header>KNIGHT Anime Studio &middot; character library
-<span style="color:#9a9aa8;font-weight:400;font-size:12px">({len(rows)} characters, auto-discovered)</span></header>
-<div class="grid">{''.join(cards)}</div></body></html>"""
+header{{padding:14px 18px;border-bottom:1px solid #2c2c38;font-size:16px;font-weight:600;display:flex;justify-content:space-between;align-items:center}}
+header a{{color:#9a9aa8;font-size:12px;font-weight:400;text-decoration:none;border:1px solid #2c2c38;border-radius:8px;padding:4px 10px}}
+header a:hover{{border-color:#ff3d6e;color:#fff}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px;padding:16px}}
+.card{{background:#17171e;border:1px solid #2c2c38;border-radius:12px;overflow:hidden;color:inherit;display:block}}
+.card:hover{{border-color:#ff3d6e}}.card img{{width:100%;aspect-ratio:1/1;object-fit:contain;background:#0a0a0e;display:block}}
+.meta{{padding:8px 10px;display:grid;gap:3px}}.meta b{{font-size:13px}}.meta span,.dim{{color:#9a9aa8;font-size:11px}}
+.actions{{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}}
+.mini{{font-size:10px;padding:2px 7px;border-radius:6px;border:1px solid #2c2c38;color:#d6d6e2;text-decoration:none;background:#1d1d26}}
+.mini:hover{{border-color:#ff3d6e;color:#fff}}.mini.primary{{background:#ff3d6e22;border-color:#ff3d6e88}}
+.panel{{margin:0 16px 24px;background:#17171e;border:1px solid #2c2c38;border-radius:12px;padding:12px 14px;overflow-x:auto}}
+.panel h2{{margin:0 0 10px;font-size:14px}}
+table{{border-collapse:collapse;width:100%;font-size:12px}}th,td{{padding:6px 8px;border-bottom:1px solid #262632;text-align:left}}
+th{{color:#9a9aa8;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.03em}}
+tr.demo td{{background:#1f1f2b}}.ok{{color:#4ade80;font-weight:700}}.no{{color:#6b6b7b}}
+.tag{{background:#ff3d6e33;color:#ff8aa8;font-size:9px;padding:1px 5px;border-radius:4px;margin-left:4px;vertical-align:middle}}
+</style></head><body><header><div>KNIGHT Anime Studio &middot; character library
+<span style="color:#9a9aa8;font-weight:400;font-size:12px">({len(rows)} characters, auto-discovered)</span></div>
+<div style="display:flex;gap:8px"><a href="/api/parity" target="_blank">/api/parity JSON</a>
+<a href="http://127.0.0.1:8798/stage/" target="_blank">Live Stage</a></div></header>
+<div class="grid">{''.join(cards)}</div>
+<div class="panel"><h2>Demo recipe parity matrix (vs oc_celeste)</h2>
+<table><tr><th>Character</th><th>Bundle</th><th>Layers</th><th>paintedBlink</th><th>browAmp</th><th>Pupil</th><th>Highlight</th><th>Closed Lid</th><th>Under-Jaw</th><th>Render IoU</th><th>Actions</th></tr>
+{''.join(prows)}</table></div></body></html>"""
 
 
 def open_asset(cid: str, editor: str, file: str = "", root: Path = OUT) -> dict:
@@ -625,6 +735,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"characters": characters(self.root)})
             if u.path == "/api/library":
                 return self._json(200, {"characters": library(self.root)})
+            if u.path == "/api/parity":
+                return self._json(200, {"parity": parity_matrix(self.root)})
             if u.path == "/api/thumbnail":
                 p = thumbnail(cid, self.root)
                 if p is None:
