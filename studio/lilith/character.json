@@ -1,0 +1,102 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "lilith",
+  "title": "Lilith",
+  "created": "2026-12-21 08:33:11",
+  "prompt": "",
+  "negative_prompt": "",
+  "seed": 42,
+  "art": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\lilith\\art.png",
+    "source": "external-import",
+    "origin": "inputs\\Lillith"
+  },
+  "prep": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\lilith\\rgba.png",
+    "note": "original RGBA WebP matte preserved"
+  },
+  "decompose": {
+    "profile": "balanced",
+    "device": "alonso",
+    "when": "2026-12-21 08:47:32",
+    "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\lilith\\full\\lilith",
+    "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\lilith\\head\\lilith",
+    "psd": "",
+    "total_sec": 809.5,
+    "layers": 50,
+    "structure_opt": false,
+    "cache": "miss"
+  },
+  "rig": {
+    "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\lilith\\lilith.k2d",
+    "sha256": "279316c86d",
+    "when": "2026-12-21 08:48:03",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\lilith\\forge_work\\lilith.psd",
+    "strict_verify": false,
+    "cache": "miss"
+  },
+  "stage": {},
+  "displayVersion": "V1",
+  "internalId": "lilith",
+  "naming": {
+    "family": "lilith",
+    "artworkVersion": "v1",
+    "displayName": "Lilith",
+    "productionRevision": "rev1",
+    "productionId": "lilith",
+    "aliases": [
+      "lilith",
+      "Lilith",
+      "Lillith"
+    ],
+    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+  },
+  "history": [
+    {
+      "stage": "decompose",
+      "when": "2026-12-21 08:47:32",
+      "profile": "balanced",
+      "device": "alonso",
+      "total_sec": 809.5,
+      "cache": "miss",
+      "structure_opt": false
+    },
+    {
+      "stage": "repair",
+      "when": "2026-12-21 08:47:57"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-21 08:47:58"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-21 08:48:03",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\lilith\\lilith.k2d",
+      "sha256": "5db622901d",
+      "cache": "miss",
+      "identical_sha": false,
+      "visual_problems": []
+    },
+    {
+      "stage": "hair_mask_refine",
+      "when": "20261221_084818",
+      "sha256": "c804587129",
+      "stats": {
+        "specks_removed_px": 36,
+        "edge_aa_px": 258,
+        "decontaminated_px": 0
+      }
+    },
+    {
+      "stage": "hair_mask_refine",
+      "when": "20261221_085022",
+      "sha256": "279316c86d",
+      "stats": {
+        "specks_removed_px": 0,
+        "edge_aa_px": 2517,
+        "decontaminated_px": 809
+      }
+    }
+  ]
+}
