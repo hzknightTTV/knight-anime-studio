@@ -24,5 +24,6 @@ def test_claymore_live_bundle_face_and_eyes_qa():
     qa = cfe.run_visual_qa(model, pay, src_2k)
     assert qa["face_base_white_hair_frac"] < 0.02, qa
     assert qa["face_base_baked_dark_frac"] < 0.02, qa
-    assert qa["eye_corr_vs_source"] >= 0.72, qa
+    assert qa["anatomical_bounds_ok"] is True, qa
+    assert qa["eye_corr_vs_source"] >= 0.85, qa
     assert qa["pass"] is True, qa

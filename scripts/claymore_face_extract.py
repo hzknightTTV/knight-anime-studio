@@ -59,11 +59,30 @@ def _bake_armor_onto_torso(model: dict, payload: bytes) -> np.ndarray:
     by = {L["name"]: L for L in model["layers"]}
     tL = by["上衣"]
     torso = Image.fromarray(_dec_tex(payload, tL), "RGBA")
-    for nm in ("眉R", "眉L"):
+    for nm in ("眉R", "眉L", "鼻"):
         bL = by[nm]
         arm = Image.fromarray(_dec_tex(payload, bL), "RGBA")
         torso.alpha_composite(arm, (bL["x"] - tL["x"], bL["y"] - tL["y"]))
     return np.asarray(torso).copy()
+
+
+def _extract_real_nose(src_2k: np.ndarray, nose_box: dict) -> np.ndarray:
+    """Lift Claymore's real delicate nose-tip highlight and subtle nostril shadow
+    straight from `rgba.png` with soft feathered radial alpha (Celeste-style)."""
+    x, y, w, h = nose_box["x"], nose_box["y"], nose_box["w"], nose_box["h"]
+    crop = _unsharp(src_2k[y : y + h, x : x + w, :3], amount=0.70, radius=0.9).astype(np.float32)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    rx, ry = w * 0.42, h * 0.42
+    r = np.sqrt(((xx - w * 0.50) / rx) ** 2 + ((yy - h * 0.50) / ry) ** 2)
+    # Soft circular feather weighted slightly toward bright highlight + soft shadow
+    lum = 0.299 * crop[..., 0] + 0.587 * crop[..., 1] + 0.114 * crop[..., 2]
+    skin_ref = 192.0
+    contrast = np.clip(np.abs(lum - skin_ref) / 34.0, 0.0, 1.0)
+    alpha = np.clip((1.0 - r) / 0.35, 0.0, 1.0) * np.clip(0.35 + contrast * 0.75, 0.0, 1.0)
+    out = np.zeros((h, w, 4), dtype=np.uint8)
+    out[..., :3] = np.clip(crop, 0, 255).astype(np.uint8)
+    out[..., 3] = np.clip(alpha * 255.0, 0, 255).astype(np.uint8)
+    return out
 
 
 def _sample_skin_bg(src_2k: np.ndarray, box: dict) -> np.ndarray:
@@ -305,7 +324,7 @@ def _composite_head(model: dict, payload: bytes, hide: set[str]) -> Image.Image:
     comp = Image.new("RGBA", (2048, 2048), (0, 0, 0, 0))
     keep = {
         "後頭部", "後髪右束", "後髪左束", "前髪", "頭飾", "頭飾_後",
-        "輪郭ベース", "眉R", "眉L",
+        "輪郭ベース", "鼻", "眉R", "眉L",
         "白目R", "瞳ベースR", "瞳孔R", "ハイライト1R", "上まぶた肌R", "上まつ毛R", "下まつ毛R",
         "白目L", "瞳ベースL", "瞳孔L", "ハイライト1L", "上まぶた肌L", "上まつ毛L", "下まつ毛L",
     }
@@ -331,6 +350,13 @@ def run_visual_qa(model: dict, payload: bytes, src_2k: np.ndarray) -> dict:
     mid = fb[75:112, 30:-30, :]
     mid_lum = mid[..., :3].mean(axis=2)
     baked_dark_frac = float((mid_lum < 120).mean())
+    # 2b. Verify semantic anatomical bounds (nose & brows MUST sit inside face box, not chest/shoulders!)
+    fb_L = by["輪郭ベース"]
+    def _inside_face(nm):
+        L = by[nm]
+        cx, cy = L["x"] + L["w"] * 0.5, L["y"] + L["h"] * 0.5
+        return (fb_L["x"] <= cx <= fb_L["x"] + fb_L["w"]) and (fb_L["y"] <= cy <= fb_L["y"] + fb_L["h"])
+    anatomical_ok = all(_inside_face(n) for n in ("鼻", "眉R", "眉L", "白目R", "白目L"))
     # 3. Eye similarity vs original rgba.png source eyes
     hide = {"閉じ目R", "閉じ目L", "口P2L_0", "口P2L_1", "口P2L_2", "口P2L_3"}
     comp = np.asarray(_composite_head(model, payload, hide))
@@ -343,9 +369,10 @@ def run_visual_qa(model: dict, payload: bytes, src_2k: np.ndarray) -> dict:
     return {
         "face_base_white_hair_frac": round(hair_frac, 4),
         "face_base_baked_dark_frac": round(baked_dark_frac, 4),
+        "anatomical_bounds_ok": anatomical_ok,
         "eye_corr_vs_source": round(eye_corr, 4),
         "eye_mae_vs_source": round(eye_mae, 2),
-        "pass": hair_frac < 0.02 and baked_dark_frac < 0.02 and eye_corr >= 0.72,
+        "pass": anatomical_ok and hair_frac < 0.02 and baked_dark_frac < 0.02 and eye_corr >= 0.85,
     }
 
 
@@ -380,6 +407,12 @@ def main() -> int:
     for nm, b in brow_boxes.items():
         box_map[nm] = b
         tex_map[nm] = _enc_png(_extract_dark_stroke(src_2k, b, thresh_hi=168.0, thresh_lo=72.0, edge_fade_px=3.0))
+
+    # 3b. Promote `鼻` from mislabeled chest-armor layer (already baked onto 上衣!)
+    #     to Claymore's real delicate nose-tip highlight & subtle nostril shadow
+    nose_box = {"x": 1012, "y": 208, "w": 22, "h": 24}
+    box_map["鼻"] = nose_box
+    tex_map["鼻"] = _enc_png(_extract_real_nose(src_2k, nose_box))
 
     # 4. Extract REAL painted eyes, irises, lashes directly from `rgba.png`!
     eye_specs = {
