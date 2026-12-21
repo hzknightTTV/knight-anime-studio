@@ -2068,5 +2068,27 @@
     "gpu_policy": "See-through never on the HZKNIGHT RX 6700 XT; ALONSO RTX 2060 for the full pass; RTX 4060 only for small workloads",
     "preserve_history_and_originals": "backups before every bundle promotion (*.pre_<stage>_<ts>); original artwork never overwritten",
     "source_coordinate_consistency": "source artwork, alpha matte, decomposition layers, model.curves and the rig canvas share one aspect-preserving transform (scripts/canvas_transform.py); a stretched normalization is a defect"
-  }
+  },
+  "presets": [
+    {
+      "id": "legacy_v1_original_dec18",
+      "name": "Legacy V1 — Original December 18",
+      "reference_commit": "3061ace",
+      "status": "verified",
+      "script": "scripts/legacy_v1_pipeline.py",
+      "description": "Exact Dec 18 KNIGHT Operator V1 workflow: lossless art -> aspect-preserving 1024px square pad -> dual-scale See-through (1024/18 full, 14 head, 512 depth, group offload, PSD) on RTX 2060 -> original open-mouth -> Forge assembly -> split PSD->K2D build (--quality 94). Zero post-V1 repair/polish/face-reconstruct stages.",
+      "post_v1_enhancements": false,
+      "params": {
+        "resolution": 1024,
+        "steps": 18,
+        "head_steps": 14,
+        "depth_resolution": 512,
+        "depth_steps": 1,
+        "group_offload": true,
+        "psd": true,
+        "seed": 42,
+        "forge_build_quality": 94
+      }
+    }
+  ]
 }
