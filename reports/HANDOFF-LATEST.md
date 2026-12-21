@@ -1,21 +1,21 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 04:13:27
+Generated: 2026-12-21 04:27:42
 
 ## Repository
 
-- Branch: `main` at **`0432a0c`**
+- Branch: `main` at **`c96543a`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
-- Working tree: clean
+- Working tree: DIRTY
 - Local vs origin/main: synchronized
 
 Recent commits:
 
+- `c96543a Docs: handoff snapshot at 0432a0c (ALONSO Comfy deployed, Claymore separation promoted)`
 - `0432a0c Separation workflow: crown split, artist correction, Krita plugin, separation QA, master benchmark, remote Comfy routing`
 - `630cb89 Docs: handoff snapshot at 1ead87c (services up, ALONSO reachable, workspaces fresh)`
 - `1ead87c Research: demo anatomy, Claymore technique plan, reusable handoff generator`
 - `f33f7d5 Naming: identity/artwork/production scheme, source aliases, registry and recoverable migration`
-- `8b5076b Workspace: Celeste reference inspection + universal semantic comparison with synchronized live A/B`
 
 ## Services
 
@@ -40,7 +40,7 @@ Recent commits:
 | knight_operator_v4 | yes | `97a46ac4ec` | `97a46ac4ec` |
 | knight_operator_v5 | yes | `afcb3f82b9` | `afcb3f82b9` |
 | knight_operator_v5legacy | no active bundle | - | - |
-| knight_operator_v6 | yes | `8e98119b2e` | `8e98119b2e` |
+| knight_operator_v6 | STALE | `cc842f9de4` | `8e98119b2e` |
 | oc_celeste | yes | `364eccf292` | `364eccf292` |
 | second_char | no active bundle | - | - |
 

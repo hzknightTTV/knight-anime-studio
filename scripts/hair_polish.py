@@ -46,6 +46,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -590,13 +591,29 @@ def diffusion_refine(image: np.ndarray, mask: np.ndarray, out_path: Path,
              f"6.inputs.sampler_name={preset['sampler']}",
              f"6.inputs.scheduler={preset['scheduler']}"],
         out=str(out_path), timeout=timeout)
+    # hardware routing: an explicit COMFY_HOST wins; otherwise the registered
+    # GPU policy decides (DreamShaper hair passes belong on ALONSO's RTX 2060)
+    if not os.environ.get("COMFY_HOST"):
+        try:
+            import gpu_router
+            route = gpu_router.resolve("hair_diffusion")
+            if route["verified"]:
+                cc.HOST = route["comfy"]
+                print(f"[hair] gpu route -> {route['host_key']} ({route['device']})",
+                      flush=True)
+            else:
+                print("[hair] no verified preferred GPU; using local ComfyUI", flush=True)
+        except Exception as exc:  # noqa: BLE001 - routing is best-effort, never fatal
+            print(f"[hair] gpu routing unavailable ({exc!r}); using local ComfyUI",
+                  flush=True)
     print(f"[hair] diffusion refine model={model} denoise={denoise} steps={steps} "
-          f"cfg={cfg} {w1}x{h1} ckpt={ckpt}", flush=True)
+          f"cfg={cfg} {w1}x{h1} ckpt={ckpt} host={cc.HOST}", flush=True)
     t0 = time.perf_counter()
     rc = cc.cmd_run(args)
     seconds = round(time.perf_counter() - t0, 1)
     timing = {"model": model, "seconds": seconds, "steps": steps, "cfg": cfg,
-              "denoise": denoise, "resolution": [w1, h1], "ckpt": ckpt}
+              "denoise": denoise, "resolution": [w1, h1], "ckpt": ckpt,
+              "comfy_host": cc.HOST}
     print(f"[hair] diffusion refine took {seconds}s", flush=True)
     return (out_path if rc == 0 and out_path.exists() else None), timing
 
@@ -1254,6 +1271,16 @@ def polish_bundle(cid: str, apply: bool = False, use_diffusion: bool = True,
             subprocess.run([sys.executable, str(SCRIPTS / "studio.py"), "register", cid],
                            cwd=str(LAB), capture_output=True, text=True, timeout=600)
             result["sha256"] = h
+            try:
+                import invocation_log
+                invocation_log.record(
+                    cid, "enhance.hair_polish",
+                    preset={"mode": mode, "model": result.get("model"), "denoise": denoise,
+                            "max_side": diff_max_side},
+                    host=os.environ.get("COMFY_HOST", "gpu_policy"),
+                    sha256=h, result={"patched": sorted(repl), "iou": after_bundle["iou"]})
+            except Exception as exc:  # noqa: BLE001 - evidence must not break production
+                result["evidence_error"] = repr(exc)
         except (OSError, ValueError) as exc:
             result["manifest_error"] = str(exc)
     rep = char / "hair_polish" / f"hair_polish_{cid}_{time.strftime('%Y%m%d_%H%M%S')}.json"

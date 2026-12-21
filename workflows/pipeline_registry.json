@@ -1,6 +1,6 @@
 {
   "schema": "knight_pipeline_registry/1",
-  "version": "2026-12-21.2",
+  "version": "2026-12-21.3",
   "title": "KNIGHT Anime Studio character production pipeline",
   "updated": "2026-12-21",
   "maintainer": "KNIGHT Anime Studio (opencode)",
@@ -1109,6 +1109,91 @@
         "claymore",
         "knight_operator_v6"
       ]
+    },
+    {
+      "id": "infra.capability_discovery",
+      "phase": "prepare",
+      "title": "Capability + failure-history discovery before implementation",
+      "script": "scripts/capability_index.py",
+      "execution": "automatic",
+      "trigger": "start of any stage run (enforced by pipeline.orchestrator) or an agent planning new work",
+      "inputs": [
+        "task keywords"
+      ],
+      "outputs": [
+        "ranked matches over registered stages, recipes, failed approaches, corrections and report headings"
+      ],
+      "decision": "preflight exits non-zero when a task has no registered capability - new work must be registered, not improvised",
+      "fallback": "search is read-only; unknown tasks simply report no matches",
+      "evidence": "2026-12-21: 'hair flow repaint dreamshaper' surfaces the V5 recipes AND the measured failures that would otherwise be repeated",
+      "chars_run": []
+    },
+    {
+      "id": "infra.gpu_routing",
+      "phase": "enhance",
+      "title": "Verified hardware routing (DreamShaper hair passes -> ALONSO RTX 2060)",
+      "script": "scripts/gpu_router.py",
+      "execution": "automatic",
+      "trigger": "any diffusion pass without an explicit COMFY_HOST",
+      "inputs": [
+        "workflows/gpu_policy.json",
+        "live ComfyUI endpoints"
+      ],
+      "outputs": [
+        "verified host (key, comfy URL, reported device name, reasons per tried host)"
+      ],
+      "params": {
+        "policy": "routes hair_diffusion and general diffusion prefer alonso_2060 then local_6700xt; decompose is alonso-only (See-through never on the RX 6700 XT)"
+      },
+      "decision": "a host is used only when reachable AND its reported device matches expect_device; otherwise the next host is tried and the reason recorded",
+      "fallback": "local ComfyUI when no preferred host verifies (caller can refuse with --allow-local policy)",
+      "evidence": "2026-12-21: resolved alonso_2060 with system_stats reporting 'NVIDIA GeForce RTX 2060'; hair_polish prints the verified route",
+      "chars_run": [
+        "claymore",
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "pipeline.orchestrator",
+      "phase": "publish",
+      "title": "One-command character stage: discovery -> routing -> recipe -> execute -> QA -> evidence",
+      "script": "scripts/character_pipeline.py",
+      "execution": "automatic",
+      "trigger": "fresh session or agent processing a character stage",
+      "inputs": [
+        "character id",
+        "task keyword (e.g. hair)"
+      ],
+      "outputs": [
+        "outputs/studio/<id>/pipeline_runs/<task>_<ts>/run.json",
+        "staged or promoted bundle + separation QA metrics",
+        "invocations.jsonl evidence entry"
+      ],
+      "decision": "aborts when discovery finds no registered capability, or when the preferred GPU cannot be verified and --allow-local is absent; the recipe preset comes from the registry, not from code",
+      "fallback": "--allow-local explicitly permits the fallback device",
+      "evidence": "2026-12-21 V6: single command with no technique instructions discovered enhance.hair_polish + 7 known failures, verified the 2060, selected hair.dreamshaper65.alonso, executed, staged and QA'd - then promoted after visual A/B (detail 13.9->15.7 / 12.2->15.3 / 13.2->16.3 / 11.3->13.6, material W1 all lower)",
+      "chars_run": [
+        "knight_operator_v6"
+      ]
+    },
+    {
+      "id": "verify.workflow_evidence",
+      "phase": "verify",
+      "title": "Proof that registered workflows are invoked (registration is not usage)",
+      "script": "scripts/workflow_evidence.py",
+      "execution": "automatic",
+      "trigger": "closeout, or any question 'was this capability actually used?'",
+      "inputs": [
+        "workflows/pipeline_registry.json",
+        "studio/*/character.json history",
+        "outputs/studio/*/invocations.jsonl"
+      ],
+      "outputs": [
+        "invoked-vs-registered report; --require exits non-zero when a stage lacks evidence"
+      ],
+      "decision": "manifest history stage names are mapped to registry ids; invocation_log adds host/preset/sha evidence at promotion time",
+      "evidence": "2026-12-21: 13 registered stages have invocation evidence; 21 registered stages have none - now visible instead of assumed",
+      "chars_run": []
     }
   ],
   "recipes": [

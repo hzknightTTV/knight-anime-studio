@@ -1,0 +1,32 @@
+{
+  "schema": "knight_gpu_policy/1",
+  "updated": "2026-12-21",
+  "note": "Routing is verified at run time (reachability + reported device name), never assumed. See-through must never run on the HZKNIGHT RX 6700 XT.",
+  "hosts": {
+    "alonso_2060": {
+      "label": "ALONSO RTX 2060 (CUDA)",
+      "comfy": "http://127.0.0.1:8189",
+      "probe": "http://127.0.0.1:8189/system_stats",
+      "expect_device": "2060",
+      "gpu_uuid": "GPU-6906e27d-3726-3a82-89ed-df975e69a908",
+      "tunnel": "ssh -N -L 127.0.0.1:8189:127.0.0.1:8188 1@100.70.231.35",
+      "deployment": "C:\\Users\\1\\knight-anime-studio (comfy-src + env-cuda torch cu128)",
+      "owner": "distributed GPU execution"
+    },
+    "local_6700xt": {
+      "label": "HZKNIGHT RX 6700 XT (ROCm)",
+      "comfy": "http://127.0.0.1:8188",
+      "probe": "http://127.0.0.1:8188/system_stats",
+      "expect_device": "",
+      "owner": "interactive/local work only"
+    }
+  },
+  "routes": {
+    "hair_diffusion": {"prefer": ["alonso_2060", "local_6700xt"],
+                        "reason": "DreamShaper hair passes belong on ALONSO's RTX 2060 (V5 recipe); the 6700 XT is a fallback only when ALONSO is unreachable."},
+    "mouth_diffusion": {"prefer": ["alonso_2060", "local_6700xt"], "reason": "same diffusion policy"},
+    "general_diffusion": {"prefer": ["alonso_2060", "local_6700xt"], "reason": "default diffusion policy"},
+    "decompose": {"prefer": ["alonso_2060"], "reason": "See-through never on the RX 6700 XT (hard policy)."},
+    "interactive": {"prefer": ["local_6700xt"], "reason": "user-visible local responsiveness"}
+  }
+}
