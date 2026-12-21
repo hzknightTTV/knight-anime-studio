@@ -27,7 +27,7 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v4\\knight_operator_v4.k2d",
-    "sha256": "79bb8195a2",
+    "sha256": "05126fd216",
     "when": "2026-12-20 01:48:58",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\knight_operator_v4\\forge_work\\knight_operator_v4.psd",
     "strict_verify": false,
@@ -308,6 +308,25 @@
       "sha256": "79bb8195a2",
       "restored_px": 1535,
       "edge_px": 750
+    },
+    {
+      "stage": "lowerwear_clean_cc",
+      "when": "20261221_080925",
+      "sha256": "bd772f06c8",
+      "crack_px": 2834,
+      "semi_px": 19367,
+      "restored_px": 9285,
+      "pruned_px": 2
+    },
+    {
+      "stage": "hair_mask_refine",
+      "when": "20261221_080933",
+      "sha256": "05126fd216",
+      "stats": {
+        "specks_removed_px": 0,
+        "edge_aa_px": 14236,
+        "decontaminated_px": 2351
+      }
     }
   ],
   "naming": {

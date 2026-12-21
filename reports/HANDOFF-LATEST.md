@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 08:05:15
+Generated: 2026-12-21 08:10:26
 
 ## Repository
 
-- Branch: `main` at **`5832cb7`**
+- Branch: `main` at **`a714b81`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,15 +24,15 @@ Generated: 2026-12-21 08:05:15
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab 5832cb7 [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab a714b81 [main]`
 
 Recent commits:
 
+- `a714b81 V3 thighs: solidify 36,502 semi-transparent armor holes in 下装 (79bb8195a2)`
 - `5832cb7 Universal upgrade: hair_mask_refine across all 6 chars, V3 thigh armor restore (+7860px), registry recipes`
 - `cded13a Claymore & Pipeline: sync WebGPU model.curves (fix 315px brow + 11px eyeL drift), add generalized facial_landmarks.py (29a9651e49)`
 - `84f6127 Claymore: fix eye IPD (82->75px matching source ~74px), eliminate upper iris ring leak (0df38c53eb)`
 - `89b38e5 Claymore: extract real nose layer (chest armor baked onto torso), strict anatomical QA, compact nav CSS (296196683e)`
-- `2e43f6c Claymore: extract real source eyes/brows/lashes (65f085d2b9), pure skin face_base, visual regression QA test`
 
 ## Services
 
@@ -54,7 +54,7 @@ Recent commits:
 | claymore | yes | `d6c3beb123` | `d6c3beb123` |
 | knight_operator | yes | `153d08907d` | `153d08907d` |
 | knight_operator_v3 | yes | `34f36860b0` | `34f36860b0` |
-| knight_operator_v4 | yes | `79bb8195a2` | `79bb8195a2` |
+| knight_operator_v4 | yes | `05126fd216` | `05126fd216` |
 | knight_operator_v5 | yes | `24b0c680e9` | `24b0c680e9` |
 | knight_operator_v5legacy | no active bundle | - | - |
 | knight_operator_v6 | yes | `a2b896102b` | `a2b896102b` |

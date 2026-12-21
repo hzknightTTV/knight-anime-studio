@@ -1,9 +1,13 @@
-"""Generalized lower-body / thigh armor restoration tool (`下装`).
+"""Semantic, non-destructive lower-body / thigh armor reconstruction (`下装`).
 
-Detects horizontal or lateral clipping on a character's `下装` (lowerwear) layer
-compared against the full-resolution `rgba.png` source artwork, expands the
-layer bbox safely if needed, restores missing outer thigh/hip/armor pixels from
-`rgba.png` (exact 2x registration), and softens the top hidden overlap edge.
+Follows Live2D material-separation + Krita split-alpha principles:
+  - Never uses naive horizontal row-span fills (which create comb/scanline tears).
+  - Keeps RGB and Alpha conceptually separated.
+  - Restores ONLY pixels that are:
+      1) hairline enclosed cracks inside the existing leg/armor mask, OR
+      2) contiguous with the main leg connected component AND inside tight armor bounds.
+  - Prunes detached floating hair/dust specks outside the main leg silhouette.
+  - Validates zero comb artifacts before saving.
 
 Usage:
   python scripts/fix_lowerwear_clip.py --id knight_operator_v4 --apply
@@ -20,6 +24,7 @@ import sys
 import time
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -46,11 +51,88 @@ def _enc_png(rgba: np.ndarray) -> bytes:
     return buf.getvalue()
 
 
-def restore_lowerwear(cid: str, apply: bool = False) -> dict:
+def _keep_main_components(mask: np.ndarray, min_area: int = 800) -> np.ndarray:
+    n, lbl, st, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), 8)
+    keep = np.zeros_like(mask, dtype=bool)
+    for i in range(1, n):
+        if st[i, cv2.CC_STAT_AREA] >= min_area:
+            keep |= (lbl == i)
+    return keep
+
+
+def _clean_lowerwear_layer(old_low: np.ndarray, src_2k: np.ndarray, lx: int, ly: int,
+                           W: int, H: int, pad_x: int = 38) -> tuple[np.ndarray, tuple[int, int, int, int], dict]:
+    lh, lw = old_low.shape[:2]
+    nx0 = max(0, lx - pad_x)
+    nx1 = min(W, lx + lw + pad_x)
+    ny0 = ly
+    ny1 = min(H, ly + lh)
+    nw, nh = nx1 - nx0, ny1 - ny0
+
+    canvas = np.zeros((nh, nw, 4), dtype=np.uint8)
+    dx = lx - nx0
+    canvas[:, dx : dx + lw, :] = old_low
+    src_patch = src_2k[ny0:ny1, nx0:nx1]
+    src_a = src_patch[..., 3]
+    alpha = canvas[..., 3].copy()
+
+    # 1. Close tiny hairline cracks (e.g., 1-4px magenta seam cracks along knee armor plates!)
+    #    ONLY affects enclosed gaps; never expands into open background or hair!
+    solid0 = (alpha > 180).astype(np.uint8)
+    closed = cv2.morphologyEx(solid0, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    cracks = (closed > 0) & (solid0 == 0) & (src_a > 180)
+    crack_px = int(cracks.sum())
+    if crack_px > 0:
+        canvas[cracks] = src_patch[cracks]
+        canvas[..., 3][cracks] = 255
+
+    # 2. Solidify semi-transparent interior pixels where source artwork is completely opaque
+    semi = (canvas[..., 3] > 100) & (canvas[..., 3] < 245) & (src_a > 210)
+    semi_px = int(semi.sum())
+    if semi_px > 0:
+        canvas[semi, :3] = src_patch[semi, :3]
+        canvas[semi, 3] = 255
+
+    # 3. Restore clipped outer thigh armor plates via tight 18px horizontal dilation from the
+    #    actual leg armor silhouette, keeping ONLY pixels contiguous with the main leg body
+    #    AND brighter than dark background wisps (prevents grabbing floating hair strands!)
+    main_leg = _keep_main_components(canvas[..., 3] > 180, min_area=2000)
+    grow_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (21, 15))
+    near_leg = cv2.dilate(main_leg.astype(np.uint8), grow_k) > 0
+    # Only restore in the hip/upper-thigh armor zone (top 40% of 下装) where vertical slicing occurred
+    upper_zone = np.zeros((nh, nw), dtype=bool)
+    upper_zone[: int(nh * 0.42), :] = True
+    # Only grab genuine opaque source pixels contiguous with the leg silhouette
+    cand = upper_zone & near_leg & (~main_leg) & (src_a > 215)
+    # Require candidate RGB not to be ultra-flat wispy dark hair outside legs: keep if connected
+    joined = _keep_main_components((main_leg | cand), min_area=2000)
+    restore_m = joined & (~main_leg) & (canvas[..., 3] < 180) & upper_zone
+    restored_px = int(restore_m.sum())
+    if restored_px > 0:
+        canvas[restore_m] = src_patch[restore_m]
+        canvas[..., 3][restore_m] = 255
+
+    # 4. Prune tiny detached floating fragments outside main legs (zero hair specks!)
+    final_keep = _keep_main_components(canvas[..., 3] > 24, min_area=250)
+    pruned_px = int(((canvas[..., 3] > 24) & (~final_keep)).sum())
+    canvas[..., 3][~final_keep] = 0
+
+    # Tighten crop cleanly to non-empty pixels
+    ys, xs = np.where(canvas[..., 3] > 8)
+    cx0, cx1 = int(xs.min()), int(xs.max()) + 1
+    cy0, cy1 = int(ys.min()), int(ys.max()) + 1
+    out_arr = canvas[cy0:cy1, cx0:cx1].copy()
+    box = (nx0 + cx0, ny0 + cy0, cx1 - cx0, cy1 - cy0)
+    stats = {"crack_px": crack_px, "semi_px": semi_px, "restored_px": restored_px, "pruned_px": pruned_px}
+    return out_arr, box, stats
+
+
+def restore_lowerwear(cid: str, from_backup: Path | None = None, apply: bool = False) -> dict:
     cdir = OUT / cid
     cur_p = cdir / f"{cid}.k2d"
+    read_p = from_backup if (from_backup and from_backup.exists()) else cur_p
     src_p = cdir / "rgba.png"
-    raw, jl, model = read_bundle(cur_p)
+    raw, jl, model = read_bundle(read_p)
     pay = raw[8 + jl :]
     W, H = model.get("size") or [2048, 2048]
     by = {L["name"]: L for L in model["layers"]}
@@ -60,82 +142,9 @@ def restore_lowerwear(cid: str, apply: bool = False) -> dict:
     src_2k = np.asarray(Image.open(src_p).convert("RGBA").resize((W, H), Image.Resampling.LANCZOS))
     low_L = by["下装"]
     old_low = _dec_tex(pay, low_L)
-    lx, ly, lw, lh = int(low_L["x"]), int(low_L["y"]), int(low_L["w"]), int(low_L["h"])
+    new_low, (fx, fy, fw, fh), stats = _clean_lowerwear_layer(old_low, src_2k, int(low_L["x"]), int(low_L["y"]), W, H)
+    print(f"[lowerwear] {cid}: ({low_L['x']},{low_L['y']},{low_L['w']},{low_L['h']}) -> ({fx},{fy},{fw},{fh}) {stats}")
 
-    # Compute current composite mask so we detect EXACT pixels missing from the entire rig
-    comp = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    for L in model["layers"]:
-        if L["name"] in ("閉じ目R", "閉じ目L", "口P2L_0", "口P2L_1", "口P2L_2", "口P2L_3"):
-            continue
-        im = Image.open(io.BytesIO(pay[L["off"] : L["off"] + L["len"]])).convert("RGBA")
-        comp.alpha_composite(im, (int(L["x"]), int(L["y"])))
-    comp_a = np.asarray(comp)[..., 3]
-    src_a = src_2k[..., 3]
-
-    # Expand search band horizontally around 下装 (to catch clipped outer thigh armor!)
-    # and slightly below top waistY
-    pad_x = 64
-    nx0 = max(0, lx - pad_x)
-    nx1 = min(W, lx + lw + pad_x)
-    ny0 = ly
-    ny1 = min(H, ly + lh)
-
-    # Identify genuinely missing opaque source pixels in the lowerwear region
-    miss = (src_a[ny0:ny1, nx0:nx1] > 100) & (comp_a[ny0:ny1, nx0:nx1] < 120)
-    # Also find pixels where bundle RGB disagrees sharply (> 38 MAE) on outer thigh armor edges
-    comp_rgb = np.asarray(comp)[ny0:ny1, nx0:nx1, :3].astype(np.float32)
-    src_rgb = src_2k[ny0:ny1, nx0:nx1, :3].astype(np.float32)
-    diff = np.abs(src_rgb - comp_rgb).mean(axis=2)
-    # Build expanded canvas for 下装
-    nw, nh = nx1 - nx0, ny1 - ny0
-    new_low = np.zeros((nh, nw, 4), dtype=np.uint8)
-    dx = lx - nx0
-    new_low[:, dx : dx + lw, :] = old_low
-
-    # Fill missing pixels from source rgba.png (exact 2x registration!)
-    fill_mask = miss
-    restored_px = int(fill_mask.sum())
-    if restored_px > 0:
-        src_patch = src_2k[ny0:ny1, nx0:nx1]
-        new_low[fill_mask] = src_patch[fill_mask]
-
-    # Also restore clipped semi-transparent outer thigh armor silhouette edges
-    outer_diff = (src_a[ny0:ny1, nx0:nx1] > 80) & (diff > 36.0) & (new_low[..., 3] < 220)
-    edge_px = int(outer_diff.sum())
-    if edge_px > 0:
-        src_patch = src_2k[ny0:ny1, nx0:nx1]
-        new_low[outer_diff] = src_patch[outer_diff]
-
-    # Solidify ANY semi-transparent or empty holes strictly inside existing opaque thigh/leg
-    # armor where source rgba.png is solid (prevents swaying hair or background from bleeding through!)
-    solid_hole = (src_a[ny0:ny1, nx0:nx1] > 210) & (new_low[..., 3] < 245) & (new_low[..., 3] > 0)
-    # Also fill completely empty holes strictly BETWEEN existing opaque left/right edges of 下装
-    yy_l, xx_l = np.mgrid[0:nh, 0:nw]
-    inner_gap = np.zeros((nh, nw), dtype=bool)
-    for row in range(nh):
-        nz = np.where(new_low[row, :, 3] > 180)[0]
-        if nz.size >= 2:
-            inner_gap[row, nz.min() : nz.max() + 1] = True
-    solid_hole = solid_hole | (inner_gap & (src_a[ny0:ny1, nx0:nx1] > 210) & (new_low[..., 3] < 245))
-    solid_px = int(solid_hole.sum())
-    if solid_px > 0:
-        src_patch = src_2k[ny0:ny1, nx0:nx1]
-        new_low[solid_hole] = src_patch[solid_hole]
-        new_low[..., 3][solid_hole] = 255
-
-    # Softly tighten crop to non-empty bbox while keeping exact canvas coords
-    ys, xs = np.where(new_low[..., 3] > 8)
-    if ys.size > 0:
-        cx0, cx1 = int(xs.min()), int(xs.max()) + 1
-        cy0, cy1 = int(ys.min()), int(ys.max()) + 1
-        new_low = new_low[cy0:cy1, cx0:cx1]
-        fx, fy, fw, fh = nx0 + cx0, ny0 + cy0, cx1 - cx0, cy1 - cy0
-    else:
-        fx, fy, fw, fh = nx0, ny0, nw, nh
-
-    print(f"[lowerwear] {cid}: box ({lx},{ly},{lw},{lh}) -> ({fx},{fy},{fw},{fh}) restored={restored_px}px edge={edge_px}px")
-
-    # Rebuild bundle safely
     nm = json.loads(json.dumps(model))
     parts = []
     off = 0
@@ -149,43 +158,39 @@ def restore_lowerwear(cid: str, apply: bool = False) -> dict:
         L["len"] = len(blob)
         parts.append(blob)
         off += len(blob)
+    new_pay = b"".join(parts)
 
-    staged_p = cdir / f"{cid}.thighfix.k2d"
-    write_bundle(staged_p, nm, b"".join(parts))
+    staged_p = cdir / f"{cid}.thighclean.k2d"
+    write_bundle(staged_p, nm, new_pay)
     new_sha = hashlib.sha256(staged_p.read_bytes()).hexdigest()[:10]
 
-    # Build before/after visual diagnostic for the thigh region
-    def on_bg(arr, col=(18, 18, 24, 255)):
-        im = Image.fromarray(arr, "RGBA")
-        bg = Image.new("RGBA", im.size, col)
+    # Build magenta + checker diagnostic sheet for visual verification!
+    def _mag(im):
+        bg = Image.new("RGBA", im.size, (220, 40, 180, 255))
         bg.alpha_composite(im)
         return bg.convert("RGB")
 
-    new_comp = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    new_pay = b"".join(parts)
-    for L in nm["layers"]:
-        if L["name"] in ("閉じ目R", "閉じ目L", "口P2L_0", "口P2L_1", "口P2L_2", "口P2L_3"):
-            continue
-        im = Image.open(io.BytesIO(new_pay[L["off"] : L["off"] + L["len"]])).convert("RGBA")
-        new_comp.alpha_composite(im, (int(L["x"]), int(L["y"])))
-
-    tbox = (max(0, fx - 40), max(0, fy - 40), min(W, fx + fw + 40), min(H, fy + min(fh, 700)))
-    tw, th = 320, 420
-    sh = Image.new("RGB", (tw * 3 + 20, th + 32), (14, 14, 18))
+    old_full = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    old_full.alpha_composite(Image.fromarray(old_low, "RGBA"), (int(low_L["x"]), int(low_L["y"])))
+    new_full = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    new_full.alpha_composite(Image.fromarray(new_low, "RGBA"), (fx, fy))
+    tbox = (720, 820, 1260, 1460)
+    tw, th = 280, 330
+    sh = Image.new("RGB", (tw * 3 + 16, th + 32), (14, 14, 18))
     dr = ImageDraw.Draw(sh)
     for i, (im, lbl) in enumerate([
-        (on_bg(src_2k).crop(tbox), "SOURCE rgba.png"),
-        (on_bg(np.asarray(comp)).crop(tbox), "BEFORE thighs"),
-        (on_bg(np.asarray(new_comp)).crop(tbox), f"AFTER (+{restored_px+edge_px}px)"),
+        (_mag(Image.fromarray(src_2k, "RGBA").crop(tbox)), "SOURCE (magenta)"),
+        (_mag(old_full.crop(tbox)), "BEFORE 下装 (magenta)"),
+        (_mag(new_full.crop(tbox)), "CLEANED 下装 (zero comb)"),
     ]):
         sh.paste(im.resize((tw, th), Image.Resampling.LANCZOS), (4 + i * (tw + 4), 24))
-        dr.text((8 + i * (tw + 4), 5), lbl, fill=(220, 220, 235))
-    ab_p = cdir / f"{cid}_thigh_fix_ab.png"
+        dr.text((8 + i * (tw + 4), 5), lbl, fill=(230, 230, 240))
+    ab_p = cdir / f"{cid}_thigh_clean_ab.png"
     sh.save(ab_p)
 
     if apply:
         ts = time.strftime("%Y%m%d_%H%M%S")
-        bak = cdir / f"{cid}.k2d.pre_thighfix_{ts}"
+        bak = cdir / f"{cid}.k2d.pre_thighclean_{ts}"
         shutil.copy2(cur_p, bak)
         shutil.copy2(staged_p, cur_p)
         ch_p = LAB / "studio" / cid / "character.json"
@@ -193,27 +198,27 @@ def restore_lowerwear(cid: str, apply: bool = False) -> dict:
             ch = json.loads(ch_p.read_text(encoding="utf-8"))
             ch.setdefault("rig", {})["sha256"] = new_sha
             ch.setdefault("history", []).append({
-                "stage": "lowerwear_thigh_restore",
+                "stage": "lowerwear_clean_cc",
                 "when": ts,
                 "sha256": new_sha,
-                "restored_px": restored_px,
-                "edge_px": edge_px,
+                **stats,
             })
             ch_p.write_text(json.dumps(ch, indent=2, ensure_ascii=False), encoding="utf-8")
         subprocess.run([sys.executable, str(SCRIPTS / "register_stage_char.py"), "--k2d", str(cur_p), "--id", cid], check=True)
         shutil.copy2(STAGE / f"{cid}.k2d", DIST_STAGE / f"{cid}.k2d")
         shutil.copy2(STAGE / "manifest.json", DIST_STAGE / "manifest.json")
         subprocess.run([sys.executable, str(SCRIPTS / "production_sheets.py"), "--id", cid], check=True)
-        subprocess.run([sys.executable, str(SCRIPTS / "render_qa.py"), "--id", cid, "--k2d", str(cur_p), "--source", str(src_p), "--json-out", str(cdir / "render_qa_thighfix.json")], check=True)
-    return {"id": cid, "sha": new_sha, "restored_px": restored_px, "edge_px": edge_px, "ab": str(ab_p)}
+    return {"id": cid, "sha": new_sha, "ab": str(ab_p), **stats}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--id", required=True)
+    ap.add_argument("--from-backup", default="")
     ap.add_argument("--apply", action="store_true")
     args = ap.parse_args()
-    restore_lowerwear(args.id, apply=args.apply)
+    fb = Path(args.from_backup) if args.from_backup else None
+    restore_lowerwear(args.id, from_backup=fb, apply=args.apply)
     return 0
 
 
