@@ -235,8 +235,9 @@ def _extract_real_iris(src_2k: np.ndarray, iris_box: dict) -> np.ndarray:
     # Gentle local contrast stretch centered around median luminance
     med = float(np.median(hi))
     hi = np.clip(med + (hi - med) * 1.28, 0, 255)
-    # Crisp smoky-plum outer limbal ring
-    ring = np.exp(-0.5 * ((r - 0.88) / 0.11) ** 2) * 0.68
+    # Soft smoky-plum outer limbal ring — strictly faded on upper arc so it NEVER peeks above upper lash!
+    ring_fade = np.clip((dy + 0.45) / 0.45, 0.0, 1.0)
+    ring = np.exp(-0.5 * ((r - 0.88) / 0.11) ** 2) * 0.62 * ring_fade
     hi = hi * (1.0 - ring[..., None]) + np.array([58.0, 44.0, 56.0])[None, None, :] * ring[..., None]
 
     rgba_hi = np.zeros((H, W, 4), dtype=np.float32)
@@ -357,6 +358,11 @@ def run_visual_qa(model: dict, payload: bytes, src_2k: np.ndarray) -> dict:
         cx, cy = L["x"] + L["w"] * 0.5, L["y"] + L["h"] * 0.5
         return (fb_L["x"] <= cx <= fb_L["x"] + fb_L["w"]) and (fb_L["y"] <= cy <= fb_L["y"] + fb_L["h"])
     anatomical_ok = all(_inside_face(n) for n in ("鼻", "眉R", "眉L", "白目R", "白目L"))
+    # 2c. Exact IPD check against measured source iris spacing (~74.0 px in 2048 canvas)
+    r_cx = by["瞳ベースR"]["x"] + by["瞳ベースR"]["w"] * 0.5
+    l_cx = by["瞳ベースL"]["x"] + by["瞳ベースL"]["w"] * 0.5
+    ipd_px = float(l_cx - r_cx)
+    ipd_ok = abs(ipd_px - 74.0) <= 2.5
     # 3. Eye similarity vs original rgba.png source eyes
     hide = {"閉じ目R", "閉じ目L", "口P2L_0", "口P2L_1", "口P2L_2", "口P2L_3"}
     comp = np.asarray(_composite_head(model, payload, hide))
@@ -370,9 +376,11 @@ def run_visual_qa(model: dict, payload: bytes, src_2k: np.ndarray) -> dict:
         "face_base_white_hair_frac": round(hair_frac, 4),
         "face_base_baked_dark_frac": round(baked_dark_frac, 4),
         "anatomical_bounds_ok": anatomical_ok,
+        "ipd_px": round(ipd_px, 1),
+        "ipd_ok": ipd_ok,
         "eye_corr_vs_source": round(eye_corr, 4),
         "eye_mae_vs_source": round(eye_mae, 2),
-        "pass": anatomical_ok and hair_frac < 0.02 and baked_dark_frac < 0.02 and eye_corr >= 0.85,
+        "pass": anatomical_ok and ipd_ok and hair_frac < 0.02 and baked_dark_frac < 0.02 and eye_corr >= 0.865,
     }
 
 
@@ -414,12 +422,13 @@ def main() -> int:
     box_map["鼻"] = nose_box
     tex_map["鼻"] = _enc_png(_extract_real_nose(src_2k, nose_box))
 
-    # 4. Extract REAL painted eyes, irises, lashes directly from `rgba.png`!
+    # 4. Extract REAL painted eyes, irises, lashes directly from `rgba.png`
+    #    with exact measured source IPD = 74.0 px (R cx=984.5, L cx=1058.5)!
     eye_specs = {
-        "R": {"eye": {"x": 960, "y": 170, "w": 42, "h": 19}, "iris": {"x": 969, "y": 169, "w": 24, "h": 21},
-              "ulash": {"x": 955, "y": 166, "w": 52, "h": 18}, "llash": {"x": 960, "y": 180, "w": 42, "h": 12}},
-        "L": {"eye": {"x": 1042, "y": 168, "w": 42, "h": 19}, "iris": {"x": 1051, "y": 167, "w": 24, "h": 21},
-              "ulash": {"x": 1037, "y": 164, "w": 52, "h": 18}, "llash": {"x": 1042, "y": 178, "w": 42, "h": 12}},
+        "R": {"eye": {"x": 964, "y": 171, "w": 40, "h": 18}, "iris": {"x": 973, "y": 171, "w": 22, "h": 18},
+              "ulash": {"x": 958, "y": 166, "w": 50, "h": 18}, "llash": {"x": 964, "y": 180, "w": 40, "h": 12}},
+        "L": {"eye": {"x": 1039, "y": 169, "w": 40, "h": 18}, "iris": {"x": 1048, "y": 169, "w": 22, "h": 18},
+              "ulash": {"x": 1034, "y": 164, "w": 50, "h": 18}, "llash": {"x": 1039, "y": 178, "w": 40, "h": 12}},
     }
     for side, sp in eye_specs.items():
         eb, ib, ul, ll = sp["eye"], sp["iris"], sp["ulash"], sp["llash"]
