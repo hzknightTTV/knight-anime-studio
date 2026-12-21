@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 08:10:26
+Generated: 2026-12-21 08:22:52
 
 ## Repository
 
-- Branch: `main` at **`a714b81`**
+- Branch: `main` at **`55de47f`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,15 +24,15 @@ Generated: 2026-12-21 08:10:26
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab a714b81 [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab 55de47f [main]`
 
 Recent commits:
 
+- `55de47f Contour masking: Livewire/Viterbi edge-guided refiner + V3 thigh curves (629e18d2ea)`
+- `067d210 Masking & V3 thighs: CC-safe lowerwear repair (0 comb, 0 stray), add semantic_alpha_audit.py (05126fd216)`
 - `a714b81 V3 thighs: solidify 36,502 semi-transparent armor holes in 下装 (79bb8195a2)`
 - `5832cb7 Universal upgrade: hair_mask_refine across all 6 chars, V3 thigh armor restore (+7860px), registry recipes`
 - `cded13a Claymore & Pipeline: sync WebGPU model.curves (fix 315px brow + 11px eyeL drift), add generalized facial_landmarks.py (29a9651e49)`
-- `84f6127 Claymore: fix eye IPD (82->75px matching source ~74px), eliminate upper iris ring leak (0df38c53eb)`
-- `89b38e5 Claymore: extract real nose layer (chest armor baked onto torso), strict anatomical QA, compact nav CSS (296196683e)`
 
 ## Services
 
@@ -54,216 +54,12 @@ Recent commits:
 | claymore | yes | `d6c3beb123` | `d6c3beb123` |
 | knight_operator | yes | `153d08907d` | `153d08907d` |
 | knight_operator_v3 | yes | `34f36860b0` | `34f36860b0` |
-| knight_operator_v4 | yes | `05126fd216` | `05126fd216` |
+| knight_operator_v4 | yes | `e1f259b9e1` | `e1f259b9e1` |
 | knight_operator_v5 | yes | `24b0c680e9` | `24b0c680e9` |
 | knight_operator_v5legacy | no active bundle | - | - |
 | knight_operator_v6 | yes | `a2b896102b` | `a2b896102b` |
 | oc_celeste | yes | `364eccf292` | `364eccf292` |
 | second_char | no active bundle | - | - |
-
-## Current plan
-
-# Continuation brief for the incoming agent (2026-12-21)
-
-This is the current-plan section of `reports/HANDOFF-LATEST.md`. Details:
-`reports/SEPARATION-2026-12-21.md`, `reports/CLAYMORE-POLISH-2026-12-20.md`,
-`reports/DEMO-ANATOMY.md`, `reports/CELESTE-BENCHMARK.md`, vault note
-`Grijalva-Brain/10-Shared/KNIGHT-ANIME-SEPARATION-2026-12-21.md`.
-
-## Identity
-
-- Repo: `knight-2d-lab` (git remote `knight-anime-studio`)
-- Path: `D:\ChatGPT-Work\knight\knight-2d-lab`
-- Branch `main` @ `d5ce966`, synchronized with origin, tree clean.
-- Vault: `D:\ChatGPT-Work\Grijalva-Brain` (shared notes in `10-Shared`).
-- ALONSO machine: `1@100.70.231.35` (Windows, RTX 2060 12 GB + RTX 4060 8 GB).
-
-## Objectives (original assignment)
-
-Build a professional anime-character production pipeline (KNIGHT Anime
-Studio / Project POLISH): semantic decomposition -> clean components ->
-rig -> animation -> visual QA -> review workspace, generalized across
-characters. Claymore is the test subject; Celeste (Forge demo) is the
-quality reference; KNIGHT Operator V1-V6 are the flagship line.
-
-## Launch
-
-```powershell
-cd D:\ChatGPT-Work\knight\knight-2d-lab
-.\forge-src\live2d-forge.exe site serve 8798      # stage (ALREADY RUNNING)
-python scripts\workspace_server.py --port 8801    # review workspace (RUNNING)
-python scripts\comfy_client.py start              # local ComfyUI (RUNNING)
-ssh -N -L 127.0.0.1:8189:127.0.0.1:8188 1@100.70.231.35   # ALONSO Comfy tunnel (RUNNING)
-python -m pytest scripts -q
-```
-
-- Stage: http://127.0.0.1:8798/stage/?char=claymore
-- Workspace: http://127.0.0.1:8801/workspace/oc_celeste
-- Primary handoff entry point: `reports/HANDOFF-LATEST.md`.
-
-## Character assets
-
-`studio/<id>/character.json` is the manifest (history, rig sha, naming).
-Original sources: `inputs/` (canonical names, see `naming/character_registry.json`
-+ `reports/NAMING.md`). Workspace outputs: `outputs/studio/<id>/` - `rgba.png`,
-decomposed `full/` + `head/`, `open_mouth*.png`, bundle `.k2d` (+ every
-`pre_*` backup), sheets, inspect/benchmark dirs.
-
-| Character | Artwork | Promoted bundle (sha10) | Notes |
-|---|---|---|---|
-| claymore | v1 | `40bd8fd314` | promoted 2026-12-21: crown split, artist correction, DreamShaper 0.65 |
-| knight_operator_v6 (flagship, display V5) | v5 | `cc842f9de4` | hair promoted 2026-12-21 via orchestrator |
-| knight_operator_v5 (display V4) | v4 | `afcb3f82b9` | |
-| knight_operator_v4 (V3) | v3 | `97a46ac4ec` | |
-| knight_operator_v3 (V2) | v2 | `e7716e7ea9` | |
-| knight_operator (V1) | v1 | `89d993d55d` | |
-| oc_celeste | reference | `364eccf292` | Forge demo, benchmark only |
-
-Never delete `pre_*` bundles or historical versions; rollback is
-non-destructive in the workspace version selector.
-
-## Permanent Git / Closeout Policy
-
-See [AGENTS.md](../AGENTS.md): before concluding any session, merge all
-validated work into `main`, reconcile worktrees and branches, verify `0 / 0`
-sync against `origin/main`, and push to GitHub. Never leave completed work
-stranded in feature branches; if unfinished work cannot safely be merged,
-preserve and push it on a separate branch with explicit recovery instructions.
-
-## Capabilities and status
-
-Legend: **I** implemented, **T** tested, **VV** visually verified,
-**RU** registered but unused, **M** manual, **INC** incomplete.
-
-| Capability | Entry point | Status |
-|---|---|---|
-| Decomposition (See-through, ALONSO) | `studio.py decompose` | I T VV |
-| Rig (Forge K2D) | `studio.py rig` | I T VV |
-| Crown lock split | `crown_split.py` | I T VV (Claymore) |
-| Artist correction (traced polygons, flow-guided) | `artist_correction.py` + `workflows/corrections/` | I T VV (Claymore) |
-| Hair polish (flow-LIC + DreamShaper) | `hair_polish.py` | I T VV (Claymore, V6) |
-| Facial semantic layers | `facial_layers.py` | I T VV (Claymore only; V6 backport open) |
-| Mouth interior | `mouth_interior.py` | I T VV-partial (contrast defect) |
-| Separation QA (localized) | `separation_qa.py` | I T |
-| Render-space QA | `render_qa.py` / `auto_qa.py` | I T (render part passes; layer-space checks still noisy) |
-| Krita headless jobs | `krita_refine.py` + `scripts/krita_plugin/` | I T VV (Claymore + V6 docs) |
-| Krita manual correction | `.kra` in Krita + AI Diffusion | M (artist session) |
-| Master benchmark (M1/M2, BiRefNet) | `component_benchmark.py` | I T; candidates measured and NOT promoted |
-| Capability discovery | `capability_index.py --query/--preflight` | I T |
-| GPU routing | `gpu_router.py` + `workflows/gpu_policy.json` | I T VV (2060 verified) |
-| One-command stage orchestrator | `character_pipeline.py` | I T VV (V6 hair) |
-| Invocation evidence | `invocation_log.py` + `workflow_evidence.py` | I T (13 invoked / 21 registered-unused) |
-| ViTMatte / SAM2 / LaMa | - | INC: code in env-comfy, NO weights |
-| HYDRA vision QA | `semantic_qa.py` | INC: advisory only, not a stage |
-| NATS capability publishing | - | INC this session: no publish tool exposed |
-| Live stage interaction/animation | Forge stage | I VV |
-
-Registered-but-unused stages (no invocation evidence): see
-`python scripts/workflow_evidence.py`. That includes `enhance.krita_manual`,
-`refine.component_cleanup`, `enhance.component_polish`,
-`verify.semantic_qa`, `verify.auto_qa`, `verify.visual_regression`,
-`verify.speech`, `publish.psd2live`, and others. Registration is not usage.
-
-## Tools, models, dependencies
-
-- Host python (system 3.11): cv2, numpy, PIL, scipy, onnxruntime. No torch.
-- `env-comfy` (ROCm, local 6700 XT): torch 2.9.1+rocm, transformers 5.27,
-  ComfyUI. Used for BiRefNet matte (`matte_birefnet.py`, needs `timm`).
-- ALONSO `C:\Users\1\knight-anime-studio\env-cuda`: torch 2.8.0+cu128,
-  ComfyUI deployment `comfy-src` (deps installed via uv; `torchsde` etc.),
-  DreamShaper XL Lightning checkpoint, SDXL VAE. GPU pinned by UUID
-  `GPU-6906e27d-...` because torch's device 0 is the 4060.
-- Krita 5.3.5 (`C:\Program Files\Krita (x64)`), plugin installed in
-  `%APPDATA%\krita\pykrita\knight_polish`, enabled in `kritarc`
-  (`[python] enable_knight_polish=true`). AI Diffusion plugin is user-level,
-  GUI-only.
-- ComfyUI local model paths via `comfy-src/extra_model_paths.yaml`
-  (G:\LocalLLM caches); RealESRGAN anime 6B + x4plus available.
-- Cloud inference: HYDRA/GOAT provider via `semantic_qa.py`
-  (deepseek vision), `cloud_image.py` (Cloudflare workers AI),
-  `image_router.py` (model registry). `knight_ai_gateway` MCP is read-only
-  discovery in this environment.
-- Ecosystem: SCULTA MCP available (Roblox procedural mesh - not used in this
-  project yet); PSD2Live 4.0 MCP evaluated (registry `publish.psd2live`).
-
-## Recipes and presets (validated)
-
-From `workflows/pipeline_registry.json` (single source of truth; use
-`capability_index.py --query "<task>"`):
-
-- `hair.dreamshaper65.alonso` - DreamShaper XL Lightning @0.65, max_side 1440,
-  Comfy on ALONSO 2060 (verified 2026-12-21).
-- `hair.crown_split_reconcile` - crown band split, gate detail >= 90%.
-- `hair.artist_correction_v6` - `workflows/corrections/claymore_front_hair_v6.json`.
-- `krita.headless_plugin_job` - `krita_refine.py --run-job <job.json>`.
-- `mouth.mesh_aware_interior`, `face.texture_restore_2048` (see registry).
-
-## GPU routing
-
-`workflows/gpu_policy.json` executed by `gpu_router.py`:
-hair/general diffusion -> `alonso_2060` (http://127.0.0.1:8189 tunnel) then
-`local_6700xt` (http://127.0.0.1:8188); decompose -> ALONSO only
-(See-through never on the RX 6700 XT); interactive -> local. Routing is
-live-verified (reachable + reported device name), never assumed.
-
-## Successful vs failed techniques
-
-Successful: measured crown duplicate detection + keep-best reconciliation;
-canvas-origin fix for derived facial parts; aspect/bbox-affine render QA;
-registered Krita plugin with job JSON; DreamShaper 0.65 on the 2060;
-orchestrator-driven stage reuse; localized separation metrics.
-
-Failed (recorded in `workflows/failed_approaches.json`, do not repeat
-blindly): global warm-pixel purge; BiRefNet alpha; full-patch flow fill;
-procedural-only repaint; AA on wisp edges; DreamShaper 0.50 on front hair;
-SDXL refiner @0.65; smooth mouth shading; square-stretch QA normalization;
-mis-centred master mapping.
-
-## Acceptance criteria
-
-Numerical gates (bundle IoU not regressed, coverage, face-skin MAE < 1,
-material W1 not worsened, flat fraction <= 0.02) **and** enlarged visual A/B
-at 100/200/400% against checker/black/white, composite inspection, and live
-stage animation (blink 0/0.5/1, gaze, mouth, head turn). Numerical
-improvement alone never promotes a candidate.
-
-## Outstanding items for the incoming agent
-
-1. 21 registered stages lack invocation evidence (see workflow_evidence).
-2. ViTMatte / SAM2 / LaMa weights missing (only code in env-comfy).
-3. Krita AI Diffusion and painterly corrections remain manual.
-4. NATS publishing unavailable in this session (announce capabilities when
-   the network tools are available).
-5. HYDRA vision QA is advisory only, not integrated as a stage.
-6. Mouth interior contrast still below the plan target.
-7. V6 lacks semantic facial layers (pupil/highlight/closed lid/under-jaw);
-   `facial_layers.py` now has the placement fix, backport pending.
-8. `auto_qa` layer-space checks remain noisy on decomposition PNGs.
-9. True hair-lock separation for bridged masses (flow watershed or manual).
-10. ALONSO ComfyUI runs in a persistent ssh session, not a service.
-
-## Session closeout (2026-12-21, second pass)
-
-### Completed & promoted
-- **Claymore (`80fee9f97e`)**: Replaced face-contaminated `full/back hair.png` layers with pure faceless silver hair from `head/claymore/back hair.png` (`後頭部` `skin_frac=0.0002`, `flat=0.0000`, `detail=7.08`), decontaminated crown edges, cleaned static baked eyes & center forehead smudge out of `輪郭ベース`, realigned all eye parts to measured sockets, rebuilt 4x supersampled sclera/iris/pupil/dual-glint highlight/winged lashes/closed lid/crescent under-jaw, rebuilt anti-aliased `口P2L_0` teeth/tongue, enabled `cornealGloss: true`. Verified on live WebGPU stage, `render_qa` PASS (`iou=0.9635`, `profile_corr=0.9992`), 0 audit defects.
-- **V5 hair workflow across all operators (ALONSO RTX 2060, `hair.dreamshaper65.alonso`, DreamShaper XL Lightning @ 0.65)**:
-  - `knight_operator` (`b2d7f016e5`): detail 3.01-11.21 -> 7.53-17.23, flat -> 0.000-0.015, W1 improved on back strands.
-  - `knight_operator_v3` (`5cd8429896`): detail 2.90-14.14 -> 7.66-16.86, flat -> 0.000-0.005.
-  - `knight_operator_v4` (`52bbb337b0`): detail 2.90-6.58 -> 7.42-11.52, flat 0.24-0.29 -> 0.000-0.009.
-  - `knight_operator_v5` (`45112d9cd1`): detail 1.85-8.52 -> 9.53-12.59, flat 0.33-0.47 -> 0.001-0.005.
-  - `knight_operator_v6` (`40289cdbf6`): superior existing V5 hair preserved; 7 Celeste facial layers backported.
-- **Celeste demo facial parity**: 6/6 characters now carry `paintedBlink: true`, `browAmp: 15`, `瞳孔`, `ハイライト1`, `閉じ目`, and `顎裏` (`knight_operator_v5` emits right-eye parts where bangs occlude left eye).
-- **Review workspace (`http://127.0.0.1:8801`)**: Added `GET /api/parity` JSON endpoint, Library parity matrix dashboard with quick actions (`Inspect`, `Compare vs Celeste`, `Stage`), fixed paired A/B synchronized viewer bug, added Compare filter chips (`all`/`diff`/`hair`/`eye`/`face`), background selector (`dark`/`checker`/`white`/`black`), alpha mask toggle, and `?tab=&b=` deep-linking. All workspace sheets refreshed (0 audit defects).
-- **Registry**: Added `hair.pure_back_hair_swap`, `face.celeste_demo_upgrade`, and `verify.parity_matrix` to `workflows/pipeline_registry.json`. Verified discoverable via `capability_index.py`.
-- **Tests**: `270 passed, 5 subtests passed`. All `pre_*` bundle backups preserved.
-
-### Remaining visual & workflow deficiencies
-1. **Claymore mislabeled decomposition layers**: `[12] 鼻` carries chest armor pixels and `[27]/[28] 眉R/L` carry shoulder armor pixels (kept intact so armor remains visible); proper semantic relabeling/extraction of dedicated eyebrows & nose belongs in a future decomposition/rig pass.
-2. **Operators `後頭部` face-occluded center**: `knight_operator`, `v3`, `v4`, and `v5` still have face/skin pixels or flat occluded fill inside the center of `後頭部` (hidden behind `輪郭ベース` at rest, but visible if isolating `头发`). Replacing with pure faceless hair requires clean faceless source separation or manual Krita masking.
-3. **`knight_operator_v4` render_qa IoU**: `0.8761` (still `PASS=True`, `profile_corr=0.9997`, sheet IoU `0.9777`, zero detached/misaligned layers) — slightly tighter silhouette margin against `rgba.png` than other rigs.
-4. **Claymore mid-blink & teeth**: Full blink (`eyeOpen=0`) is crisp, while frozen mid-blink frames show slightly soft descending lid edges; `口P2L_0` teeth arch is clean and anti-aliased but further anatomical polish (hand-painted lip/teeth/tongue texture) can bring it closer to Celeste's illustrated mouth.
-5. **Operator facial layers are procedurally derived**: `facial_layers.py` lifts/paints pupil, highlight, closed lid, and under-jaw from existing textures rather than originating from an NB3-style semantic decomposition.
-6. **Workflow gaps carried over**: `knight_operator_v5` / `v4` / `v3` / `v1` automated `hair_polish` gate returned `kept=False` solely due to warm-pixel checks in the face-occluded center (requiring a face-occlusion mask in `hair_polish` semantic checks); ViTMatte/SAM2/LaMa weights still missing; HYDRA vision QA advisory only; NATS publishing unavailable; ALONSO ComfyUI runs in an ssh session rather than a service.
 
 ## Resume
 

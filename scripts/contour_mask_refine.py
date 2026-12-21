@@ -402,6 +402,62 @@ def refine_layer_contours(
     return out_rgba, new_box, stats
 
 
+def clean_inner_limb_gap(
+    rgba: np.ndarray,
+    left_edge_pts: list[tuple[int, int]] | None = None,
+    right_edge_pts: list[tuple[int, int]] | None = None,
+    auto_corridor: tuple[int, int, int, int] | None = None,
+    aa_sigma: float = 0.75,
+) -> tuple[np.ndarray, dict]:
+    """Remove baked/leftover hair or background wedges from the open gap between limbs.
+
+    Uses smooth piecewise-linear/interpolated inner-thigh armor contour curves
+    (`left_edge_pts` and `right_edge_pts` traced from the original artwork) to
+    carve a clean negative-space corridor between the two legs so the real,
+    independently animated `後髪` layer behind `下装` shows through cleanly
+    instead of static baked hair pixels.
+    Applies curvature-aware anti-aliasing along both inner rims.
+    """
+    out = rgba.copy()
+    h, w = out.shape[:2]
+    carve = np.zeros((h, w), dtype=bool)
+
+    if left_edge_pts and right_edge_pts:
+        lp = sorted(left_edge_pts, key=lambda p: p[1])
+        rp = sorted(right_edge_pts, key=lambda p: p[1])
+        y_lo = max(0, max(lp[0][1], rp[0][1]))
+        y_hi = min(h - 1, min(lp[-1][1], rp[-1][1]))
+        if y_hi > y_lo:
+            ys = np.arange(y_lo, y_hi + 1)
+            lx = np.interp(ys, [p[1] for p in lp], [p[0] for p in lp])
+            rx = np.interp(ys, [p[1] for p in rp], [p[0] for p in rp])
+            for y, x0, x1 in zip(ys, lx, rx):
+                ix0 = int(np.ceil(x0))
+                ix1 = int(np.floor(x1))
+                if ix1 >= ix0:
+                    carve[int(y), max(0, ix0) : min(w, ix1 + 1)] = True
+    elif auto_corridor is not None:
+        cx0, cy0, cx1, cy1 = auto_corridor
+        carve[max(0, cy0) : min(h, cy1), max(0, cx0) : min(w, cx1)] = True
+
+    removed_px = int((carve & (out[..., 3] > 0)).sum())
+    if removed_px == 0:
+        return out, {"removed_px": 0}
+
+    out[..., 3][carve] = 0
+
+    # Curvature-aware anti-aliasing ONLY along the 2px rim adjacent to the carved gap
+    rim = (
+        cv2.dilate(carve.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))).astype(bool)
+        & (~carve)
+        & (out[..., 3] > 0)
+    )
+    a_f = out[..., 3].astype(np.float32)
+    a_blur = cv2.GaussianBlur(a_f, (0, 0), aa_sigma)
+    out[..., 3] = np.where(rim, np.clip(a_f * 0.35 + a_blur * 0.65, 0, 255), a_f).astype(np.uint8)
+    return out, {"removed_px": removed_px}
+
+
 def audit_all_characters() -> int:
     cids = [e["id"] for e in json.loads((STAGE / "manifest.json").read_text(encoding="utf-8"))]
     for cid in cids:

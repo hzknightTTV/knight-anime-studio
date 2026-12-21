@@ -1707,6 +1707,42 @@
         }
       },
       "source": "scripts/contour_mask_refine.py"
+    },
+    {
+      "id": "verify.layer_contamination_audit",
+      "component": "mask",
+      "status": "verified",
+      "params": {
+        "script": "scripts/layer_contamination_audit.py",
+        "checks": [
+          "draw_order",
+          "inner_thigh_baked_hair",
+          "hair_layer_skin_bleed"
+        ],
+        "outputs": [
+          "sheets/contamination_audit.json",
+          "sheets/contamination_audit.png"
+        ],
+        "usage": "python scripts/layer_contamination_audit.py --all | --id <cid>"
+      },
+      "measured": {
+        "knight_operator_v4": {
+          "before_isolated_gap_rows": 93,
+          "after_isolated_gap_rows": 20,
+          "removed_baked_hair_px": 6584,
+          "enclosed_cracks": "1144 -> 957",
+          "comb_rows": 0,
+          "stray_px": 0,
+          "sha": "e1f259b9e1"
+        },
+        "clean_refs": [
+          "oc_celeste",
+          "claymore",
+          "knight_operator_v5",
+          "knight_operator_v6"
+        ]
+      },
+      "source": "scripts/layer_contamination_audit.py"
     }
   ],
   "character_sequences": {

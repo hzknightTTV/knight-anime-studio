@@ -10,6 +10,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from contour_mask_refine import (  # noqa: E402
+    clean_inner_limb_gap,
     contour_curvature_stats,
     find_straight_cuts,
     refine_layer_contours,
@@ -57,3 +58,21 @@ def test_livewire_recovers_clipped_curved_armor_and_stops_at_edge():
     assert stats["margin_cuts_before"] >= 1
     assert stats["restored_px"] > 100
     assert fx < lx  # expanded leftward to recover the curved armor silhouette
+
+
+def test_clean_inner_limb_gap_removes_baked_center_wedge_only():
+    rgba = np.zeros((160, 120, 4), dtype=np.uint8)
+    # Two leg pillars + dark hair wedge filling the center gap
+    rgba[20:150, 20:52] = (140, 145, 160, 255)   # left armored thigh
+    rgba[20:150, 68:100] = (140, 145, 160, 255)  # right armored thigh
+    rgba[20:110, 52:68] = (20, 20, 28, 255)      # baked hair wedge inside gap
+
+    cleaned, st = clean_inner_limb_gap(
+        rgba,
+        left_edge_pts=[(52, 20), (52, 115)],
+        right_edge_pts=[(68, 20), (68, 115)],
+    )
+    assert st["removed_px"] > 1200
+    assert int(cleaned[60, 60, 3]) == 0          # center gap opened cleanly
+    assert int(cleaned[60, 35, 3]) == 255        # left armor preserved
+    assert int(cleaned[60, 85, 3]) == 255        # right armor preserved
