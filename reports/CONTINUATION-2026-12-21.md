@@ -250,6 +250,7 @@ improvement alone never promotes a candidate.
   viewers, zoom/pan lightbox for every layer, persistent defect annotations
   (`POST /api/annotate`, `GET /api/annotations?id=`; character, bundle,
   version, layer, box, note, screenshot), responsive no-overflow layouts.
+- Facial detail sheet tiles now tight-crop every layer to its content and upscale 8-10x, so tiny eye/lid/mouth parts are actually inspectable instead of near-empty checkerboards.
 - All character workspaces regenerated.
 
 ### Known remaining defects

@@ -55,8 +55,13 @@ def load_rgba(p: Path) -> np.ndarray:
     return np.asarray(Image.open(p).convert("RGBA")).copy()
 
 
-def fit(im: Image.Image, w: int, h: int) -> Image.Image:
+def fit(im: Image.Image, w: int, h: int, upscale: bool = False, max_up: int = 8) -> Image.Image:
     im = im.convert("RGBA")
+    if upscale and im.width < w and im.height < h and im.width > 0 and im.height > 0:
+        k = min(max_up, w / im.width, h / im.height)
+        if k > 1.05:
+            im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))),
+                           Image.Resampling.LANCZOS)
     im.thumbnail((w, h), Image.Resampling.LANCZOS)
     return im
 
@@ -123,7 +128,7 @@ def tile_sheet(entries, cols=4, tile=300, label_h=40, bg=(24, 24, 28, 255)):
     font = label_font(14)
     badge_font = label_font(11)
     for i, (label, im, meta) in enumerate(norm):
-        im = fit(im, tile, tile)
+        im = fit(im, tile, tile, upscale=bool(meta.get("upscale")), max_up=int(meta.get("max_up", 8)))
         cell_x = 8 + (i % cols) * (tile + 8)
         cell_y = 8 + (i // cols) * (tile + label_h + 8)
         x = cell_x + (tile - im.width) // 2
@@ -318,20 +323,29 @@ def collect(cid: str) -> dict:
                 hx = (int(L["x"]) + L["w"] // 2, int(L["y"]) + L["h"] // 2)
     if hx is None:
         hx = (W // 2, H // 4)
-    box = (max(0, hx[0] - 220), max(0, hx[1] - 220), min(W, hx[0] + 220), min(H, hx[1] + 220))
+    fb_h = next((L["h"] for L in (model or {}).get("layers", []) if L.get("name") == "輪郭ベース"), 200)
+    half = max(80, int(fb_h * 1.7))
+    box = (max(0, hx[0] - half), max(0, hx[1] - half), min(W, hx[0] + half), min(H, hx[1] + half))
     if canvas is not None:
         face_tiles.append(("render face", Image.fromarray(rend).crop(box)))
     face_tiles.append(("source face", Image.fromarray(src).resize((W, H)).crop(box)))
     for L in (model or {}).get("layers", []):
         if (L.get("name") in ("輪郭ベース", "頬", "鼻", "白目R", "白目L", "瞳ベースR", "瞳ベースL",
-                             "上まつ毛R", "上まつ毛L", "下まつ毛R", "下まつ毛L", "眉R", "眉L", "口P2L_0")
+                             "瞳孔R", "瞳孔L", "ハイライト1R", "ハイライト1L",
+                             "上まぶた肌R", "上まぶた肌L",
+                             "上まつ毛R", "上まつ毛L", "下まつ毛R", "下まつ毛L", "閉じ目R", "閉じ目L",
+                             "眉R", "眉L", "口P2L_0")
                 or "P2L" in (L.get("name") or "")):
             try:
                 tex = Image.open(io.BytesIO(payload[L["off"]:L["off"] + L["len"]])).convert("RGBA")
                 label = str(L["name"])
                 if "P2L" in label:
                     label += " (mouth atlas)"
-                face_tiles.append((label, tex, {"hidden": bool(L.get("hidden"))}))
+                bb = tex.getbbox()
+                if bb:
+                    tex = tex.crop(bb)
+                face_tiles.append((label, tex, {"hidden": bool(L.get("hidden")),
+                                                "upscale": True, "max_up": 10}))
             except Exception:
                 pass
     doc["sheets"]["facial"] = save(tile_sheet(face_tiles, cols=4, tile=300),

@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 10:31:49
+Generated: 2026-12-21 10:36:53
 
 ## Repository
 
-- Branch: `main` at **`09eca2d`**
+- Branch: `main` at **`affbd44`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,15 +24,15 @@ Generated: 2026-12-21 10:31:49
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab 09eca2d [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab affbd44 [main]`
 
 Recent commits:
 
+- `affbd44 Face reconstruction from source (Lilith 672cf0b08c), add Vesper end-to-end (7655e1c5cd), previewer upgrades`
 - `09eca2d Review workspace: fix horizontal overflow, add click-to-enlarge layer lightbox & session handoff`
 - `21e6d3f Lilith eyes: remove circular baked skin rings from irises (f6840e7453), tighten sclera & fix manifest labels`
 - `66de6f5 Rename character display names: Seraphine, Morrigan, Eve, Lilith`
 - `819a5db Add Lilith end-to-end character (1024x1024 square-padded fix, sil_iou=0.9849, 551a9c3c1a)`
-- `d3e40f1 Crisp-edge standard (V1 parity): dehalo+AA on V3 (cb366a966a), sync all 7 previews & handoff`
 
 ## Services
 
@@ -317,6 +317,7 @@ improvement alone never promotes a candidate.
   viewers, zoom/pan lightbox for every layer, persistent defect annotations
   (`POST /api/annotate`, `GET /api/annotations?id=`; character, bundle,
   version, layer, box, note, screenshot), responsive no-overflow layouts.
+- Facial detail sheet tiles now tight-crop every layer to its content and upscale 8-10x, so tiny eye/lid/mouth parts are actually inspectable instead of near-empty checkerboards.
 - All character workspaces regenerated.
 
 ### Known remaining defects
