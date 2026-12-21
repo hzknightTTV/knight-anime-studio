@@ -1682,6 +1682,31 @@
       },
       "status": "verified",
       "source": "scripts/semantic_alpha_audit.py"
+    },
+    {
+      "id": "mask.contour_refine",
+      "component": "mask",
+      "status": "verified",
+      "params": {
+        "script": "scripts/contour_mask_refine.py",
+        "contour_mode": "cv2.CHAIN_APPROX_NONE",
+        "edge_energy": "bilateral Lab + Sobel magnitude",
+        "tracer": "Livewire/Viterbi DP with curvature-continuity penalty + Gaussian polish",
+        "aa": "curvature-aware boundary rim anti-aliasing",
+        "usage": "python scripts/contour_mask_refine.py --audit-all | --id <cid> --layer 下装 [--apply]"
+      },
+      "measured": {
+        "knight_operator_v4_lowerwear": {
+          "box": "(829,868,313,1143) -> (810,868,344,1143)",
+          "restored_px": 1345,
+          "margin_cuts": "2 -> 1",
+          "enclosed_cracks": "1407 -> 1144",
+          "comb_rows": 0,
+          "stray_px": 0,
+          "sha": "629e18d2ea"
+        }
+      },
+      "source": "scripts/contour_mask_refine.py"
     }
   ],
   "character_sequences": {
