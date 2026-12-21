@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 06:41:04
+Generated: 2026-12-21 06:55:47
 
 ## Repository
 
-- Branch: `main` at **`b2f487d`**
+- Branch: `main` at **`0b3cbb0`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,15 +24,15 @@ Generated: 2026-12-21 06:41:04
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab b2f487d [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab 0b3cbb0 [main]`
 
 Recent commits:
 
+- `0b3cbb0 Expressions: Celeste-parity guides for all 7 chars, K2DController API, English stage patch & registry recipes`
 - `b2f487d Claymore: restore DS0.65 pure hair (714f196247), workspace parity & naming fixes, English stage default`
 - `d7f8498 Docs & handoff: permanent main-branch merge, worktree reconciliation, and GitHub sync policy`
 - `cad1f1d Claymore pure hair & Celeste facial rebuild, V5 hair across operators, parity matrix review app`
 - `cffcbe7 Handoff: continuation brief for the incoming agent (capabilities, status matrix, routing, recipes, outstanding items)`
-- `d5ce966 Capability infrastructure: discovery, verified GPU routing, orchestrator, invocation evidence`
 
 ## Services
 

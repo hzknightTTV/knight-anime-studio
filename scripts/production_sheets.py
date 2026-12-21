@@ -244,7 +244,8 @@ def collect(cid: str) -> dict:
     if k2d_path.exists():
         raw, jl, model = read_bundle(k2d_path)
         payload = raw[8 + jl:]
-        canvas, _, _ = render_bundle(k2d_path)
+        _rest_hide = {"閉じ目R", "閉じ目L", "口P2L_0", "口P2L_1", "口P2L_2", "口P2L_3"}
+        canvas, _, _ = render_bundle(k2d_path, hide_names=_rest_hide)
     W, H = (model.get("size") if model else [src.shape[1], src.shape[0]]) or [src.shape[1], src.shape[0]]
 
     # ---- layers in canvas space (layer isolation)
@@ -640,8 +641,30 @@ comp.querySelector("#all-off").onclick=()=>{on=new Set(); ll.querySelectorAll("i
 comp.querySelector("#reset").onclick=()=>{on=new Set(layers.map(l=>l.idx)); ll.querySelectorAll("input").forEach(i=>i.checked=true); renderComp();};
 
 // ---------- simple sheet panels ----------
+function celesteRefRow(sheetKey, label){
+  if (D.id === "oc_celeste") return "";
+  const refUrl = `/files/oc_celeste/sheets/${sheetKey}.png`;
+  return `<div class="toolbar" style="justify-content:space-between;margin-bottom:8px">
+    <span style="color:var(--dim);font-size:12px">Side-by-side against <b>Celeste (Forge reference)</b></span>
+    <button class="chip on" onclick="document.querySelector('[data-tab=compare]')?.click()">Open full Compare vs Celeste</button>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+    <div style="border:1px solid #2c2c38;border-radius:10px;padding:8px;background:#0a0a0e">
+      <div style="font-size:11px;color:#e6e6ee;margin-bottom:6px"><b>${esc(D.display || D.id)}</b> &middot; ${label}</div>
+      ${img(D.sheets[sheetKey],"sheetimg")}
+    </div>
+    <div style="border:1px solid #ff3d6e55;border-radius:10px;padding:8px;background:#0a0a0e">
+      <div style="font-size:11px;color:#ff8aa8;margin-bottom:6px"><b>Celeste (reference)</b> &middot; ${label}</div>
+      <img src="${refUrl}" class="sheetimg" alt="Celeste ${label} reference">
+    </div>
+  </div>`;
+}
 function sheetPanel(id, title, key, extra=""){
-  panel(id, `<h2>${title}</h2>${img(D.sheets[key],"sheetimg")}${extra}`);
+  if (key === "facial" || key === "hair") {
+    panel(id, `<h2>${title}</h2>${D.id === "oc_celeste" ? img(D.sheets[key],"sheetimg") : celesteRefRow(key, key)}${extra}`);
+  } else {
+    panel(id, `<h2>${title}</h2>${img(D.sheets[key],"sheetimg")}${extra}`);
+  }
 }
 sheetPanel("facial","facial detail, expressions and visemes","facial",
   `<p style="color:var(--dim)">Mouth <code>P2L_*</code> entries are internal rig atlases: they are packed in
@@ -952,8 +975,8 @@ function cmpInit(){
   if(!LIB.length){ setTimeout(cmpInit, 300); return; }
   const qp = new URLSearchParams(location.search);
   const p = cmpPair();
-  const a = qp.get("a") || p.a || D.id;
-  const b = qp.get("b") || p.b || (a === "oc_celeste" ? "knight_operator_v6" : "oc_celeste");
+  const a = qp.get("a") || D.id;
+  const b = qp.get("b") || (a === "oc_celeste" ? "knight_operator_v6" : "oc_celeste");
   cmpCharOptions(document.getElementById("c-a"), a);
   cmpCharOptions(document.getElementById("c-b"), b);
   cmpVersionOptions(document.getElementById("c-av"), a, qp.get("av") || p.av || "");
@@ -1282,7 +1305,8 @@ def render_html(doc: dict) -> str:
         src_render["src"] = png_b64(Image.open(rgba).convert("RGBA"))
     k2d = Path((doc.get("manifest", {}).get("rig") or {}).get("k2d") or char / f"{doc['id']}.k2d")
     if k2d.exists():
-        canvas, model, _ = render_bundle(k2d)
+        _rest_hide = {"閉じ目R", "閉じ目L", "口P2L_0", "口P2L_1", "口P2L_2", "口P2L_3"}
+        canvas, model, _ = render_bundle(k2d, hide_names=_rest_hide)
         src_render["render"] = png_b64(Image.fromarray((canvas * 255).astype(np.uint8)))
     for L in doc.get("layers") or []:
         fp = char_sheets / L["file"]
