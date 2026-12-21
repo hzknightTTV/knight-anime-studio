@@ -30,7 +30,7 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\vesper.k2d",
-    "sha256": "7597bda51b",
+    "sha256": "1e472ff2db",
     "when": "2026-12-21 10:01:36",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\forge_work\\vesper.psd",
     "strict_verify": false,
@@ -38,7 +38,7 @@
   },
   "stage": {
     "registered": true,
-    "when": "2026-12-21 11:22:25"
+    "when": "2026-12-21 11:32:45"
   },
   "history": [
     {
@@ -203,6 +203,88 @@
     {
       "stage": "register",
       "when": "2026-12-21 11:22:25"
+    },
+    {
+      "stage": "hair_semantic_cut",
+      "when": "20261221_112902",
+      "sha256": "ab6337e4b1",
+      "backup": "vesper.k2d.pre_haircut_20261221_112902",
+      "layers": [
+        {
+          "layer": "後頭部",
+          "cut_px": 2169,
+          "kept": true,
+          "skin_px_after": 294,
+          "skin_frac_after": 0.0267
+        },
+        {
+          "layer": "後髪右束",
+          "cut_px": 5973,
+          "kept": true,
+          "skin_px_after": 329,
+          "skin_frac_after": 0.0069
+        },
+        {
+          "layer": "後髪左束",
+          "cut_px": 18828,
+          "kept": true,
+          "skin_px_after": 517,
+          "skin_frac_after": 0.0046
+        },
+        {
+          "layer": "前髪",
+          "cut_px": 23250,
+          "kept": true,
+          "skin_px_after": 7858,
+          "skin_frac_after": 0.0904
+        }
+      ]
+    },
+    {
+      "stage": "hair_mask_refine",
+      "when": "20261221_113215",
+      "sha256": "4358b6f711",
+      "stats": {
+        "specks_removed_px": 0,
+        "edge_aa_px": 32952,
+        "decontaminated_px": 147
+      }
+    },
+    {
+      "stage": "hair_polish",
+      "when": "20261221_113244",
+      "patched": [
+        0,
+        1,
+        2,
+        36
+      ],
+      "mode": "full-hybrid",
+      "compare": false,
+      "iou": 0.929
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 11:32:45"
+    },
+    {
+      "stage": "face_reconstruct",
+      "when": "20261221_114203",
+      "sha256": "1e472ff2db",
+      "backup": "vesper.k2d.pre_facerecon_20261221_114203",
+      "audit": {
+        "pass": true,
+        "ipd_px": 88.0,
+        "ipd_error_px": -0.08,
+        "iris_inside_sclera": {
+          "R": 1.0,
+          "L": 1.0
+        },
+        "sclera_inside_curves": {
+          "R": 1.0,
+          "L": 1.0
+        }
+      }
     }
   ]
 }

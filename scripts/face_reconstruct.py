@@ -837,7 +837,7 @@ def main() -> int:
     spec = {}
     sp = Path(args.spec) if args.spec else SPECS / f"{cid}.json"
     if sp.exists():
-        spec = json.loads(sp.read_text(encoding="utf-8"))
+        spec = json.loads(sp.read_text(encoding="utf-8-sig"))
         for side in ("R", "L"):
             for k, v in (spec.get("eyes", {}).get(side) or {}).items():
                 lm[f"eye{side}"][k] = v

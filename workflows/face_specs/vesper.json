@@ -1,0 +1,8 @@
+{
+  "schema": "knight_face_spec/1",
+  "id": "vesper",
+  "note": "spiral iris is large relative to the eye opening; keep it filling the aperture",
+  "aperture_w": 1.6,
+  "aperture_h": 1.38,
+  "iris_scale": 1.3
+}
