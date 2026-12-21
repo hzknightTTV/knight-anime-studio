@@ -1506,6 +1506,54 @@
       },
       "status": "verified",
       "source": "scripts/workspace_server.py + scripts/production_sheets.py"
+    },
+    {
+      "id": "face.expression_guide",
+      "component": "face",
+      "params": {
+        "script": "scripts/expression_guide.py",
+        "command": "python scripts/expression_guide.py --all --register",
+        "reference": "forge-src/stage/expressions/oc_celeste.json",
+        "poses": [
+          "smile",
+          "curious",
+          "shy",
+          "wink",
+          "sigh"
+        ],
+        "controller_api": "window.K2DController (listExpressions/setExpression/clearExpression/setMouth/triggerBlink/triggerGesture/setCharacter/getState)",
+        "stage_patch": "patches/forge-stage-english-expressions.patch"
+      },
+      "measured": {
+        "characters_enabled": "7/7 (oc_celeste + claymore + knight_operator V1-V5)",
+        "tests_passed": "expression_guide_test.py (3 passed)"
+      },
+      "status": "verified",
+      "source": "scripts/expression_guide.py"
+    },
+    {
+      "id": "hair.restore_ds065_pure",
+      "component": "hair",
+      "params": {
+        "script": "scripts/claymore_hair_restore.py",
+        "command": "python scripts/claymore_hair_restore.py --apply",
+        "source_ds065": "claymore.hairpolished.k2d (40bd8fd314)",
+        "source_pure": "claymore.k2d (80fee9f97e)"
+      },
+      "measured": {
+        "claymore_sha": "714f196247",
+        "detail_before_after": {
+          "back_head": "7.03 -> 20.25",
+          "back_hair_r": "8.36 -> 19.76",
+          "back_hair_l": "8.41 -> 20.18",
+          "front_bangs": "11.85 -> 30.80"
+        },
+        "render_qa_iou": 0.9634,
+        "sheet_iou": 0.9843,
+        "audit_defects": 0
+      },
+      "status": "verified",
+      "source": "scripts/claymore_hair_restore.py"
     }
   ],
   "character_sequences": {
