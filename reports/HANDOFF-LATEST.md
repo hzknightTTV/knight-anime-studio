@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 08:57:59
+Generated: 2026-12-21 09:04:08
 
 ## Repository
 
-- Branch: `main` at **`66de6f5`**
+- Branch: `main` at **`21e6d3f`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,15 +24,15 @@ Generated: 2026-12-21 08:57:59
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab 66de6f5 [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab 21e6d3f [main]`
 
 Recent commits:
 
+- `21e6d3f Lilith eyes: remove circular baked skin rings from irises (f6840e7453), tighten sclera & fix manifest labels`
 - `66de6f5 Rename character display names: Seraphine, Morrigan, Eve, Lilith`
 - `819a5db Add Lilith end-to-end character (1024x1024 square-padded fix, sil_iou=0.9849, 551a9c3c1a)`
 - `d3e40f1 Crisp-edge standard (V1 parity): dehalo+AA on V3 (cb366a966a), sync all 7 previews & handoff`
 - `2c7d249 Inner-thigh gap & contamination audit: remove baked hair wedge on V3 (e1f259b9e1)`
-- `55de47f Contour masking: Livewire/Viterbi edge-guided refiner + V3 thigh curves (629e18d2ea)`
 
 ## Services
 

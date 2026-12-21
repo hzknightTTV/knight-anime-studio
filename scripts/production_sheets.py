@@ -467,7 +467,13 @@ HTML = r"""<!doctype html>
 <title>Anime Studio review - __ID__</title>
 <style>
 :root{--bg:#0e0e12;--panel:#17171e;--panel2:#1f1f28;--line:#2c2c38;--txt:#e6e6ee;--dim:#9a9aa8;--acc:#ff3d6e;--ok:#39d98a;--warn:#ffb454}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+main,section,.panel,.card,.grid,.cmp-grid,.live-grid,iframe,img{max-width:100%;min-width:0}
+img{cursor:zoom-in}
+#k2d-lb{display:none;position:fixed;inset:0;z-index:9999;background:rgba(8,8,12,.92);align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:24px;cursor:zoom-out}
+#k2d-lb.open{display:flex}
+#k2d-lb img{max-width:94vw;max-height:84vh;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:repeating-conic-gradient(#1f1f28 0% 25%,#14141b 0% 50%) 50%/20px 20px;cursor:default}
+#k2d-lb .lb-cap{color:var(--dim);font-size:12px}
 header{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#121218;z-index:20}
 h1{font-size:15px;margin:0;font-weight:600}
 .badge{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--dim)}
@@ -1276,6 +1282,26 @@ refreshWorkflow();
 
 const _initTab = new URLSearchParams(location.search).get("tab");
 show(_initTab && TABS.some(t=>t[0]===_initTab) ? _initTab : "overview");
+
+// Global click-to-enlarge image lightbox for inspecting individual layers & sheets
+(function(){
+  const lb = document.createElement("div");
+  lb.id = "k2d-lb";
+  lb.innerHTML = '<img id="k2d-lb-img" alt=""><div class="lb-cap" id="k2d-lb-cap">Click outside or press Esc to close</div>';
+  document.body.appendChild(lb);
+  const li = document.getElementById("k2d-lb-img"), lc = document.getElementById("k2d-lb-cap");
+  document.addEventListener("click", (e) => {
+    const img = e.target && e.target.closest ? e.target.closest("img") : null;
+    if (!img || img.id === "k2d-lb-img" || img.closest("#k2d-lb")) return;
+    if (!img.src) return;
+    e.preventDefault();
+    li.src = img.src;
+    lc.textContent = (img.alt || img.title || img.src.split("/").pop()) + "  —  Click outside or press Esc to close";
+    lb.classList.add("open");
+  });
+  lb.addEventListener("click", (e) => { if (e.target === lb) lb.classList.remove("open"); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
+})();
 </script></body></html>"""
 
 
