@@ -304,6 +304,67 @@ def _make_lid_cap_and_closed(src_2k: np.ndarray, box: dict, side: str) -> tuple[
     return np.clip(cap, 0, 255).astype(np.uint8), closed_u8
 
 
+def _measure_lid_curves(arr: np.ndarray, ox: int, oy: int, n_pts: int = 42) -> tuple[list[float], list[float], list[float]]:
+    """Measure smooth upper (U), lower (L), and mid-closed (C) eyelid curves directly
+    from a sclera RGBA layer's actual alpha contour."""
+    h, w = arr.shape[:2]
+    a = arr[..., 3] > 32
+    xs = np.linspace(0, w - 1, n_pts)
+    u_raw, l_raw = [], []
+    mid_y = oy + h * 0.50
+    for xf in xs:
+        xi = int(round(xf))
+        ys = np.where(a[:, xi])[0]
+        if ys.size >= 2:
+            u_raw.append(float(oy + ys.min()))
+            l_raw.append(float(oy + ys.max()))
+        else:
+            u_raw.append(mid_y - 1.5)
+            l_raw.append(mid_y + 1.5)
+    # Gentle 3-tap smooth so mesh stays silky without steps
+    def _sm(vals):
+        out = [round(vals[0], 2)]
+        for i in range(1, len(vals) - 1):
+            out.append(round(0.25 * vals[i - 1] + 0.5 * vals[i] + 0.25 * vals[i + 1], 2))
+        out.append(round(vals[-1], 2))
+        return out
+    U = _sm(u_raw)
+    L = _sm(l_raw)
+    # Closed-lid curve sits gently below vertical center (relaxed downward lash arc)
+    C = [round(0.35 * U[i] + 0.65 * L[i] + 0.6 * np.sin(np.pi * i / (n_pts - 1)), 2) for i in range(n_pts)]
+    return U, L, C
+
+
+def sync_curves_to_layers(model: dict, payload: bytes) -> dict:
+    """Keep `model.curves` (browR/L, eyeR/L, iris, U/L/C) 100% synchronized with the
+    actual layer boxes so WebGPU `engine.js` matches the Python rest composite."""
+    by = {L["name"]: L for L in model.get("layers", [])}
+    cv = model.setdefault("curves", {})
+    for side in ("R", "L"):
+        bL = by.get(f"眉{side}")
+        if bL:
+            cv[f"brow{side}"] = [round(bL["x"] + bL["w"] * 0.5, 2), round(bL["y"] + bL["h"] * 0.5, 2)]
+        eL = by.get(f"白目{side}")
+        iL = by.get(f"瞳ベース{side}")
+        if eL:
+            arr = _dec_tex(payload, eL)
+            n_pts = len((cv.get(f"eye{side}") or {}).get("U") or []) or 42
+            U, L, C = _measure_lid_curves(arr, int(eL["x"]), int(eL["y"]), n_pts=n_pts)
+            ix = round(iL["x"] + iL["w"] * 0.5, 2) if iL else round(eL["x"] + eL["w"] * 0.5, 2)
+            iy = round(iL["y"] + iL["h"] * 0.5, 2) if iL else round(eL["y"] + eL["h"] * 0.5, 2)
+            cv[f"eye{side}"] = {
+                "xa": int(eL["x"]),
+                "xb": int(eL["x"] + eL["w"]),
+                "visXa": int(eL["x"]),
+                "visXb": int(eL["x"] + eL["w"]),
+                "U": U,
+                "L": L,
+                "iris": [ix, iy],
+                "C": C,
+            }
+    return model
+
+
 def _rebuild_bundle(model: dict, old_payload: bytes, tex_map: dict[str, bytes], box_map: dict[str, dict]) -> tuple[dict, bytes]:
     nm = json.loads(json.dumps(model))
     parts = []
@@ -318,7 +379,9 @@ def _rebuild_bundle(model: dict, old_payload: bytes, tex_map: dict[str, bytes], 
         L["len"] = len(blob)
         parts.append(blob)
         off += len(blob)
-    return nm, b"".join(parts)
+    new_payload = b"".join(parts)
+    sync_curves_to_layers(nm, new_payload)
+    return nm, new_payload
 
 
 def _composite_head(model: dict, payload: bytes, hide: set[str]) -> Image.Image:
@@ -363,6 +426,18 @@ def run_visual_qa(model: dict, payload: bytes, src_2k: np.ndarray) -> dict:
     l_cx = by["瞳ベースL"]["x"] + by["瞳ベースL"]["w"] * 0.5
     ipd_px = float(l_cx - r_cx)
     ipd_ok = abs(ipd_px - 74.0) <= 2.5
+    # 2d. Verify WebGPU `model.curves` matches actual eye/brow layer coordinates!
+    cv = model.get("curves") or {}
+    curves_ok = True
+    for side in ("R", "L"):
+        bL, bc = by.get(f"眉{side}"), cv.get(f"brow{side}")
+        if bL and bc:
+            if abs((bL["x"] + bL["w"] * 0.5) - bc[0]) > 4 or abs((bL["y"] + bL["h"] * 0.5) - bc[1]) > 4:
+                curves_ok = False
+        eL, ec = by.get(f"白目{side}"), cv.get(f"eye{side}")
+        if eL and ec:
+            if abs(eL["x"] - ec["xa"]) > 2 or abs((eL["x"] + eL["w"]) - ec["xb"]) > 2:
+                curves_ok = False
     # 3. Eye similarity vs original rgba.png source eyes
     hide = {"閉じ目R", "閉じ目L", "口P2L_0", "口P2L_1", "口P2L_2", "口P2L_3"}
     comp = np.asarray(_composite_head(model, payload, hide))
@@ -376,11 +451,12 @@ def run_visual_qa(model: dict, payload: bytes, src_2k: np.ndarray) -> dict:
         "face_base_white_hair_frac": round(hair_frac, 4),
         "face_base_baked_dark_frac": round(baked_dark_frac, 4),
         "anatomical_bounds_ok": anatomical_ok,
+        "curves_sync_ok": curves_ok,
         "ipd_px": round(ipd_px, 1),
         "ipd_ok": ipd_ok,
         "eye_corr_vs_source": round(eye_corr, 4),
         "eye_mae_vs_source": round(eye_mae, 2),
-        "pass": anatomical_ok and ipd_ok and hair_frac < 0.02 and baked_dark_frac < 0.02 and eye_corr >= 0.865,
+        "pass": anatomical_ok and curves_ok and ipd_ok and hair_frac < 0.02 and baked_dark_frac < 0.02 and eye_corr >= 0.865,
     }
 
 

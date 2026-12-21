@@ -1596,6 +1596,31 @@
       },
       "status": "verified",
       "source": "scripts/claymore_face_extract.py"
+    },
+    {
+      "id": "verify.facial_landmarks",
+      "component": "face",
+      "params": {
+        "script": "scripts/facial_landmarks.py",
+        "command": "python scripts/facial_landmarks.py --all",
+        "checks": [
+          "IPD & symmetry vs face center",
+          "eyebrow/eye occlusion behind front hair",
+          "face_base white-hair & baked-dark purity",
+          "anatomical layer bounds vs face_base",
+          "WebGPU model.curves sync vs actual layer coords",
+          "50% blended overlay PNG + landmarks.json"
+        ]
+      },
+      "measured": {
+        "claymore_sha": "29a9651e49",
+        "ipd_px": 75.0,
+        "eye_corr": 0.8837,
+        "curves_sync_ok": true,
+        "warnings": 0
+      },
+      "status": "verified",
+      "source": "scripts/facial_landmarks.py"
     }
   ],
   "character_sequences": {
