@@ -47,3 +47,10 @@ Every development session **must** follow this policy before concluding:
   - Live Stage: `http://127.0.0.1:8798/stage/`
   - Review Workspace & Parity Dashboard: `http://127.0.0.1:8801/`
   - Parity JSON API: `http://127.0.0.1:8801/api/parity`
+
+## Standing rule: refresh the live previews after every change
+
+After ANY bundle, manifest, sheet or workspace change, immediately:
+1. regenerate the affected workspaces (`python scripts\production_sheets.py --id <id>`),
+2. reload the live tabs (Stage `:8798`, Workspace `:8801`),
+and only then report. The user must never have to ask to see the latest version.
