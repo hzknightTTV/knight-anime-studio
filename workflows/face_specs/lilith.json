@@ -1,0 +1,8 @@
+{
+  "schema": "knight_face_spec/1",
+  "id": "lilith",
+  "note": "Lilith's eyes are narrow and long in the source; the iris is small. Widen the painted aperture so the sclera/iris read as an open anime eye instead of a slit.",
+  "aperture_w": 1.75,
+  "aperture_h": 2.3,
+  "iris_scale": 1.0
+}

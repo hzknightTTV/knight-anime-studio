@@ -470,7 +470,7 @@ HTML = r"""<!doctype html>
 *{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.45 "Segoe UI",system-ui,sans-serif}
 main,section,.panel,.card,.grid,.cmp-grid,.live-grid,iframe,img{max-width:100%;min-width:0}
 img{cursor:zoom-in}
-#k2d-lb{display:none;position:fixed;inset:0;z-index:9999;background:rgba(8,8,12,.92);align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:24px;cursor:zoom-out}
+#k2d-lb{display:none;position:fixed;inset:0;z-index:9999;background:rgba(8,8,12,.92);align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:24px;cursor:default}
 #k2d-lb.open{display:flex}
 #k2d-lb img{max-width:94vw;max-height:84vh;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:repeating-conic-gradient(#1f1f28 0% 25%,#14141b 0% 50%) 50%/20px 20px;cursor:default}
 #k2d-lb .lb-cap{color:var(--dim);font-size:12px}
@@ -512,6 +512,29 @@ figcaption{font-size:11px;color:var(--dim);margin-top:4px;overflow:hidden;text-o
 .playbar{display:flex;gap:8px;align-items:center;margin-top:8px}
 button.chip{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:4px 10px;cursor:pointer}
 button.chip.on{background:var(--acc);border-color:var(--acc)}
+/* --- review workspace upgrades --- */
+#k2d-lb{overflow:hidden}
+#k2d-lb .lb-stage{position:relative;width:100%;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#k2d-lb img#k2d-lb-img{transform-origin:0 0;transition:none;cursor:grab;max-width:none;max-height:none;image-rendering:auto}
+#k2d-lb .lb-zoom{color:var(--dim);font-size:11px}
+.viewer:fullscreen,.fullscreen-target:fullscreen{height:100vh!important;border-radius:0!important;background:#08080c!important}
+.cmp-split{position:absolute;top:0;bottom:0;width:14px;margin-left:-7px;cursor:ew-resize;z-index:5}
+.cmp-split::after{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;background:#ff3d6e;box-shadow:0 0 6px #ff3d6e}
+.fsbtn{position:absolute;right:8px;top:8px;z-index:6;background:#17171ecc;border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:2px 8px;cursor:pointer;font-size:13px}
+.annot{background:var(--panel2);border:1px dashed #4a4a5a;border-radius:10px;padding:10px;margin-top:10px;display:grid;gap:8px}
+.annot textarea{width:100%;min-height:54px;background:#0a0a0e;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px;font:12px/1.4 "Segoe UI",system-ui,sans-serif}
+.annot .meta{color:var(--dim);font-size:11px;display:flex;gap:14px;flex-wrap:wrap}
+.annot-row{border-bottom:1px solid var(--line);padding:8px 0;display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:start}
+.annot-row img{width:120px;border:1px solid var(--line);border-radius:6px;background:#0a0a0e}
+@media (max-width: 900px){
+  header{flex-wrap:wrap;gap:8px}
+  nav{top:auto;position:static}
+  .sbs,.cmp-grid,.live-grid{grid-template-columns:1fr!important}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+  #panel-components > div[style*="grid-template-columns"]{grid-template-columns:1fr!important}
+  iframe{height:420px!important}
+  .viewer{height:52vh}
+}
 </style></head><body>
 <header><h1>KNIGHT Anime Studio - review workspace</h1><img id="char-thumb" alt="" style="height:34px;width:34px;object-fit:cover;border-radius:8px;border:1px solid #2c2c38;background:#0a0a0e"><select id="char-switch" title="switch character" style="background:#1f1f28;color:#e6e6ee;border:1px solid #2c2c38;border-radius:8px;padding:4px 8px"><option>loading...</option></select><select id="version-switch" title="inspect a stored version" style="background:#1f1f28;color:#e6e6ee;border:1px solid #2c2c38;border-radius:8px;padding:4px 8px"><option value="">current</option></select><span class="badge">__ID____DISPLAY__</span>__STATUS__</header>
 <nav id="nav"></nav>
@@ -625,7 +648,29 @@ function isolate(L){ const iso=comp.querySelector("#isolated");
       <button class="chip" data-act="invokeai">send to InvokeAI</button>
       ${isHair?`<button class="chip" data-act="hair">repair hair (full-hybrid)</button>`:""}
       <button class="chip" data-act="inspect">inspect hair</button>
-    </div><div id="iso-state" style="color:var(--dim);font-size:11px"></div>`;
+    </div><div id="iso-state" style="color:var(--dim);font-size:11px"></div>
+    <div class="annot">
+      <div class="meta"><span>character <b>${esc(D.id)}</b></span><span>bundle <code>${esc(D.bundle_sha||"-")}</code></span>
+        <span>version <b>${esc(document.getElementById("version-switch")?.value||"current")}</b></span>
+        <span>layer <b>${esc(L.name)}</b></span><span>box <code>${esc((L.box||[]).join(","))}</code></span></div>
+      <textarea id="annot-note" placeholder="describe the defect: what is wrong, where, expected appearance ..."></textarea>
+      <div class="toolbar"><button class="chip" id="annot-save">save defect annotation</button>
+        <button class="chip" id="annot-goto">open Defects tab</button>
+        <span id="annot-state" style="color:var(--dim);font-size:11px"></span></div>
+    </div>`;
+  iso.querySelector("#annot-goto").onclick=()=>document.querySelector('[data-tab=defects]')?.click();
+  iso.querySelector("#annot-save").onclick=async()=>{
+    const st=iso.querySelector("#annot-state"); st.textContent="saving ...";
+    let shot=""; try { const im=await loadSheet(L.file); if(im){ const c=document.createElement("canvas"); c.width=im.width; c.height=im.height;
+      c.getContext("2d").drawImage(im,0,0); shot=c.toDataURL("image/png"); } } catch(e){}
+    try {
+      const r=await pfetch("/api/annotate",{id:D.id,display:D.display||"",bundle:D.bundle_sha||"",
+        version:document.getElementById("version-switch")?.value||"current",kind:"defect",
+        layer:L.name,box:L.box,note:iso.querySelector("#annot-note").value,screenshot:shot});
+      st.textContent=`saved annotation #${r.count}${r.item.screenshot?" with screenshot":""}`;
+      iso.querySelector("#annot-note").value="";
+    } catch(e){ st.textContent="workspace server unavailable - start scripts/workspace_server.py --port 8801"; }
+  };
   iso.querySelectorAll("button[data-act]").forEach(b=>b.onclick=async()=>{
     const st=iso.querySelector("#iso-state"); st.textContent=b.dataset.act+" ...";
     try {
@@ -681,6 +726,28 @@ sheetPanel("hair","hair separation, hidden-region reconstruction, textures","hai
 sheetPanel("rig","rig - layer boxes, waist split, pivots and limits","rig",
   `<p style="color:var(--dim)">cyan: bundle layer boxes and names. magenta: waistY split line. Hidden layers are skipped.</p>`);
 sheetPanel("defects","defect sheet - missing regions (red), extra (green)","defects");
+
+// ---------- persistent defect annotations (character, bundle, layer, box, screenshot) ----------
+(function(){
+  const host=document.createElement("div"); host.id="annot-list";
+  const p=document.getElementById("panel-defects"); if(p) p.appendChild(host);
+  async function renderAnnotations(){
+    if(!host) return;
+    host.innerHTML='<h2>defect annotations</h2><p style="color:var(--dim)">loading ...</p>';
+    try {
+      const d=await (await fetch(API+"/api/annotations?id="+encodeURIComponent(D.id))).json();
+      const items=(d.items||[]).slice().reverse();
+      host.innerHTML='<h2>defect annotations ('+items.length+')</h2>'+(items.length?items.map(it=>`
+        <div class="annot-row">
+          ${it.screenshot?`<img src="${API}/files/${encodeURIComponent(it.character)}/${it.screenshot}" alt="defect screenshot">`:'<div style="color:#666;font-size:11px">no screenshot</div>'}
+          <div><b>${esc(it.layer||it.kind)}</b> <span class="badge">${esc(it.kind)}</span>
+            <div style="color:var(--dim);font-size:11px">${esc(it.when)} · bundle <code>${esc(it.bundle||"-")}</code> · version ${esc(it.version||"")} · box <code>${esc((it.box||[]).join(","))}</code></div>
+            <div style="margin-top:3px">${esc(it.note)}</div></div>
+        </div>`).join(""):'<p style="color:var(--dim)">no annotations yet - open Components, select a layer, and save a defect annotation.</p>');
+    } catch(e){ host.innerHTML='<h2>defect annotations</h2><p class="warn">workspace server unavailable - start scripts/workspace_server.py --port 8801</p>'; }
+  }
+  onShow.defects = renderAnnotations;
+})();
 
 // ---------- hybrid / evolution ----------
 const hy = D.hybrid || {};
@@ -1071,27 +1138,33 @@ function renderCompare(){
       <table>${rows}</table></details>`;
   }).join("") : `<div style="color:#9a9aa8;padding:12px">no categories match filter "${esc(CMP_FILTER)}"</div>`;
   document.querySelectorAll("#c-matches img").forEach(im=>{
-    im.onclick = ()=>{ openCmpViewer(im.dataset.pa, im.dataset.pb, im.dataset.lbl || "A / B"); };
+    im.onclick = ()=>{ openCmpViewer(im.dataset.pa, im.dataset.pb, im.dataset.lbl || "A / B", cmpFaceBox("a"), cmpFaceBox("b")); };
   });
 }
-function openCmpViewer(aUrl, bUrl, label){
+function openCmpViewer(aUrl, bUrl, label, faceA, faceB){
   const old=document.getElementById("cmp-overlay"); if(old) old.remove();
   const ov=document.createElement("div"); ov.id="cmp-overlay";
   ov.style.cssText="position:fixed;inset:0;background:#000d;z-index:90;display:flex;align-items:center;justify-content:center";
-  ov.innerHTML=`<div style="background:#17171e;border:1px solid #2c2c38;border-radius:14px;padding:10px;max-width:96vw">
+  ov.innerHTML=`<div style="background:#17171e;border:1px solid #2c2c38;border-radius:14px;padding:10px;width:min(1400px,96vw);max-height:96vh;overflow:auto">
     <div class="toolbar">
-      ${["side","overlay","diff","isolate-A","isolate-B","checker"].map(m=>`<button class="chip" data-mode="${m}">${m}</button>`).join("")}
+      ${["side","face","overlay","diff","isolate-A","isolate-B","checker"].map(m=>`<button class="chip" data-mode="${m}">${m==="face"?"facial close-up":m==="side"?"slider A/B":m}</button>`).join("")}
       <label>zoom <input id="cmp-zoom" type="range" min="0.5" max="8" step="0.1" value="1"></label>
       <button class="chip" id="cmp-reset">reset</button>
+      <button class="chip" id="cmp-fs">fullscreen</button>
       <button class="chip" id="cmp-close">close</button>
       <span style="color:#9a9aa8" id="cmp-label">${esc(label)}</span>
     </div>
-    <canvas id="cmp-canvas" style="width:96vw;max-width:1400px;height:70vh;background:#0a0a0e;border:1px solid #2c2c38;border-radius:10px;cursor:grab"></canvas>
+    <div style="position:relative;width:100%">
+      <canvas id="cmp-canvas" style="width:100%;height:70vh;background:#0a0a0e;border:1px solid #2c2c38;border-radius:10px;cursor:grab;display:block"></canvas>
+      <div class="cmp-split" id="cmp-split" title="drag to move the comparison divider"></div>
+    </div>
+    <div style="color:#9a9aa8;font-size:11px;margin-top:6px">slider / facial close-up: drag the pink divider, wheel zooms both sides together, drag pans both sides together.</div>
   </div>`;
   document.body.appendChild(ov);
   const cv=document.getElementById("cmp-canvas"), ctx=cv.getContext("2d");
+  const div=document.getElementById("cmp-split");
   const imgA=new Image(), imgB=new Image(); let n=0;
-  let scale=1, ox=0, oy=0, mode="side", drag=null;
+  let scale=1, ox=0, oy=0, mode="side", drag=null, split=0.5, divDrag=false;
   const ready=()=>{ if(++n>=2){ resize(); } };
   imgA.onload=ready; imgB.onload=ready; imgA.src=aUrl; imgB.src=bUrl;
   function resize(){ const r=cv.getBoundingClientRect(); cv.width=r.width; cv.height=r.height; draw(); }
@@ -1101,10 +1174,31 @@ function openCmpViewer(aUrl, bUrl, label){
     const f=Math.min(w/img.width,h/img.height)*0.95*scale;
     ctx.drawImage(img, x+w/2-img.width*f/2+ox, y+h/2-img.height*f/2+oy, img.width*f, img.height*f);
   }
+  function sharedScale(){ return Math.min(cv.width/Math.max(1,imgA.width,imgB.width), cv.height/Math.max(1,imgA.height,imgB.height))*0.95*scale; }
+  function drawShared(im, k){ if(!im.width) return; ctx.drawImage(im, cv.width/2-im.width*k/2+ox, cv.height/2-im.height*k/2+oy, im.width*k, im.height*k); }
+  function drawFace(im, box, x, y, w, h, k){
+    if(!im.width || !box) return;
+    const fx=box[0]+box[2]/2, fy=box[1]+box[3]/2;
+    ctx.drawImage(im, x+w/2-fx*k+ox, y+h/2-fy*k+oy, im.width*k, im.height*k);
+  }
   function draw(){
     const W=cv.width,H=cv.height; ctx.clearRect(0,0,W,H);
-    if(mode==="side"||mode==="checker"){
-      if(mode==="checker") checker(0,0,W,H);
+    div.style.display = (mode==="side"||mode==="face") ? "block" : "none";
+    div.style.left = (split*100)+"%";
+    if(mode==="side"){
+      const k=sharedScale();
+      drawShared(imgB,k);
+      ctx.save(); ctx.beginPath(); ctx.rect(0,0,W*split,H); ctx.clip(); drawShared(imgA,k); ctx.restore();
+      ctx.strokeStyle="#ff3d6e"; ctx.beginPath(); ctx.moveTo(W*split,0); ctx.lineTo(W*split,H); ctx.stroke();
+    } else if(mode==="face"){
+      const fA=faceA||[0,0,imgA.width||1,imgA.height||1], fB=faceB||[0,0,imgB.width||1,imgB.height||1];
+      const fw=Math.max(fA[2],fB[2],1), fh=Math.max(fA[3],fB[3],1);
+      const k=Math.min(W/2/(fw*1.35), H/(fh*1.5))*scale;
+      drawFace(imgA,fA,0,0,W/2,H,k);
+      drawFace(imgB,fB,W/2,0,W/2,H,k);
+      ctx.strokeStyle="#ff3d6e"; ctx.beginPath(); ctx.moveTo(W*split,0); ctx.lineTo(W*split,H); ctx.stroke();
+    } else if(mode==="checker"){
+      checker(0,0,W,H);
       fit(ctx,imgA,0,0,W/2,H); fit(ctx,imgB,W/2,0,W/2,H);
       ctx.strokeStyle="#444"; ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.stroke();
     } else if(mode==="overlay"){
@@ -1115,7 +1209,6 @@ function openCmpViewer(aUrl, bUrl, label){
       const ca=document.createElement("canvas"), cb=document.createElement("canvas");
       ca.width=cb.width=W; ca.height=cb.height=H;
       const xa=ca.getContext("2d"), xb=cb.getContext("2d");
-      const f1=ctx; // reuse fit by swapping target context through closure is messy: draw manually
       const drawOn=(c,img)=>{ if(!img.width)return; const f=Math.min(W/img.width,H/img.height)*0.95*scale;
         c.drawImage(img, W/2-img.width*f/2+ox, H/2-img.height*f/2+oy, img.width*f, img.height*f); };
       drawOn(xa,imgA); drawOn(xb,imgB);
@@ -1124,15 +1217,28 @@ function openCmpViewer(aUrl, bUrl, label){
       ctx.putImageData(out,0,0);
     }
   }
-  ov.querySelectorAll("button[data-mode]").forEach(b=>b.onclick=()=>{ mode=b.dataset.mode; draw(); });
+  ov.querySelectorAll("button[data-mode]").forEach(b=>b.onclick=()=>{
+    mode=b.dataset.mode;
+    ov.querySelectorAll("button[data-mode]").forEach(x=>x.classList.toggle("on",x===b));
+    draw();
+  });
   document.getElementById("cmp-zoom").oninput=(e)=>{ scale=+e.target.value; draw(); };
-  document.getElementById("cmp-reset").onclick=()=>{ scale=1; ox=oy=0; document.getElementById("cmp-zoom").value=1; draw(); };
+  document.getElementById("cmp-reset").onclick=()=>{ scale=1; ox=oy=0; split=0.5; document.getElementById("cmp-zoom").value=1; draw(); };
   document.getElementById("cmp-close").onclick=()=>ov.remove();
-  cv.addEventListener("pointerdown",e=>{ drag={x:e.clientX,y:e.clientY}; cv.style.cursor="grabbing"; });
-  window.addEventListener("pointerup",()=>{ drag=null; cv.style.cursor="grab"; }, {once:true});
-  cv.addEventListener("pointermove",e=>{ if(!drag) return; ox+=e.clientX-drag.x; oy+=e.clientY-drag.y; drag={x:e.clientX,y:e.clientY}; draw(); });
+  document.getElementById("cmp-fs").onclick=()=>{ const host=ov.firstElementChild; if(document.fullscreenElement) document.exitFullscreen(); else host.requestFullscreen && host.requestFullscreen(); };
+  cv.addEventListener("pointerdown",e=>{ drag={x:e.clientX,y:e.clientY,ox,oy}; cv.style.cursor="grabbing"; });
+  window.addEventListener("pointerup",()=>{ drag=null; divDrag=false; cv.style.cursor="grab"; }, {once:false});
+  cv.addEventListener("pointermove",e=>{ if(!drag) return; ox+=e.clientX-drag.x; oy+=e.clientY-drag.y; drag={x:e.clientX,y:e.clientY,ox,oy}; draw(); });
+  div.addEventListener("pointerdown",e=>{ divDrag=true; e.stopPropagation(); e.preventDefault(); });
+  window.addEventListener("pointermove",e=>{ if(!divDrag) return; const r=cv.getBoundingClientRect(); split=Math.max(0.02,Math.min(0.98,(e.clientX-r.left)/r.width)); draw(); });
   cv.addEventListener("wheel",e=>{ e.preventDefault(); scale=Math.max(0.5,Math.min(8,scale*(e.deltaY<0?1.12:0.9))); document.getElementById("cmp-zoom").value=scale; draw(); }, {passive:false});
   window.addEventListener("resize",resize);
+}
+function cmpFaceBox(side){
+  for(const m of (CMP?.matches||[])) for(const p of (m.pairs||[])){
+    const e=p[side]; if(e && e.name==='輪郭ベース' && e.box) return e.box;
+  }
+  return null;
 }
 cmpInit();
 let liveStarted = false, livePaused = false;
@@ -1283,23 +1389,48 @@ refreshWorkflow();
 const _initTab = new URLSearchParams(location.search).get("tab");
 show(_initTab && TABS.some(t=>t[0]===_initTab) ? _initTab : "overview");
 
-// Global click-to-enlarge image lightbox for inspecting individual layers & sheets
+// Fullscreen inspection for every interactive viewer
+document.querySelectorAll(".viewer").forEach(v=>{
+  const b=document.createElement("button"); b.className="fsbtn"; b.textContent="⛶"; b.title="fullscreen inspection";
+  b.onclick=(e)=>{ e.stopPropagation(); if(document.fullscreenElement) document.exitFullscreen(); else if(v.requestFullscreen) v.requestFullscreen(); };
+  v.appendChild(b);
+});
+
+// Global click-to-enlarge image lightbox: wheel zoom, drag pan, Esc to close.
 (function(){
   const lb = document.createElement("div");
   lb.id = "k2d-lb";
-  lb.innerHTML = '<img id="k2d-lb-img" alt=""><div class="lb-cap" id="k2d-lb-cap">Click outside or press Esc to close</div>';
+  lb.innerHTML = '<div class="lb-stage"><img id="k2d-lb-img" alt=""></div><div class="lb-cap" id="k2d-lb-cap"></div>';
   document.body.appendChild(lb);
   const li = document.getElementById("k2d-lb-img"), lc = document.getElementById("k2d-lb-cap");
+  let z = 1, ox = 0, oy = 0, drag = null;
+  const apply = () => { li.style.transform = `translate(${ox}px,${oy}px) scale(${z})`; };
+  const reset = () => { z = 1; ox = oy = 0; apply(); };
   document.addEventListener("click", (e) => {
     const img = e.target && e.target.closest ? e.target.closest("img") : null;
     if (!img || img.id === "k2d-lb-img" || img.closest("#k2d-lb")) return;
+    if (img.closest("#c-matches") || img.dataset.nozoom) return;  // has its own viewer
     if (!img.src) return;
     e.preventDefault();
     li.src = img.src;
-    lc.textContent = (img.alt || img.title || img.src.split("/").pop()) + "  —  Click outside or press Esc to close";
+    reset();
+    lc.textContent = (img.alt || img.title || img.src.split("/").pop()) + "  ·  wheel = zoom · drag = pan · Esc closes";
     lb.classList.add("open");
   });
-  lb.addEventListener("click", (e) => { if (e.target === lb) lb.classList.remove("open"); });
+  lb.addEventListener("click", (e) => { if (e.target === lb || e.target.classList.contains("lb-stage")) lb.classList.remove("open"); });
+  lb.addEventListener("wheel", (e) => {
+    if (!lb.classList.contains("open")) return;
+    e.preventDefault();
+    const k = e.deltaY < 0 ? 1.15 : 0.87;
+    const r = li.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    z = Math.max(0.2, Math.min(16, z * k));
+    ox -= mx * (k - 1); oy -= my * (k - 1);
+    apply();
+  }, { passive: false });
+  li.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, ox, oy }; li.style.cursor = "grabbing"; e.stopPropagation(); });
+  window.addEventListener("pointermove", (e) => { if (!drag) return; ox = drag.ox + (e.clientX - drag.x); oy = drag.oy + (e.clientY - drag.y); apply(); });
+  window.addEventListener("pointerup", () => { drag = null; li.style.cursor = "grab"; });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
 })();
 </script></body></html>"""

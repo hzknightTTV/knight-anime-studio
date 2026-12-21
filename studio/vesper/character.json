@@ -1,0 +1,124 @@
+{
+  "schema": "knight_anime_studio/1",
+  "id": "vesper",
+  "title": "Vesper",
+  "created": "2026-12-21 09:47:24",
+  "prompt": "",
+  "negative_prompt": "",
+  "seed": 42,
+  "art": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\art.png",
+    "source": "external-import",
+    "origin": "inputs\\Vesper.png",
+    "sha256": "e78ac854b9"
+  },
+  "prep": {
+    "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\rgba.png",
+    "sha256": "0d72ac018e"
+  },
+  "decompose": {
+    "profile": "balanced",
+    "device": "alonso",
+    "when": "2026-12-21 09:59:35",
+    "out_full": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\full\\vesper",
+    "out_head": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\head\\vesper",
+    "psd": "",
+    "total_sec": 421.1,
+    "layers": 49,
+    "structure_opt": true,
+    "cache": "miss"
+  },
+  "rig": {
+    "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\vesper.k2d",
+    "sha256": "7655e1c5cd",
+    "when": "2026-12-21 10:01:36",
+    "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\forge_work\\vesper.psd",
+    "strict_verify": false,
+    "cache": "miss"
+  },
+  "stage": {
+    "registered": true,
+    "when": "2026-12-21 10:01:46"
+  },
+  "history": [
+    {
+      "stage": "init",
+      "when": "2026-12-21 09:47:24",
+      "art": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\art.png",
+      "origin": "inputs\\Vesper.png"
+    },
+    {
+      "stage": "prep",
+      "when": "2026-12-21 09:47:24",
+      "file": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\rgba.png"
+    },
+    {
+      "stage": "decompose",
+      "when": "2026-12-21 09:59:35",
+      "profile": "balanced",
+      "device": "alonso",
+      "total_sec": 421.1,
+      "cache": "miss",
+      "structure_opt": true
+    },
+    {
+      "stage": "repair",
+      "when": "2026-12-21 10:01:15"
+    },
+    {
+      "stage": "open_mouth",
+      "when": "2026-12-21 10:01:22"
+    },
+    {
+      "stage": "rig",
+      "when": "2026-12-21 10:01:36",
+      "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\vesper.k2d",
+      "sha256": "c5ae894abd",
+      "cache": "miss",
+      "identical_sha": false,
+      "visual_problems": []
+    },
+    {
+      "stage": "register",
+      "when": "2026-12-21 10:01:46"
+    },
+    {
+      "stage": "face_reconstruct",
+      "when": "20261221_101308",
+      "sha256": "9c7f4594e8",
+      "backup": "vesper.k2d.pre_facerecon_20261221_101308",
+      "audit": {
+        "pass": true,
+        "ipd_px": 88.57,
+        "ipd_error_px": 0.48,
+        "iris_inside_sclera": {
+          "R": 1.0,
+          "L": 1.0
+        },
+        "sclera_inside_curves": {
+          "R": 1.0,
+          "L": 1.0
+        }
+      }
+    },
+    {
+      "stage": "face_reconstruct",
+      "when": "20261221_103020",
+      "sha256": "7655e1c5cd",
+      "backup": "vesper.k2d.pre_facerecon_20261221_103020",
+      "audit": {
+        "pass": true,
+        "ipd_px": 88.57,
+        "ipd_error_px": 0.48,
+        "iris_inside_sclera": {
+          "R": 1.0,
+          "L": 1.0
+        },
+        "sclera_inside_curves": {
+          "R": 1.0,
+          "L": 1.0
+        }
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "schema": "knight_pipeline_registry/1",
-  "version": "2026-12-21.3",
+  "version": "2026-12-21.4",
   "title": "KNIGHT Anime Studio character production pipeline",
   "updated": "2026-12-21",
   "maintainer": "KNIGHT Anime Studio (opencode)",
@@ -408,6 +408,42 @@
         "knight_operator_v6 is still missing these parts"
       ],
       "evidence": "Claymore: layers present; under-jaw placement bug fixed 2026-12-21 (face-local origin was used as canvas coords, crescent rendered detached at canvas corner and poisoned render_qa; now facial_layers.canvas_origin + fix_under_jaw_placement, layer moved (27,189)->(961,269))"
+    },
+    {
+      "id": "enhance.face_reconstruct",
+      "phase": "enhance",
+      "title": "Source-faithful facial reconstruction",
+      "script": "scripts/face_reconstruct.py",
+      "helpers": [
+        "scripts/canvas_transform.py",
+        "workflows/face_specs/<id>.json"
+      ],
+      "doc": "reports/HANDOFF-LATEST.md",
+      "execution": "automatic",
+      "trigger": "eye/face layers are mislabeled, oversized, skin-contaminated or drifted from the source landmarks",
+      "inputs": [
+        "<id>.k2d",
+        "rgba.png or the original artwork"
+      ],
+      "outputs": [
+        "<id>.face_reconstruct.k2d",
+        "sheets/<id>_face_reconstruct_ab.png",
+        "sheets/face_reconstruct.json",
+        "manifest history entry"
+      ],
+      "params": {
+        "source_transform": "aspect-preserving square pad (scripts/canvas_transform.py) - never stretch",
+        "supersampling": 6,
+        "aperture": "spec override workflows/face_specs/<id>.json (aperture_w, aperture_h, iris_scale)",
+        "curves": "one U/L/C sample per sclera pixel (engine indexes x - xa)"
+      },
+      "decision": "iris/sclera/lash/lid/brow/nose are rebuilt from the character's own artwork; the iris pattern is the source pixels (spiral stays spiral), clipped inside the eyelid aperture",
+      "fallback": "audit fails -> staged bundle is kept for review, never promoted automatically",
+      "evidence": "Lilith 530661057d: IPD error 0.37 px, iris-inside-sclera 1.0, sclera-inside-curves 1.0. Vesper 9c7f4594e8: IPD error 0.48 px, iris dE 8.0/14.5 (mint spiral preserved).",
+      "chars_run": [
+        "lilith",
+        "vesper"
+      ]
     },
     {
       "id": "enhance.hair_polish",
@@ -1609,7 +1645,8 @@
           "face_base white-hair & baked-dark purity",
           "anatomical layer bounds vs face_base",
           "WebGPU model.curves sync vs actual layer coords",
-          "50% blended overlay PNG + landmarks.json"
+          "50% blended overlay PNG + landmarks.json",
+          "aspect-preserving source normalization (square pad, never stretch)"
         ]
       },
       "measured": {
@@ -1785,6 +1822,43 @@
         }
       },
       "source": "scripts/clip_layers_to_source.py"
+    },
+    {
+      "id": "face.reconstruct_from_source",
+      "component": "face",
+      "params": {
+        "script": "scripts/face_reconstruct.py",
+        "command": "python scripts/face_reconstruct.py --id <id> --stage --apply",
+        "test": "scripts/face_reconstruct_test.py",
+        "spec": "workflows/face_specs/<id>.json",
+        "checks": [
+          "IPD vs measured source iris centres (<= 2.5 px)",
+          "iris alpha strictly inside sclera (>= 0.995)",
+          "sclera alpha inside model.curves U/L (>= 0.98)",
+          "iris palette vs source hue (dE < 45, spiral/ring patterns kept)",
+          "face base: no holes, no baked hair, features inpainted"
+        ]
+      },
+      "measured": {
+        "lilith": {
+          "sha": "530661057d",
+          "ipd_error_px": 0.37,
+          "iris_inside_sclera": 1.0,
+          "sclera_inside_curves": 1.0,
+          "pass": true
+        },
+        "vesper": {
+          "sha": "9c7f4594e8",
+          "ipd_error_px": 0.48,
+          "iris_dE": [
+            8.0,
+            14.5
+          ],
+          "pass": true
+        }
+      },
+      "status": "verified",
+      "source": "scripts/face_reconstruct.py"
     }
   ],
   "character_sequences": {
@@ -1947,6 +2021,7 @@
     "repair_failing_do_not_churn_passing": true,
     "numerical_improvement_is_insufficient_without_visual_verification": true,
     "gpu_policy": "See-through never on the HZKNIGHT RX 6700 XT; ALONSO RTX 2060 for the full pass; RTX 4060 only for small workloads",
-    "preserve_history_and_originals": "backups before every bundle promotion (*.pre_<stage>_<ts>); original artwork never overwritten"
+    "preserve_history_and_originals": "backups before every bundle promotion (*.pre_<stage>_<ts>); original artwork never overwritten",
+    "source_coordinate_consistency": "source artwork, alpha matte, decomposition layers, model.curves and the rig canvas share one aspect-preserving transform (scripts/canvas_transform.py); a stretched normalization is a defect"
   }
 }

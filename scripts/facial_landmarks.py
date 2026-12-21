@@ -172,7 +172,8 @@ def analyze_character(cid: str, k2d_path: Path | None = None, src_path: Path | N
     comp_head = _composite_head(model, payload)
     src_2k = None
     if src_p.exists():
-        src_2k = Image.open(src_p).convert("RGBA").resize((W, H), Image.Resampling.LANCZOS)
+        from canvas_transform import source_in_canvas
+        src_2k, _tr = source_in_canvas(Image.open(src_p), (W, H))
         if eyeR and eyeL:
             x0 = max(0, min(eyeR["x"], eyeL["x"]) - 8)
             x1 = min(W, max(eyeR["x"] + eyeR["w"], eyeL["x"] + eyeL["w"]) + 8)

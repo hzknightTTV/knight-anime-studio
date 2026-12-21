@@ -199,3 +199,64 @@ improvement alone never promotes a candidate.
 4. **Claymore mid-blink & teeth**: Full blink (`eyeOpen=0`) is crisp, while frozen mid-blink frames show slightly soft descending lid edges; `口P2L_0` teeth arch is clean and anti-aliased but further anatomical polish (hand-painted lip/teeth/tongue texture) can bring it closer to Celeste's illustrated mouth.
 5. **Operator facial layers are procedurally derived**: `facial_layers.py` lifts/paints pupil, highlight, closed lid, and under-jaw from existing textures rather than originating from an NB3-style semantic decomposition.
 6. **Workflow gaps carried over**: `knight_operator_v5` / `v4` / `v3` / `v1` automated `hair_polish` gate returned `kept=False` solely due to warm-pixel checks in the face-occluded center (requiring a face-occlusion mask in `hair_polish` semantic checks); ViTMatte/SAM2/LaMa weights still missing; HYDRA vision QA advisory only; NATS publishing unavailable; ALONSO ComfyUI runs in an ssh session rather than a service.
+
+## Session closeout (2026-12-21, face reconstruction + Vesper)
+
+### Lilith face reconstruction (`672cf0b08c`)
+- Rebuilt `輪郭ベース` from her own artwork inside the rig silhouette (interior
+  holes filled inside the convex hull + landmark prior; hair and lashes
+  inpainted; centre seam removed).
+- Rebuilt `白目R/L` (clean almond aperture), `瞳ベースR/L` (real ruby iris
+  pattern clipped strictly inside the aperture), `瞳孔R/L`,
+  `ハイライト1R/L`, `上まつ毛R/L`, `下まつ毛R/L`, `上まぶた肌R/L`
+  (above the lash only - no pale crescent below the eye), `閉じ目R/L`,
+  `眉R/L` and `鼻`.
+- `model.curves` U/L/C now have exactly one sample per sclera pixel (the
+  engine indexes `x - xa`); gaze travel uses the real visible aperture.
+- Audit: IPD error 0.37 px vs source, iris-inside-sclera 1.0,
+  sclera-inside-curves 1.0, iris palette dE 5.7 / 15.3, `paintedBlink: true`.
+- Every prior bundle preserved as `pre_facerecon_*` backups.
+
+### Vesper introduced end-to-end
+- Source located: `inputs/Vesper.png` (WebP payload, 768x1376 RGBA).
+- `init -> prep` (Forge prep preserves the original canvas and matte).
+- Decompose on ALONSO RTX 2060 (`--device alonso --structure-opt`,
+  421.1 s, 49 layers; the 4060 parallel-head variant failed, sequential is
+  the proven path).
+- `repair` (source clipping), `open-mouth`, `rig` (29 layers, Forge
+  integrity gate reported accessory_leak / eyelash_clean / chin_notches /
+  hair_white_fringe / neck_jaw_bite / bust_cups - recorded, not hidden),
+  `register` (stage manifest + pages_dist synced).
+- `face_reconstruct` (`7655e1c5cd`): mint spiral irises preserved from the
+  source pattern (dE 8.0 / 14.5), IPD error 0.48 px, containment 1.0.
+- Workspace regenerated; character selectable in the stage and the review app.
+
+### Pipeline improvements (permanent)
+- `scripts/canvas_transform.py`: one aspect-preserving source->canvas
+  transform (square pad, never stretch) + `validate_transform`.
+- `scripts/face_reconstruct.py`: generalized, spec-driven facial
+  reconstruction (`workflows/face_specs/<id>.json`), source-pattern irises,
+  strict clipping, curve sync, audit and A/B sheet.
+- `facial_landmarks.py` no longer stretches non-square sources.
+- Registry: `enhance.face_reconstruct`, `face.reconstruct_from_source`,
+  `quality_rules.source_coordinate_consistency`.
+- `scripts/face_reconstruct_test.py`: 14 regression tests (non-square
+  source, skin-contaminated iris, oversized sclera/lid, curve/layer width
+  mismatch, ring/spiral iris, hair overlap on the face base, source hue
+  fidelity, audit detection). Full suite: 298 passed, 5 subtests passed.
+
+### Review workspace
+- Draggable A/B divider, synchronized facial close-up mode, fullscreen
+  viewers, zoom/pan lightbox for every layer, persistent defect annotations
+  (`POST /api/annotate`, `GET /api/annotations?id=`; character, bundle,
+  version, layer, box, note, screenshot), responsive no-overflow layouts.
+- All character workspaces regenerated.
+
+### Known remaining defects
+- Vesper face band MAE 28.97 (face base white-hair contamination 6.4 %,
+  brow 76 % occluded by 前髪); Lilith face MAE 16.15 (baked dark features
+  8.7 % in the face base). Both are dominated by the tiny face size of these
+  full-body artworks on a 1024/2048 canvas, not by misalignment.
+- The stage camera cannot be driven programmatically; facial close-ups are
+  verified in the review workspace and the A/B sheets instead.
+- `inputs/Lillith` (the user's source file) is intentionally left untracked.

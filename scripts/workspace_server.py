@@ -23,6 +23,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
 import subprocess
@@ -663,6 +664,53 @@ def open_asset(cid: str, editor: str, file: str = "", root: Path = OUT) -> dict:
     return res
 
 
+def annotations_path(cid: str, root: Path = OUT) -> Path:
+    return char_dir(cid, root) / "annotations" / "annotations.json"
+
+
+def load_annotations(cid: str, root: Path = OUT) -> dict:
+    p = annotations_path(cid, root)
+    if not p.exists():
+        return {"schema": "knight_defect_annotations/1", "id": cid, "items": []}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def add_annotation(body: dict, root: Path = OUT) -> dict:
+    """Record a visual defect: character, bundle, layer, coordinates, screenshot."""
+    cid = str(body.get("id", ""))
+    if not _ID_RE.match(cid):
+        raise ValueError("bad character id")
+    d = char_dir(cid, root) / "annotations"
+    d.mkdir(parents=True, exist_ok=True)
+    doc = load_annotations(cid, root)
+    ts = time.strftime("%Y%m%d_%H%M%S")
+    shot_file = ""
+    shot = body.get("screenshot") or ""
+    if isinstance(shot, str) and shot.startswith("data:image/") and ";base64," in shot:
+        raw = base64.b64decode(shot.split(",", 1)[1], validate=False)
+        if len(raw) > 8_000_000:
+            raise ValueError("screenshot too large")
+        ext = "png" if shot.startswith("data:image/png") else "jpg"
+        fp = d / f"shot_{ts}.{ext}"
+        fp.write_bytes(raw)
+        shot_file = f"annotations/{fp.name}"
+    item = {
+        "when": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "character": cid,
+        "display": str(body.get("display", ""))[:120],
+        "bundle": str(body.get("bundle", ""))[:64],
+        "version": str(body.get("version", "current"))[:120],
+        "kind": str(body.get("kind", "defect"))[:40],
+        "layer": str(body.get("layer", ""))[:200],
+        "box": body.get("box"),
+        "note": str(body.get("note", ""))[:2000],
+        "screenshot": shot_file,
+    }
+    doc["items"].append(item)
+    annotations_path(cid, root).write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return {"ok": True, "item": item, "count": len(doc["items"])}
+
+
 def approve(cid: str, staged: str, root: Path = OUT) -> dict:
     d = char_dir(cid, root)
     p = (d / staged).resolve()
@@ -775,6 +823,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.root, alpha=alpha))
             if u.path == "/api/versions":
                 return self._json(200, version_history(cid, self.root))
+            if u.path == "/api/annotations":
+                return self._json(200, load_annotations(cid, self.root))
             if u.path == "/api/recipes":
                 return self._json(200, recipes(cid, self.root))
             if u.path == "/api/jobs":
@@ -819,6 +869,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, res)
             if u.path == "/api/approve":
                 return self._json(200, approve(cid, body.get("staged", ""), self.root))
+            if u.path == "/api/annotate":
+                return self._json(200, add_annotation(body, self.root))
             if u.path == "/api/workflow/save":
                 return self._json(200, save_workflow(body.get("registry") or {}))
             if u.path == "/api/workflow/override":
