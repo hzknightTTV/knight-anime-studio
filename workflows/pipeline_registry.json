@@ -1743,6 +1743,48 @@
         ]
       },
       "source": "scripts/layer_contamination_audit.py"
+    },
+    {
+      "id": "mask.crisp_edge_standard",
+      "component": "mask",
+      "status": "verified",
+      "params": {
+        "sequence": [
+          "scripts/matte_rembg.py --defringe",
+          "scripts/clip_layers_to_source.py --band 6",
+          "scripts/contour_mask_refine.py --apply",
+          "scripts/layer_contamination_audit.py --all",
+          "scripts/semantic_alpha_audit.py --all"
+        ],
+        "target_metrics": {
+          "semi_frac": "0.07 - 0.12 (V1 ref: 0.0941)",
+          "soft_frac": "0.05 - 0.065 (V1 ref: 0.0555)",
+          "edge_grad": "240 - 345 (avoid harsh binary >380)"
+        }
+      },
+      "measured": {
+        "v1_ref": {
+          "id": "knight_operator",
+          "semi_frac": 0.0941,
+          "soft_frac": 0.0555,
+          "edge_grad": 266.7
+        },
+        "v3_before": {
+          "id": "knight_operator_v4",
+          "semi_frac": 0.0529,
+          "soft_frac": 0.0469,
+          "edge_grad": 398.5
+        },
+        "v3_after": {
+          "id": "knight_operator_v4",
+          "semi_frac": 0.0741,
+          "soft_frac": 0.0569,
+          "edge_grad": 342.3,
+          "dehalo_px": 730,
+          "sha": "cb366a966a"
+        }
+      },
+      "source": "scripts/clip_layers_to_source.py"
     }
   ],
   "character_sequences": {
