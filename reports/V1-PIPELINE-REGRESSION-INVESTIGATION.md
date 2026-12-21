@@ -105,6 +105,35 @@ Status: **Running sequentially on ALONSO RTX 2060** (full log: `C:\Users\1\knigh
 
 ---
 
-## 7. Fresh V1 Baseline Results (Pending Completion)
+## 7. Fresh V1 Baseline Results (Completed)
 
-_To be populated automatically once `task-274` completes on ALONSO RTX 2060, followed by original Forge assembly, split PSD→K2D packaging, immutable copies, and stage registration._
+Both fresh December 18 V1 dual-scale decompositions finished on ALONSO's RTX 2060 12GB (`CUDA_VISIBLE_DEVICES=1`, `0 MiB` competing load) with **`HARNESS_OK` and `EXIT=0`**, followed by original V1 open-mouth guide, Forge assembly, and split PSD→K2D packaging (`--quality 94`) with **zero post-V1 repair/polish/face-reconstruct stages**.
+
+| Metric / Artifact | `lilith_v1_baseline` | `vesper_v1_baseline` | Archived V1 (`knight_operator`) |
+|---|---:|---:|---:|
+| Decompose Harness | `3061ace run_decompose.py` | `3061ace run_decompose.py` | `3061ace run_decompose.py` |
+| Total Decompose Time | Completed (`EXIT=0`) | **`952.1 s`** (`531.2s` full / `372.8s` head / `48.1s` depth) | `935.1 s` |
+| Peak VRAM (full LayerDiff) | — | `10.338 GB` | `10.34 GB` |
+| Assembled PSD Canvas | **`2048 × 2048`** | **`2048 × 2048`** | `2048 × 2048` |
+| Assembled Art Layers | **`26`** | **`29`** | `26` |
+| Assembly `sil_iou` | **`0.9925`** | **`0.994`** | `0.9994` |
+| Assembly `chin_mae` | **`0.0`** | **`3.95`** | `1.35` |
+| Painted Mouth Registration | `26×10`, shift `(0, 0)` | `27×10`, shift `(0, 0)` | `26×8`, shift `(0, 0)` |
+| Strict Verify (`--vlm off`) | `[hair_white_fringe, bust_cups]` | `[hair_white_fringe, bust_cups]` | diagnostic fail |
+| Packaged `.k2d` Layers | **`30`** (`7` back, `7` front) | **`32`** (`8` back, `7` front) | `31` |
+| Packaged `.k2d` Size | `1.45 MB` (`1,515,353 B`) | `1.75 MB` (`1,838,741 B`) | `1.05 MB` |
+| Packaged `.k2d` `phys` | `0` (native Forge output for these rigs) | `0` (native Forge output for these rigs) | `1` |
+| PSD SHA-256 | `84C96A89BBCE5C876F9929C22A16754A86025A376DCBA4BD327135345D071768` | `9638FB1F9A3BAB49B4FBA9663740F0306A7529DBD6DF09E29F7AD140EED4F20F` | — |
+| K2D SHA-256 | `C6ED01FA89F85DE4A2055B31016A7A1617B4752E49281C50E13AC5818D536EB4` | `928FE7EAB85A38D731FB07DEB71FEDEC1BDF1120BEC458455787AFCC1BAEDCC6` | `D91A24AAB2219DE97FAED514ABC504A0B3CDBF3BC3A03A6FC3946C3FAFB42AA1` |
+| Immutable Copy | `outputs/studio/lilith_v1_baseline/immutable_v1/` | `outputs/studio/vesper_v1_baseline/immutable_v1/` | `history/2026-12-19_v1/` |
+
+### Key Evidence-Based Conclusions
+1. **Canvas resolution regression on Lilith**: Current production `lilith.k2d` is `1024 × 1024`, whereas the original V1 workflow natively produces **`2048 × 2048`** (`4×` pixel count) with `sil_iou=0.9925` and **`chin_mae=0.0`**.
+2. **Exact `phys=0` architecture finding**: Both fresh untouched V1 baselines output `phys=0` directly from Forge (`live2d-forge.exe build`), proving `physics=0` on Lilith/Vesper is a Forge rig-builder output difference rather than a post-V1 script deletion (though archived `knight_operator` V1 had `phys=1`).
+3. **Voices (`voices=0`)**: Expected architecture — voice/lip-sync tracks are loaded separately via stage director JSON.
+4. **Source artwork & layer integrity**: Original V1 assembly preserved `26` (Lilith) and `29` (Vesper) art layers with `1:1` painted mouth registration (`reg_shift=(0,0)`) and only 2 diagnostic strict-verify warnings (`hair_white_fringe`, `bust_cups`).
+5. **Reproducible Legacy V1 preset**: Available at `scripts/legacy_v1_pipeline.py` and registered in `workflows/pipeline_registry.json` as `legacy_v1_original_dec18`.
+
+### Local Side-by-Side Comparison
+Open: **`http://127.0.0.1:8798/stage/compare_v1.html`**  
+Registered stage IDs: `lilith`, `lilith_v1_baseline`, `vesper`, `vesper_v1_baseline`, `knight_operator`.
