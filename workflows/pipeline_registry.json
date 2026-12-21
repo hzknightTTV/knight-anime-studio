@@ -1290,7 +1290,8 @@
         "time_s": 14.1
       },
       "status": "verified",
-      "source": "reports/polish/2026-12-20/INDEX.md"
+      "source": "reports/polish/2026-12-20/INDEX.md",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "hair.dreamshaper65.escalation",
@@ -1316,7 +1317,8 @@
         "time_s": 19.2
       },
       "status": "verified",
-      "source": "reports/HYBRID-ENGINE.md#9.3"
+      "source": "reports/HYBRID-ENGINE.md#9.3",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "hair.procedural_only",
@@ -1336,7 +1338,8 @@
         "time_s": 1.0
       },
       "status": "verified",
-      "source": "reports/HYBRID-ENGINE.md#9.3"
+      "source": "reports/HYBRID-ENGINE.md#9.3",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "hair.dreamshaper_sr",
@@ -1350,7 +1353,8 @@
         "time_s": 19.2
       },
       "status": "verified",
-      "source": "reports/HYBRID-ENGINE.md#9.3"
+      "source": "reports/HYBRID-ENGINE.md#9.3",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "hair.procedural_sr",
@@ -1364,7 +1368,8 @@
         "time_s": 4.7
       },
       "status": "verified",
-      "source": "reports/HYBRID-ENGINE.md#9.3"
+      "source": "reports/HYBRID-ENGINE.md#9.3",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "face.texture_restore_2048",
@@ -1380,7 +1385,8 @@
         "time": "seconds, no model"
       },
       "status": "verified",
-      "source": "reports/CLAYMORE-POLISH-2026-12-20.md#4"
+      "source": "reports/CLAYMORE-POLISH-2026-12-20.md#4",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "mouth.mesh_aware_interior",
@@ -1433,7 +1439,8 @@
         "face_skin_mae": 0.0
       },
       "status": "verified",
-      "source": "reports/SEPARATION-2026-12-21.md"
+      "source": "reports/SEPARATION-2026-12-21.md",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "krita.headless_plugin_job",
@@ -1487,7 +1494,8 @@
         "seconds_per_texture": "6-8"
       },
       "status": "verified",
-      "source": "reports/SEPARATION-2026-12-21.md"
+      "source": "reports/SEPARATION-2026-12-21.md",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "hair.artist_correction_v6",
@@ -1501,7 +1509,8 @@
         "detail_ratio": 1.017
       },
       "status": "verified",
-      "source": "reports/SEPARATION-2026-12-21.md"
+      "source": "reports/SEPARATION-2026-12-21.md",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "hair.pure_back_hair_swap",
@@ -1523,7 +1532,8 @@
         "claymore_profile_corr": 0.9992
       },
       "status": "verified",
-      "source": "scripts/claymore_upgrade.py"
+      "source": "scripts/claymore_upgrade.py",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "face.celeste_demo_upgrade",
@@ -1554,7 +1564,8 @@
         "parity_across_chars": "6/6 pass render_qa, 0 audit defects, paintedBlink=True, browAmp=15"
       },
       "status": "verified",
-      "source": "scripts/claymore_upgrade.py"
+      "source": "scripts/claymore_upgrade.py",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "verify.parity_matrix",
@@ -1599,7 +1610,8 @@
         "tests_passed": "expression_guide_test.py (3 passed)"
       },
       "status": "verified",
-      "source": "scripts/expression_guide.py"
+      "source": "scripts/expression_guide.py",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "hair.restore_ds065_pure",
@@ -1623,7 +1635,8 @@
         "audit_defects": 0
       },
       "status": "verified",
-      "source": "scripts/claymore_hair_restore.py"
+      "source": "scripts/claymore_hair_restore.py",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "face.clean_base_and_source_eyes",
@@ -1645,7 +1658,8 @@
         "profile_corr": 0.9989
       },
       "status": "verified",
-      "source": "scripts/claymore_face_eye_rebuild.py"
+      "source": "scripts/claymore_face_eye_rebuild.py",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "face.source_extract",
@@ -1665,7 +1679,8 @@
         "render_qa_pass": true
       },
       "status": "verified",
-      "source": "scripts/claymore_face_extract.py"
+      "source": "scripts/claymore_face_extract.py",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "verify.facial_landmarks",
@@ -1711,7 +1726,8 @@
         "audit_defects": 0
       },
       "status": "verified",
-      "source": "scripts/hair_mask_refine.py"
+      "source": "scripts/hair_mask_refine.py",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "body.lowerwear_clip_restore",
@@ -1892,7 +1908,8 @@
         }
       },
       "status": "verified",
-      "source": "scripts/face_reconstruct.py"
+      "source": "scripts/face_reconstruct.py",
+      "optional_after_v1_baseline": true
     },
     {
       "id": "hair.semantic_cut",
@@ -1903,7 +1920,8 @@
         "test": "scripts/hair_semantic_cut_test.py"
       },
       "status": "verified",
-      "source": "scripts/hair_semantic_cut.py"
+      "source": "scripts/hair_semantic_cut.py",
+      "optional_after_v1_baseline": true
     }
   ],
   "character_sequences": {
@@ -2090,5 +2108,27 @@
         "forge_build_quality": 94
       }
     }
-  ]
+  ],
+  "default_preset": "legacy_v1_original_dec18",
+  "workflow_policy": {
+    "rule": "V1 FIRST -> SAVE BASELINE -> VERIFY -> OPTIONAL NON-DESTRUCTIVE REFINEMENTS",
+    "default_preset": "legacy_v1_original_dec18",
+    "default_script": "scripts/legacy_v1_pipeline.py",
+    "reference_commit": "3061ace",
+    "never_overwrite_v1_baseline": true,
+    "immutable_references": {
+      "knight_operator_v1": {
+        "path": "outputs/studio/knight_operator/history/2026-12-19_v1/knight_operator.k2d",
+        "sha256": "D91A24AAB2219DE97FAED514ABC504A0B3CDBF3BC3A03A6FC3946C3FAFB42AA1"
+      },
+      "lilith_v1_baseline": {
+        "path": "outputs/studio/lilith_v1_baseline/immutable_v1/lilith_v1_baseline.packaged.k2d",
+        "sha256": "C6ED01FA89F85DE4A2055B31016A7A1617B4752E49281C50E13AC5818D536EB4"
+      },
+      "vesper_v1_baseline": {
+        "path": "outputs/studio/vesper_v1_baseline/immutable_v1/vesper_v1_baseline.packaged.k2d",
+        "sha256": "928FE7EAB85A38D731FB07DEB71FEDEC1BDF1120BEC458455787AFCC1BAEDCC6"
+      }
+    }
+  }
 }

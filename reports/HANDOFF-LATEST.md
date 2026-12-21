@@ -403,3 +403,37 @@ python -m pytest scripts -q
 ```
 
 Workspace: http://127.0.0.1:8801/  · Stage: http://127.0.0.1:8798/stage/
+
+
+## Permanent Default Workflow Policy (2026-12-21): V1 FIRST → SAVE BASELINE → VERIFY → OPTIONAL NON-DESTRUCTIVE REFINEMENTS
+
+The recovered **December 18 V1 (`3061ace`)** workflow is now the **canonical default** for all new KNIGHT 2D Lab character models (`default_preset: legacy_v1_original_dec18` in `workflows/pipeline_registry.json`):
+
+1. **Prep (preserve aspect ratio & valid alpha)**
+   ```powershell
+   python scripts\legacy_v1_pipeline.py --id <id> --input <original_art>
+   ```
+2. **Decompose (exact `3061ace` harness on ALONSO RTX 2060 12GB, `CUDA_VISIBLE_DEVICES=1`)**
+   ```cmd
+   env-cuda\Scripts\python.exe scripts\run_decompose_v1_3061ace.py ^
+     --input studio\<id>\in\<id>.png --char-id <id> ^
+     --out-full studio\<id>\out\full --out-head studio\<id>\out\head ^
+     --resolution 1024 --steps 18 --head-steps 14 ^
+     --depth-resolution 512 --depth-steps 1 --group-offload --psd ^
+     --metrics-out studio\<id>\out\metrics.json
+   ```
+3. **Assemble, Package & Save Immutable Baseline (zero post-V1 stages)**
+   ```powershell
+   python scripts\legacy_v1_pipeline.py --id <id> --assemble-only
+   ```
+   Immutable outputs written to `outputs/studio/<id>/immutable_v1/`.
+4. **Verify** — Register in Live2D Forge and inspect side-by-side at `http://127.0.0.1:8798/stage/compare_v1.html`.
+5. **Optional Non-Destructive Refinements** — `hair_polish`, `hair_semantic_cut`, `face_reconstruct`, `rebuild_clean_back_hair`, `fix_face_alignment` are strictly **optional**, stage isolated candidates via `scripts/promotion_guard.py`, and require explicit SHA-matched approval before replacing active bundles.
+6. **Rollback** — Restore any `pre_*` backup or `immutable_v1/<id>.packaged.k2d` and re-run `studio.py register <id>` + `production_sheets.py --id <id>`.
+
+### Immutable V1 Quality References (SHA-256 Verified)
+- `outputs/studio/knight_operator/history/2026-12-19_v1/knight_operator.k2d`: `D91A24AAB2219DE97FAED514ABC504A0B3CDBF3BC3A03A6FC3946C3FAFB42AA1`
+- `outputs/studio/lilith_v1_baseline/immutable_v1/lilith_v1_baseline.packaged.k2d`: `C6ED01FA89F85DE4A2055B31016A7A1617B4752E49281C50E13AC5818D536EB4`
+- `outputs/studio/vesper_v1_baseline/immutable_v1/vesper_v1_baseline.packaged.k2d`: `928FE7EAB85A38D731FB07DEB71FEDEC1BDF1120BEC458455787AFCC1BAEDCC6`
+
+Full forensic report: `reports/V1-PIPELINE-REGRESSION-INVESTIGATION.md`

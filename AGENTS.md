@@ -54,3 +54,17 @@ After ANY bundle, manifest, sheet or workspace change, immediately:
 1. regenerate the affected workspaces (`python scripts\production_sheets.py --id <id>`),
 2. reload the live tabs (Stage `:8798`, Workspace `:8801`),
 and only then report. The user must never have to ask to see the latest version.
+
+## Canonical Default Workflow: V1 FIRST → SAVE BASELINE → VERIFY → OPTIONAL NON-DESTRUCTIVE REFINEMENTS
+
+All **new** KNIGHT 2D Lab character models MUST start with the recovered **December 18 V1 (`3061ace`)** workflow (`default_preset: legacy_v1_original_dec18` in [workflows/pipeline_registry.json](workflows/pipeline_registry.json)):
+
+1. **V1 FIRST (`scripts/legacy_v1_pipeline.py`)** — Lossless PNG conversion, aspect-preserving `1024×1024` square padding (never stretch), dual-scale See-through decomposition (`1024/18` full, `14` head, `512` depth, `--group-offload --psd`) on ALONSO RTX 2060 via `run_decompose_v1_3061ace.py`, original open-mouth guide, original Forge assembly, and split PSD→K2D build (`--quality 94`). **Zero** post-V1 repair, polish, or face-reconstruction stages run during baseline creation.
+2. **SAVE BASELINE** — Immutable copies saved under `outputs/studio/<id>/immutable_v1/` (`<id>.assembled.psd`, `<id>.packaged.k2d`, `v1_package_record.json`). Never overwrite the V1 baseline.
+3. **VERIFY** — Inspect in Live2D Forge (`http://127.0.0.1:8798/stage/compare_v1.html`) and KNIGHT Anime Studio (`http://127.0.0.1:8801/`).
+4. **OPTIONAL NON-DESTRUCTIVE REFINEMENTS** — Post-V1 stages (`hair_polish`, `hair_semantic_cut`, `face_reconstruct`, `rebuild_clean_back_hair`, `fix_face_alignment`) are strictly **optional**, MUST stage isolated candidate bundles via `scripts/promotion_guard.py`, and require explicit SHA-matched approval before replacing any active bundle.
+
+Immutable quality references (never overwrite or delete):
+- `outputs/studio/knight_operator/history/2026-12-19_v1/knight_operator.k2d` (`D91A24AAB2...`)
+- `outputs/studio/lilith_v1_baseline/immutable_v1/lilith_v1_baseline.packaged.k2d` (`C6ED01FA89...`)
+- `outputs/studio/vesper_v1_baseline/immutable_v1/vesper_v1_baseline.packaged.k2d` (`928FE7EAB8...`)
