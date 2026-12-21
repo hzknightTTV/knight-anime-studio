@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 05:53:12
+Generated: 2026-12-21 06:30:45
 
 ## Repository
 
-- Branch: `main` at **`cad1f1d`**
+- Branch: `main` at **`d7f8498`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,15 +24,15 @@ Generated: 2026-12-21 05:53:12
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab cad1f1d [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab d7f8498 [main]`
 
 Recent commits:
 
+- `d7f8498 Docs & handoff: permanent main-branch merge, worktree reconciliation, and GitHub sync policy`
 - `cad1f1d Claymore pure hair & Celeste facial rebuild, V5 hair across operators, parity matrix review app`
 - `cffcbe7 Handoff: continuation brief for the incoming agent (capabilities, status matrix, routing, recipes, outstanding items)`
 - `d5ce966 Capability infrastructure: discovery, verified GPU routing, orchestrator, invocation evidence`
 - `c96543a Docs: handoff snapshot at 0432a0c (ALONSO Comfy deployed, Claymore separation promoted)`
-- `0432a0c Separation workflow: crown split, artist correction, Krita plugin, separation QA, master benchmark, remote Comfy routing`
 
 ## Services
 
@@ -51,7 +51,7 @@ Recent commits:
 
 | Character | Workspace fresh | Current bundle | Sheets bundle |
 |---|---|---|---|
-| claymore | yes | `80fee9f97e` | `80fee9f97e` |
+| claymore | yes | `714f196247` | `714f196247` |
 | knight_operator | yes | `b2d7f016e5` | `b2d7f016e5` |
 | knight_operator_v3 | yes | `5cd8429896` | `5cd8429896` |
 | knight_operator_v4 | yes | `52bbb337b0` | `52bbb337b0` |

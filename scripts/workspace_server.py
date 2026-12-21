@@ -390,7 +390,7 @@ def characters(root: Path = OUT) -> list[dict]:
         cid = m.get("id") or mp.parent.name
         seen.add(cid)
         naming = m.get("naming") or {}
-        rows.append({"id": cid, "title": m.get("title") or cid,
+        rows.append({"id": cid, "title": naming.get("displayName") or m.get("title") or cid,
                      "display": m.get("displayVersion") or vmap.get(cid),
                      "internal": m.get("internalId") or cid,
                      "family": naming.get("family"),
@@ -533,6 +533,16 @@ def parity_matrix(root: Path = OUT) -> list[dict]:
                 defects = mt.get("audit_defects")
             except (OSError, ValueError):
                 pass
+        sp = root / cid / "sheets" / "data.json"
+        if defects is None and sp.exists():
+            try:
+                sd = json.loads(sp.read_text(encoding="utf-8"))
+                audit = sd.get("audit") or {}
+                dlist = audit.get("defects") if isinstance(audit, dict) else None
+                if isinstance(dlist, list):
+                    defects = len(dlist)
+            except (OSError, ValueError):
+                pass
         rows.append({
             "id": cid,
             "title": r.get("title") or cid,
@@ -595,7 +605,9 @@ def library_html(root: Path = OUT) -> str:
             f'<td>{_chk(p["highlight"])}</td>'
             f'<td>{_chk(p["closedLid"])}</td>'
             f'<td>{_chk(p["underJaw"])}</td>'
+            f'<td>{_chk(p["cornealGloss"])}</td>'
             f'<td>{p["iou"] if p["iou"] is not None else "-"}</td>'
+            f'<td>{("<span class=ok>0</span>" if p["defects"] == 0 else p["defects"]) if p["defects"] is not None else "-"}</td>'
             f'<td>{actions}</td></tr>')
     return f"""<!doctype html><html><head><meta charset="utf-8">
 <title>KNIGHT Anime Studio - character library</title>
@@ -622,7 +634,7 @@ tr.demo td{{background:#1f1f2b}}.ok{{color:#4ade80;font-weight:700}}.no{{color:#
 <a href="http://127.0.0.1:8798/stage/" target="_blank">Live Stage</a></div></header>
 <div class="grid">{''.join(cards)}</div>
 <div class="panel"><h2>Demo recipe parity matrix (vs oc_celeste)</h2>
-<table><tr><th>Character</th><th>Bundle</th><th>Layers</th><th>paintedBlink</th><th>browAmp</th><th>Pupil</th><th>Highlight</th><th>Closed Lid</th><th>Under-Jaw</th><th>Render IoU</th><th>Actions</th></tr>
+<table><tr><th>Character</th><th>Bundle</th><th>Layers</th><th>paintedBlink</th><th>browAmp</th><th>Pupil</th><th>Highlight</th><th>Closed Lid</th><th>Under-Jaw</th><th>Gloss</th><th>Render IoU</th><th>Defects</th><th>Actions</th></tr>
 {''.join(prows)}</table></div></body></html>"""
 
 
