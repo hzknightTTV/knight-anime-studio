@@ -30,7 +30,7 @@
   },
   "rig": {
     "k2d": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\vesper.k2d",
-    "sha256": "1e472ff2db",
+    "sha256": "f69ee685af",
     "when": "2026-12-21 10:01:36",
     "psd": "D:\\ChatGPT-Work\\knight\\knight-2d-lab\\outputs\\studio\\vesper\\forge_work\\vesper.psd",
     "strict_verify": false,
@@ -285,6 +285,12 @@
           "L": 1.0
         }
       }
+    },
+    {
+      "stage": "hair_full_restore",
+      "when": "2026-12-21 11:47",
+      "sha256": "f69ee685af",
+      "note": "restored full back hair (pre-cut) after an over-aggressive semantic cut emptied it"
     }
   ]
 }
