@@ -1,7 +1,7 @@
 {
   "schema": "knight_anime_studio/1",
   "id": "knight_operator_v3",
-  "title": "KNIGHT Operator V2",
+  "title": "Morrigan",
   "created": "2026-12-19 11:29:10",
   "prompt": "",
   "negative_prompt": "",
@@ -124,7 +124,7 @@
   "naming": {
     "family": "knight_operator",
     "artworkVersion": "v2",
-    "displayName": "KNIGHT Operator V2",
+    "displayName": "Morrigan",
     "productionRevision": "rev3",
     "productionId": "knight_operator_v3",
     "aliases": [
@@ -132,7 +132,8 @@
       "V2",
       "knight_operator_v2_display"
     ],
-    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+    "scheme": "identity/artwork/production (see reports/NAMING.md)",
+    "character": "Morrigan"
   },
   "displayVersion": "V2",
   "internalId": "knight_operator_v3"

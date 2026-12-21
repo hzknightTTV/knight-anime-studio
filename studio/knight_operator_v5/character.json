@@ -1,7 +1,7 @@
 {
   "schema": "knight_anime_studio/1",
   "id": "knight_operator_v5",
-  "title": "KNIGHT Operator V4",
+  "title": "Eve (Azure)",
   "created": "2026-12-19 16:20:25",
   "prompt": "",
   "negative_prompt": "",
@@ -315,7 +315,7 @@
   "naming": {
     "family": "knight_operator",
     "artworkVersion": "v4",
-    "displayName": "KNIGHT Operator V4",
+    "displayName": "Eve (Azure)",
     "productionRevision": "rev5",
     "productionId": "knight_operator_v5",
     "aliases": [
@@ -323,7 +323,9 @@
       "V4",
       "knight_operator_v4_display"
     ],
-    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+    "scheme": "identity/artwork/production (see reports/NAMING.md)",
+    "character": "Eve",
+    "variant": "Azure"
   },
   "displayVersion": "V4",
   "internalId": "knight_operator_v5"

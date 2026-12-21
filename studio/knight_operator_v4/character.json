@@ -1,7 +1,7 @@
 {
   "schema": "knight_anime_studio/1",
   "id": "knight_operator_v4",
-  "title": "KNIGHT Operator V3",
+  "title": "Seraphine (Crimson)",
   "created": "2026-12-19 12:50:35",
   "prompt": "",
   "negative_prompt": "",
@@ -356,14 +356,16 @@
   "naming": {
     "family": "knight_operator",
     "artworkVersion": "v3",
-    "displayName": "KNIGHT Operator V3",
+    "displayName": "Seraphine (Crimson)",
     "productionRevision": "rev4",
     "productionId": "knight_operator_v4",
     "aliases": [
       "knight_operator_v4",
       "V3"
     ],
-    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+    "scheme": "identity/artwork/production (see reports/NAMING.md)",
+    "character": "Seraphine",
+    "variant": "Crimson"
   },
   "displayVersion": "V3",
   "internalId": "knight_operator_v4"

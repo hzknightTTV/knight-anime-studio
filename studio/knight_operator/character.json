@@ -1,7 +1,7 @@
 {
   "schema": "knight_anime_studio/1",
   "id": "knight_operator",
-  "title": "KNIGHT Operator V1",
+  "title": "Seraphine (Azure)",
   "created": "2026-12-18 17:19:19",
   "prompt": "masterpiece, best quality, very aesthetic, absurdres, white background, simple background, full body, standing, whole body, head to toe, 1girl, solo, front view, looking at viewer, adult woman, mature female, beautiful detailed face, detailed eyes, long eyelashes, long black hair, red hair streak, heterochromia, blue eye, red eye, futuristic armor, mechanical armor, intricate armor details, shoulder armor, armored gauntlets, thigh armor, armored boots, red glowing accents, black and red armor, white armor plates, glossy metal, soft shading, detailed shading, cinematic lighting, professional illustration",
   "negative_prompt": "cropped, out of frame, cut off, close-up, upper body, portrait, head only, legs only, missing head, missing legs, missing feet, extra limbs, weapon, props, watermark, signature, mecha, child, chibi, big head, mask, covered mouth, lowres, bad anatomy, worst quality, low quality, blurry, multiple people",
@@ -402,7 +402,7 @@
   "naming": {
     "family": "knight_operator",
     "artworkVersion": "v1",
-    "displayName": "KNIGHT Operator V1",
+    "displayName": "Seraphine (Azure)",
     "productionRevision": "rev1",
     "productionId": "knight_operator",
     "aliases": [
@@ -411,7 +411,9 @@
       "knight_operator_v1",
       "operator-v2-artwork"
     ],
-    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+    "scheme": "identity/artwork/production (see reports/NAMING.md)",
+    "character": "Seraphine",
+    "variant": "Azure"
   },
   "displayVersion": "V1",
   "internalId": "knight_operator"

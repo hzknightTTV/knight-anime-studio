@@ -1,7 +1,7 @@
 {
   "schema": "knight_anime_studio/1",
   "id": "knight_operator_v6",
-  "title": "KNIGHT Operator V5",
+  "title": "Eve (Crimson)",
   "created": "2026-12-20 02:04:10",
   "prompt": "",
   "negative_prompt": "",
@@ -239,7 +239,7 @@
   "naming": {
     "family": "knight_operator",
     "artworkVersion": "v5",
-    "displayName": "KNIGHT Operator V5",
+    "displayName": "Eve (Crimson)",
     "productionRevision": "rev6",
     "productionId": "knight_operator_v6",
     "aliases": [
@@ -251,7 +251,9 @@
       "knight_operator_art5",
       "v6"
     ],
-    "scheme": "identity/artwork/production (see reports/NAMING.md)"
+    "scheme": "identity/artwork/production (see reports/NAMING.md)",
+    "character": "Eve",
+    "variant": "Crimson"
   },
   "displayVersion": "V5",
   "internalId": "knight_operator_v6"
