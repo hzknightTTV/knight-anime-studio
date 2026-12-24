@@ -1,19 +1,19 @@
 [
   {
     "id": "knight_operator_v6",
-    "label": "KNIGHT Operator V5",
-    "labelEn": "KNIGHT Operator V5",
+    "label": "Eve (Crimson)",
+    "labelEn": "Eve (Crimson)",
     "rigManifest": false,
     "zoom": 1.05,
     "offsetY": 40,
     "k2d": "./knight_operator_v6.k2d",
-    "k2dHash": "8e98119b2e",
+    "k2dHash": "a2b896102b",
     "displayVersion": "V5",
     "internalId": "knight_operator_v6",
     "default": true,
     "family": "knight_operator",
     "artworkVersion": "v5",
-    "displayName": "KNIGHT Operator V5",
+    "displayName": "Eve (Crimson)",
     "productionRevision": "rev6",
     "aliases": [
       "knight_operator_v6",
@@ -23,97 +23,126 @@
       "flagship",
       "knight_operator_art5",
       "v6"
-    ]
+    ],
+    "expressionGuide": "./expressions/knight_operator_v6.json?v=1",
+    "name": "Eve (Crimson)",
+    "title": "Eve (Crimson)",
+    "character": "Eve",
+    "variant": "Crimson",
+    "bundle": "knight_operator_v6.k2d?v=a2b896102b"
   },
   {
     "id": "knight_operator",
-    "label": "KNIGHT Operator V1",
-    "labelEn": "KNIGHT Operator V1",
+    "label": "Seraphine (Azure)",
+    "labelEn": "Seraphine (Azure)",
     "rigManifest": false,
     "zoom": 0.95,
     "offsetY": 0,
     "voiceId": "knight_operator",
     "voiceEn": true,
     "k2d": "./knight_operator.k2d",
-    "k2dHash": "89d993d55d",
+    "k2dHash": "153d08907d",
     "displayVersion": "V1",
     "internalId": "knight_operator",
     "family": "knight_operator",
     "artworkVersion": "v1",
-    "displayName": "KNIGHT Operator V1",
+    "displayName": "Seraphine (Azure)",
     "productionRevision": "rev1",
     "aliases": [
       "knight_operator",
       "V1",
       "knight_operator_v1",
       "operator-v2-artwork"
-    ]
+    ],
+    "expressionGuide": "./expressions/knight_operator.json?v=1",
+    "name": "Seraphine (Azure)",
+    "title": "Seraphine (Azure)",
+    "character": "Seraphine",
+    "variant": "Azure",
+    "bundle": "knight_operator.k2d?v=153d08907d"
   },
   {
     "id": "knight_operator_v3",
-    "label": "KNIGHT Operator V2",
-    "labelEn": "KNIGHT Operator V2",
+    "label": "Morrigan",
+    "labelEn": "Morrigan",
     "rigManifest": false,
     "zoom": 1.05,
     "offsetY": 40,
     "k2d": "./knight_operator_v3.k2d",
-    "k2dHash": "e7716e7ea9",
+    "k2dHash": "34f36860b0",
     "voiceId": "knight_operator_v3",
     "voiceEn": true,
     "displayVersion": "V2",
     "internalId": "knight_operator_v3",
     "family": "knight_operator",
     "artworkVersion": "v2",
-    "displayName": "KNIGHT Operator V2",
+    "displayName": "Morrigan",
     "productionRevision": "rev3",
     "aliases": [
       "knight_operator_v3",
       "V2",
       "knight_operator_v2_display"
-    ]
+    ],
+    "expressionGuide": "./expressions/knight_operator_v3.json?v=1",
+    "name": "Morrigan",
+    "title": "Morrigan",
+    "character": "Morrigan",
+    "bundle": "knight_operator_v3.k2d?v=34f36860b0"
   },
   {
     "id": "knight_operator_v4",
-    "label": "KNIGHT Operator V3",
-    "labelEn": "KNIGHT Operator V3",
+    "label": "Seraphine (Crimson)",
+    "labelEn": "Seraphine (Crimson)",
     "rigManifest": false,
     "zoom": 1.05,
     "offsetY": 40,
     "k2d": "./knight_operator_v4.k2d",
-    "k2dHash": "97a46ac4ec",
+    "k2dHash": "cb366a966a",
     "displayVersion": "V3",
     "internalId": "knight_operator_v4",
     "family": "knight_operator",
     "artworkVersion": "v3",
-    "displayName": "KNIGHT Operator V3",
+    "displayName": "Seraphine (Crimson)",
     "productionRevision": "rev4",
     "aliases": [
       "knight_operator_v4",
       "V3"
-    ]
+    ],
+    "expressionGuide": "./expressions/knight_operator_v4.json?v=1",
+    "name": "Seraphine (Crimson)",
+    "title": "Seraphine (Crimson)",
+    "character": "Seraphine",
+    "variant": "Crimson",
+    "bundle": "knight_operator_v4.k2d?v=cb366a966a"
   },
   {
     "id": "knight_operator_v5",
-    "label": "KNIGHT Operator V4",
-    "labelEn": "KNIGHT Operator V4",
+    "label": "Eve (Azure)",
+    "labelEn": "Eve (Azure)",
     "rigManifest": false,
     "zoom": 1.08,
     "offsetY": 42,
     "k2d": "./knight_operator_v5.k2d",
-    "k2dHash": "afcb3f82b9",
+    "k2dHash": "24b0c680e9",
     "voiceId": "knight_operator_v5",
     "voiceEn": true,
     "displayVersion": "V4",
     "internalId": "knight_operator_v5",
     "family": "knight_operator",
     "artworkVersion": "v4",
-    "displayName": "KNIGHT Operator V4",
+    "displayName": "Eve (Azure)",
     "productionRevision": "rev5",
     "aliases": [
       "knight_operator_v5",
       "V4",
       "knight_operator_v4_display"
-    ]
+    ],
+    "expressionGuide": "./expressions/knight_operator_v5.json?v=1",
+    "name": "Eve (Azure)",
+    "title": "Eve (Azure)",
+    "character": "Eve",
+    "variant": "Azure",
+    "bundle": "knight_operator_v5.k2d?v=24b0c680e9"
   },
   {
     "id": "oc_celeste",
@@ -138,23 +167,37 @@
     "aliases": [
       "oc_celeste",
       "celeste"
-    ]
+    ],
+    "bundle": "oc_celeste.k2d?v=364eccf292"
   },
   {
-    "id": "claymore",
-    "label": "Claymore",
-    "labelEn": "Claymore",
+    "id": "lilith_v1_baseline",
+    "label": "Lilith V1",
+    "labelEn": "Lilith V1",
     "rigManifest": false,
     "zoom": 1.05,
     "offsetY": 40,
-    "k2d": "./claymore.k2d",
-    "k2dHash": "3470b87988",
-    "family": "claymore",
-    "artworkVersion": "v1",
-    "displayName": "Claymore",
-    "productionRevision": "rev1",
-    "aliases": [
-      "claymore"
-    ]
+    "k2d": "./lilith_v1_baseline.k2d",
+    "k2dHash": "c6ed01fa89"
+  },
+  {
+    "id": "vesper_v1_baseline",
+    "label": "Vesper V1",
+    "labelEn": "Vesper V1",
+    "rigManifest": false,
+    "zoom": 1.05,
+    "offsetY": 40,
+    "k2d": "./vesper_v1_baseline.k2d",
+    "k2dHash": "928fe7eab8"
+  },
+  {
+    "id": "claymore_v1_baseline",
+    "label": "Claymore V1",
+    "labelEn": "Claymore V1",
+    "rigManifest": false,
+    "zoom": 1.05,
+    "offsetY": 40,
+    "k2d": "./claymore_v1_baseline.k2d",
+    "k2dHash": "16303b20a6"
   }
 ]

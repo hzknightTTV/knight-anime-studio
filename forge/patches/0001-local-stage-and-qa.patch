@@ -39,6 +39,222 @@ index 21d9c97..f0cf7e4 100644
        if (maxInward1 > 0.025) charErrs.push(`Law8 arm inward theta1 ${maxInward1.toFixed(4)} > 0.025`);
        if (motion.some(m => m.spanError > 0.1)) charErrs.push("Held prop changes length");
        if (motion.some(m => m.leg_support && Math.hypot(...m.leg_support) > 0.5)) charErrs.push("Support foot slides");
+diff --git a/stage/index.html b/stage/index.html
+index 3687f21..703a6d1 100644
+--- a/stage/index.html
++++ b/stage/index.html
+@@ -1,9 +1,9 @@
+ <!doctype html>
+-<html lang="zh-CN">
++<html lang="en">
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+-<title>Live2D Forge · 实时 WebGPU 互动舞台</title>
++<title>Live2D Forge · Live WebGPU Stage</title>
+ <meta name="description" content="Real-time WebGPU Live2D stage with Tripo 2K 3D relighting, interactive lantern, hair/ribbon physics, and voice lip-sync in the browser.">
+ <link rel="canonical" href="https://live2d-forge.pages.dev/stage/">
+ <meta property="og:type" content="website">
+@@ -21,18 +21,18 @@
+ <meta name="twitter:image" content="https://live2d-forge.pages.dev/assets/og.jpg">
+ <meta name="theme-color" content="#0d0e13">
+ <link rel="icon" href="data:,">
+-<link rel="stylesheet" href="./stage.css?v=10.3.2">
++<link rel="stylesheet" href="./stage.css?v=10.3.4">
+ </head>
+ <body>
+ <div id="app">
+   <div class="atmosphere"></div>
+   <header class="topbar">
+     <div class="tb-left">
+-      <a class="btn-back-wf" id="btn-back-wf" href="../" title="返回工作流介绍页"><span class="bk-arrow" aria-hidden="true">←</span><span class="bk-mark">LIVE2D FORGE</span></a>
++      <a class="btn-back-wf" id="btn-back-wf" href="../?lang=en" title="Back to the workflow overview"><span class="bk-arrow" aria-hidden="true">←</span><span class="bk-mark">LIVE2D FORGE</span></a>
+       <nav id="char-tabs"></nav>
+     </div>
+     <div class="tb-right">
+-      <button class="btn" id="btn-lang" title="Switch language">EN</button>
++      <button class="btn" id="btn-lang" title="Switch language">中文</button>
+     </div>
+   </header>
+ 
+@@ -42,12 +42,12 @@
+     <div id="stage-loader" role="status" aria-live="polite">
+       <div class="loader-card">
+         <div class="loader-cap">LIVE2D FORGE · WEBGPU STAGE</div>
+-        <div class="loader-title" id="loader-title">正在唤醒 Live2D 角色…</div>
++        <div class="loader-title" id="loader-title">Waking Live2D character…</div>
+         <div class="loader-meter">
+           <div class="loader-bar indet" id="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
+           <span class="loader-pct" id="loader-pct">··</span>
+         </div>
+-        <div class="loader-sub" id="loader-sub">准备 WebGPU 与物理引擎</div>
++        <div class="loader-sub" id="loader-sub">Preparing WebGPU &amp; physics engine</div>
+       </div>
+     </div>
+     <div id="error" role="alert"></div>
+@@ -57,44 +57,44 @@
+     <div id="subtitle"><div class="sub-speaker"></div><div class="sub-line"></div></div>
+     <div id="live-drawer">
+       <div class="live-head">
+-        <div class="live-title"><span class="live-dot" id="live-dot"></span><span class="live-cap">LIVE</span><span id="live-title-txt">实时语音对话 · 共振峰口型桥</span></div>
+-        <button class="btn btn-quiet" id="btn-live-close">收起</button>
++        <div class="live-title"><span class="live-dot" id="live-dot"></span><span class="live-cap">LIVE</span><span id="live-title-txt">Voice Chat · Formant Lip-Sync Bridge</span></div>
++        <button class="btn btn-quiet" id="btn-live-close">Close</button>
+       </div>
+       <div class="live-row" id="live-provider-row">
+-        <label id="lbl-live-provider" for="live-provider">通道</label>
++        <label id="lbl-live-provider" for="live-provider">Mode</label>
+         <select class="sel live-inp" id="live-provider">
+           <option value="gemini">Google Gemini Live · WebSocket</option>
+           <option value="openai">OpenAI GPT Realtime · WebRTC</option>
+-          <option value="mic">本地麦克风直驱 · 免 Key</option>
++          <option value="mic">Local Microphone · No Key</option>
+         </select>
+       </div>
+       <div class="live-row" id="live-model-row">
+-        <label id="lbl-live-model" for="live-model">模型</label>
++        <label id="lbl-live-model" for="live-model">Model</label>
+         <input class="live-inp" id="live-model" value="models/gemini-4-live" spellcheck="false">
+       </div>
+       <div class="live-row" id="live-voice-row">
+-        <label id="lbl-live-voice" for="live-voice">声线</label>
++        <label id="lbl-live-voice" for="live-voice">Voice</label>
+         <select class="sel live-inp" id="live-voice">
+-          <option value="shimmer">shimmer (柔和女声)</option>
+-          <option value="coral">coral (温暖灵动)</option>
+-          <option value="sage">sage (沉静知性)</option>
+-          <option value="alloy">alloy (中性清澈)</option>
++          <option value="shimmer">shimmer (soft female)</option>
++          <option value="coral">coral (warm lively)</option>
++          <option value="sage">sage (calm poised)</option>
++          <option value="alloy">alloy (clear neutral)</option>
+         </select>
+       </div>
+       <div class="live-row" id="live-key-row">
+         <label for="live-key">API Key</label>
+-        <input class="live-inp" id="live-key" type="password" placeholder="AIza... 或 sk-... (仅存本机浏览器会话)" autocomplete="off">
++        <input class="live-inp" id="live-key" type="password" placeholder="AIza... or sk-... (browser session only)" autocomplete="off">
+       </div>
+       <div class="live-row live-mic">
+-        <label class="ctrl"><input id="chk-live-mic" type="checkbox" checked> <span id="lbl-live-mic">开启麦克风对讲</span></label>
++        <label class="ctrl"><input id="chk-live-mic" type="checkbox" checked> <span id="lbl-live-mic">Enable microphone</span></label>
+       </div>
+       <div class="live-row live-actions">
+-        <button class="btn btn-live btn-solid" id="btn-live-connect">连接实时对话</button>
+-        <button class="btn" id="btn-live-demo" title="无需麦克风与 API Key，直接合成 A-I-U-E-O 共振峰音频驱动实时口型">试听共振峰</button>
++        <button class="btn btn-live btn-solid" id="btn-live-connect">Connect Live Chat</button>
++        <button class="btn" id="btn-live-demo" title="No mic or API key required: synthesize A-I-U-E-O formants to drive live lip-sync">Formant Demo</button>
+       </div>
+       <div class="live-row" id="live-text-row">
+-        <input class="live-inp" id="live-text-inp" placeholder="连接后也可打字发送，角色实时语音回答…">
+-        <button class="btn" id="btn-live-send">发送</button>
++        <input class="live-inp" id="live-text-inp" placeholder="Type a message once connected for a live voice reply…">
++        <button class="btn" id="btn-live-send">Send</button>
+       </div>
+       <div class="live-meters" id="live-meters">
+         <div class="v-bar-col"><div class="v-bar-track"><div class="v-bar-fill" id="vb-A"></div></div><span>A</span></div>
+@@ -103,57 +103,68 @@
+         <div class="v-bar-col"><div class="v-bar-track"><div class="v-bar-fill" id="vb-E"></div></div><span>E</span></div>
+         <div class="v-bar-col"><div class="v-bar-track"><div class="v-bar-fill" id="vb-O"></div></div><span>O</span></div>
+       </div>
+-      <div class="live-note" id="live-state-note">就绪：可点「试听共振峰」或选「本地麦克风」免 Key 体验；填 Key 即可与当前角色全双工语音对话。</div>
++      <div class="live-note" id="live-state-note">Ready: try Formant Demo or Local Mic without a key, or enter an API key for full-duplex chat.</div>
+     </div>
+     <div id="more-drawer">
+       <div class="more-row">
+-        <span class="more-lbl" id="lbl-rt">实时</span>
++        <span class="more-lbl" id="lbl-rt">Live</span>
+         <div class="more-ctl">
+-          <button class="btn btn-live btn-dot" id="btn-live-toggle" aria-expanded="false" title="打开 Live 实时语音对话面板">语音对话</button>
+-          <button class="btn btn-dot" id="btn-face" title="摄像头让她看着你：跟随你的位置、转头、眨眼和张嘴。首次约 13MB 模型，点了才下载，视频只在本机处理">面部捕捉</button>
+-          <button class="btn btn-dot" id="btn-gyro" hidden title="手机倾斜时角色跟着看向你，像隔着一扇窗">陀螺仪</button>
++          <button class="btn btn-live btn-dot" id="btn-live-toggle" aria-expanded="false" title="Open the live voice chat panel">Voice Chat</button>
++          <button class="btn btn-dot" id="btn-face" title="The webcam keeps her looking at you: your position, head turns, blinks and mouth. ~13MB model on first use, fetched only when you ask, video stays on your machine">Face Capture</button>
++          <button class="btn btn-dot" id="btn-gyro" hidden title="Tilt the phone and she keeps looking at you, as if through a window">Gyro</button>
+         </div>
+       </div>
+       <div class="more-row">
+-        <span class="more-lbl" id="lbl-act">交互</span>
++        <span class="more-lbl" id="lbl-act">Actions</span>
+         <div class="more-ctl">
+-          <button class="btn" id="btn-reset">重置视角</button>
+-          <button class="btn" id="btn-nod">点头</button>
+-          <button class="btn" id="btn-tilt">歪头</button>
+-          <button class="btn" id="btn-blink">眨眼</button>
++          <button class="btn" id="btn-reset">Reset View</button>
++          <button class="btn" id="btn-nod">Nod</button>
++          <button class="btn" id="btn-tilt">Tilt</button>
++          <button class="btn" id="btn-blink">Blink</button>
+         </div>
+       </div>
+       <div class="more-row">
+-        <span class="more-lbl" id="lbl-layer">分层</span>
++        <span class="more-lbl" id="lbl-expr">Expr</span>
++        <div class="more-ctl" id="expr-ctl">
++          <button class="btn active" data-expr="">Auto</button>
++          <button class="btn" data-expr="smile">Smile</button>
++          <button class="btn" data-expr="curious">Curious</button>
++          <button class="btn" data-expr="shy">Shy</button>
++          <button class="btn" data-expr="wink">Wink</button>
++          <button class="btn" data-expr="sigh">Sigh</button>
++        </div>
++      </div>
++      <div class="more-row">
++        <span class="more-lbl" id="lbl-layer">Layers</span>
+         <div class="more-ctl" id="layer-ctl"></div>
+       </div>
+       <div class="more-row">
+-        <span class="more-lbl" id="lbl-debug">调试</span>
++        <span class="more-lbl" id="lbl-debug">Debug</span>
+         <div class="more-ctl">
+-          <button class="btn" id="btn-debug-rig" title="显示 4 节发丝行波链、3D 球颅枢轴、双杯体块与饰品支点">骨骼线</button>
+-          <label class="ctrl"><input id="chk-adv" type="checkbox" checked> <span id="lbl-adv">物理</span></label>
+-          <label class="ctrl ctrl-range"><span id="lbl-mouth">口型</span> <input id="mouth" type="range" min="0" max="1" step="0.01" value="0"></label>
++          <button class="btn" id="btn-debug-rig" title="Show the 4-node hair chains, 3D head pivot, bust spring and accessory pendulums">Rig</button>
++          <label class="ctrl"><input id="chk-adv" type="checkbox" checked> <span id="lbl-adv">Physics</span></label>
++          <label class="ctrl ctrl-range"><span id="lbl-mouth">Mouth</span> <input id="mouth" type="range" min="0" max="1" step="0.01" value="0"></label>
+         </div>
+       </div>
+       <div class="more-row">
+-        <span class="more-lbl" id="lbl-export">导出</span>
++        <span class="more-lbl" id="lbl-export">Export</span>
+         <div class="more-ctl">
+-          <a class="btn btn-link" id="model-dl" href="#" download>下载 .k2d 模型</a>
+-          <span id="status">载入中…</span>
++          <a class="btn btn-link" id="model-dl" href="#" download>Download .k2d model</a>
++          <span id="status">Loading…</span>
+         </div>
+       </div>
+     </div>
+     <div class="dock-bar">
+       <div class="dock-grp">
+-        <button class="btn btn-relight" id="btn-relight" aria-expanded="false" title="挑选环境、画风与氛围">场景</button>
++        <button class="btn btn-relight" id="btn-relight" aria-expanded="false" title="Pick the environment, the style and the mood">Scene</button>
+       </div>
+       <div class="dock-grp" id="grp-voice">
+-        <span class="dock-lbl" id="lbl-voice">配音</span>
+-        <button class="btn" id="btn-voice" title="播放中文配音台词">中文</button>
+-        <button class="btn" id="btn-voice-en" title="播放英文配音台词">英文</button>
++        <span class="dock-lbl" id="lbl-voice">Voice</span>
++        <button class="btn" id="btn-voice" title="Play the Chinese voice line">ZH</button>
++        <button class="btn" id="btn-voice-en" title="Play the English voice line">EN</button>
+       </div>
+       <div class="dock-grp">
+-        <button class="btn btn-chev" id="btn-more-toggle" aria-expanded="false">更多</button>
++        <button class="btn btn-chev" id="btn-more-toggle" aria-expanded="false">More</button>
+       </div>
+     </div>
+     <div class="dock-foot">
+@@ -162,7 +173,7 @@
+   </footer>
+ </div>
+ 
+-<div id="face-pip"><video playsinline muted></video><span id="face-pip-st">面捕启动中…</span></div>
+-<script type="module" src="./modules/stage_app.js?v=1"></script>
++<div id="face-pip"><video playsinline muted></video><span id="face-pip-st">Starting face tracking…</span></div>
++<script type="module" src="./modules/stage_app.js?v=3"></script>
+ </body>
+ </html>
 diff --git a/stage/k2d/engine.js b/stage/k2d/engine.js
 index 76d3f98..a49f28b 100644
 --- a/stage/k2d/engine.js
@@ -116,7 +332,7 @@ index 6db6d12..a6b3acd 100644
      const pitchBudget = effPitch < 0 ? 19.5 : 13.5;
 +    // Rest-face asymmetry is already baked into the drawing: budget the turn
 +    // BEYOND rest, not the absolute angle. Otherwise a lopsided rest face fails
-+    // at dYaw=0 and the safe-envelope search collapses to its floor (Â±2.8Â°).
++    // at dYaw=0 and the safe-envelope search collapses to its floor (±2.8°).
 +    const yawExcess = Math.max(0, Math.abs(effYaw) - Math.abs(baseYawEst));
      const budgetOk = !isTrue3D || (
 -      Math.hypot(effYaw / 26.5, effPitch / pitchBudget) <= 1.0
@@ -130,7 +346,7 @@ index 6db6d12..a6b3acd 100644
      }
 +    // The rest pose IS the original art, so a term that already fails at rest
 +    // (e.g. rest-face asymmetry or a borderline eye margin) must not veto every
-+    // head turn - that collapsed the envelope to its 0.20 floor (Â±2.8Â°).
++    // head turn - that collapsed the envelope to its 0.20 floor (±2.8°).
 +    // Only invariants that hold at rest constrain the search.
 +    const restProbe = evaluatePoseInvariants(0, 0);
 +    const gateKeys = ["eyeMarginOk", "noseOk", "spacingOk", "chinOk", "symOk", "jacOk", "budgetOk"];
@@ -147,10 +363,41 @@ index 6db6d12..a6b3acd 100644
          else hi = mid;
        }
        raw[i] = clamp(lo * 0.95, 0.20, rBox);
+diff --git a/stage/modules/debug_overlay.js b/stage/modules/debug_overlay.js
+index 37c3887..d317333 100644
+--- a/stage/modules/debug_overlay.js
++++ b/stage/modules/debug_overlay.js
+@@ -185,7 +185,7 @@ export function mountDebugOverlay(api) {
+       octx.strokeStyle = "#f2a65a"; octx.lineWidth = 2;
+       octx.beginPath(); octx.arc(pPiv[0], pPiv[1], 6, 0, Math.PI * 2); octx.stroke();
+       octx.restore();
+-      drawOvLabel(pChin[0] + 14, pChin[1] + 5, ovT("颈椎联动（3D 球颅枢轴）", "Cervical neck · 3D spherical pivot"), "#6ee7c8");
++      drawOvLabel(pChin[0] + 18, pChin[1] - 4, ovT("颈椎联动（3D 球颅枢轴）", "Cervical neck · 3D spherical pivot"), "#6ee7c8");
+     }
+ 
+     if (showsMode("bust") && sk.bustOverlay) {
+@@ -197,7 +197,7 @@ export function mountDebugOverlay(api) {
+       octx.strokeStyle = "rgba(143,224,168,.92)"; octx.setLineDash([5, 4]); octx.lineWidth = 1.6;
+       octx.beginPath(); octx.moveTo(pCL[0], pCL[1]); octx.lineTo(pCR[0], pCR[1]); octx.stroke();
+       octx.restore();
+-      drawOvLabel(pCL[0], pCL[1] - 8, ovT("锁骨 0 位移锚定线", "Clavicle zero-drift anchor"), "#8fe0a8");
++      drawOvLabel(Math.max(8, pCL[0] - 165), pCL[1] + 4, ovT("锁骨 0 位移锚定线", "Clavicle zero-drift anchor"), "#8fe0a8");
+       const kCups = [
+         { pt: toK2D(bo.r[0], bo.r[1]), rx: bo.r[2] * pxScale, ry: bo.r[3] * pxScale, rot: -0.14 },
+         { pt: toK2D(bo.l[0], bo.l[1]), rx: bo.l[2] * pxScale, ry: bo.l[3] * pxScale, rot: 0.14 },
 diff --git a/stage/modules/stage_app.js b/stage/modules/stage_app.js
-index f5ee8f4..967133a 100644
+index f5ee8f4..21748a2 100644
 --- a/stage/modules/stage_app.js
 +++ b/stage/modules/stage_app.js
+@@ -4,7 +4,7 @@ import { mountDebugOverlay } from "./debug_overlay.js?v=10.0.40";
+ import { mountRelightStudio } from "./relight_studio.js?v=10.3.14";
+ import { createGyroGaze, gyroSupported, gyroNeedsPermission } from "./gyro_gaze.js?v=10.1.0";
+ 
+-import { stageLang, stT, charLabel, EMOTION_LABELS, updateCharCredit, translateStage } from "./stage_i18n.js?v=1";
++import { stageLang, stT, charLabel, EMOTION_LABELS, updateCharCredit, translateStage } from "./stage_i18n.js?v=3";
+ import { drawMotes } from "./stage_motes.js?v=1";
+ import { mountLiveVoice } from "./live_voice.js?v=1";
+ 
 @@ -96,6 +96,33 @@ let lastVoiceEmoIdx = -1;
  
  let pointerActive = false, targetNx = 0, targetNy = 0, touchGazeClock = 0, mouseIdleClock = 0;
@@ -185,7 +432,54 @@ index f5ee8f4..967133a 100644
  let saccCx = 0, saccCy = 0, saccTx = 0, saccTy = 0, saccClock = 4.2, idleFixMode = "viewer";
  let idleHeadCx = 0, idleHeadCy = 0, idleHeadTx = 0, idleHeadTy = 0, idleHeadClock = 4.0;
  let eyeContactWeight = 0.90;
-@@ -919,8 +946,9 @@ function rafLoop(now) {
+@@ -440,6 +467,28 @@ if (voiceEnBtn) voiceEnBtn.onclick = () => startVoiceLang("en");
+ nodBtn.onclick = () => { triggerGesture("nod", 1.7); setStatus(stT("点头微笑", "Nod & smile")); };
+ tiltBtn.onclick = () => { triggerGesture("tilt", 2.1); setStatus(stT("歪头倾听", "Head tilt")); };
+ blinkBtn.onclick = () => triggerBlink();
++let manualMood = null;
++let manualMoodEvent = 0;
++const exprCtl = document.getElementById("expr-ctl");
++function setExpressionState(name, opts = {}) {
++  const valid = ["smile", "curious", "shy", "wink", "sigh"];
++  const next = name && valid.includes(name) ? name : null;
++  manualMood = next;
++  if (next) manualMoodEvent++;
++  if (exprCtl) {
++    exprCtl.querySelectorAll("button[data-expr]").forEach((b) => {
++      b.classList.toggle("active", (b.dataset.expr || null) === manualMood);
++    });
++  }
++  if (!opts.silent) {
++    setStatus(next ? stT(`表情：${next}`, `Expression: ${next}`) : stT("表情：自动", "Expression: Auto"));
++  }
++}
++if (exprCtl) {
++  exprCtl.querySelectorAll("button[data-expr]").forEach((b) => {
++    b.onclick = () => setExpressionState(b.dataset.expr || null);
++  });
++}
+ function setBreeze(next) {
+   breezeOn = Boolean(next);
+   if (breezeBtn) breezeBtn.classList.toggle("active", breezeOn);
+@@ -890,12 +939,14 @@ function stepDirector(dt, override = null, doDraw = true) {
+   if (player.k2d.hasExpressionGuide) {
+     liveState.emotionTime = Math.max(0, liveState.emotionTime - dt);
+     const liveMood = !override && liveState.emotionTime > 0 ? liveState.emotion : null;
++    const activeMood = manualMood ?? voiceEmotion ?? liveMood;
++    const activeEvent = manualMood ? manualMoodEvent : (voiceEmotion ? lastVoiceEmoIdx : liveState.emotionEvent);
+     const speech = useVoiceTime !== null || liveOut?.active || manualMouth > 0.01;
+     player.expression({
+-      mood: voiceEmotion ?? liveMood,
+-      event: voiceEmotion ? lastVoiceEmoIdx : liveState.emotionEvent,
++      mood: activeMood,
++      event: activeEvent,
+       speech,
+-      weight: ft || (override && !override.acting && useVoiceTime === null) ? 0 : 1,
++      weight: ft || (override && !override.acting && useVoiceTime === null && !manualMood) ? 0 : 1,
+     });
+   }
+   if (player.setActingEnabled) player.setActingEnabled(!override || Boolean(override.acting));
+@@ -919,8 +970,9 @@ function rafLoop(now) {
        dragPhys.frameDy = player.view.y - dragPhys.prevVY;
        dragPhys.prevVX = player.view.x; dragPhys.prevVY = player.view.y;
        dragPhys.useFrameDelta = true;
@@ -196,7 +490,42 @@ index f5ee8f4..967133a 100644
        player.draw();
        paintMotes(rawDt, simTime, false);
        if (afterDrawHook) afterDrawHook();
-@@ -1355,7 +1383,10 @@ try {
+@@ -960,6 +1012,34 @@ window.__reset1999 = () => {
+   }
+   pointerActive = false; targetNx = 0; targetNy = 0; touchGazeClock = 0; mouseIdleClock = 0;
+ };
++window.K2DController = {
++  listExpressions: () => ["auto", "smile", "curious", "shy", "wink", "sigh"],
++  setExpression: (name) => {
++    setExpressionState(name === "auto" ? null : name);
++    return manualMood || "auto";
++  },
++  clearExpression: () => setExpressionState(null),
++  setMouth: (open, _form = 0) => {
++    const v = Math.max(0, Math.min(1, Number(open) || 0));
++    talking = false; stopVoiceActing(); manualMouth = v;
++    if (mouthEl) mouthEl.value = String(v);
++    return v;
++  },
++  triggerBlink: () => triggerBlink(),
++  triggerGesture: (kind = "nod", dur) => triggerGesture(kind, dur ?? (kind === "tilt" ? 2.1 : 1.7)),
++  setCharacter: (id) => {
++    const entry = manifest.find((m) => m.id === id);
++    if (entry) loadCharacter(entry);
++    return Boolean(entry);
++  },
++  getState: () => ({
++    charId: currentId,
++    hasExpressionGuide: Boolean(player?.k2d?.hasExpressionGuide),
++    expression: manualMood || "auto",
++    mouth: manualMouth,
++    acting: Boolean(directorRunning),
++  }),
++};
+ window.__getStageStatus = () => ({
+   currentId, hasPlayer: Boolean(player), rafActive: Boolean(rafId),
+   loaderHidden: loaderEl ? loaderEl.classList.contains("hidden") : true,
+@@ -1355,7 +1435,10 @@ try {
    renderLayerButtons();
  
    const reqChar = INIT_QS.get("char");
@@ -208,3 +537,88 @@ index f5ee8f4..967133a 100644
    if (init) await loadCharacter(init);
    else hideStageLoader();
  
+diff --git a/stage/modules/stage_i18n.js b/stage/modules/stage_i18n.js
+index b657e37..541ce5f 100644
+--- a/stage/modules/stage_i18n.js
++++ b/stage/modules/stage_i18n.js
+@@ -10,7 +10,7 @@ let stageLang = (() => {
+     const sv = localStorage.getItem("l2d_lang");
+     if (sv === "en" || sv === "zh") return sv;
+   } catch (_) {}
+-  return "zh";
++  return "en";
+ })();
+ const stT = (zh, en) => (stageLang === "en" ? en : zh);
+ const charLabel = (entry) => {
+@@ -73,6 +73,12 @@ function translateStage(lang, persist, { faceTrack, liveState, gyroRunning }) {
+   setTxt("btn-nod", "点头", "Nod");
+   setTxt("btn-tilt", "歪头", "Tilt");
+   setTxt("btn-blink", "眨眼", "Blink");
++  setTxt("lbl-expr", "表情", "Expr");
++  const exprMap = { "": ["自动", "Auto"], smile: ["微笑", "Smile"], curious: ["好奇", "Curious"], shy: ["害羞", "Shy"], wink: ["眨眼笑", "Wink"], sigh: ["叹气", "Sigh"] };
++  document.querySelectorAll("#expr-ctl button[data-expr]").forEach((b) => {
++    const pair = exprMap[b.dataset.expr || ""];
++    if (pair) b.textContent = en ? pair[1] : pair[0];
++  });
+   setTxt("lbl-layer", "分层", "Layers");
+   setTxt("lbl-debug", "调试", "Debug");
+   setTxt("btn-debug-rig", "骨骼线", "Rig");
+diff --git a/stage/stage.css b/stage/stage.css
+index ffecfca..c5983ce 100644
+--- a/stage/stage.css
++++ b/stage/stage.css
+@@ -24,7 +24,7 @@
+     --ease: cubic-bezier(.22, .61, .36, 1);
+     --safe-t: env(safe-area-inset-top, 0px);
+     --safe-b: env(safe-area-inset-bottom, 0px);
+-    --dock-w: 600px;
++    --dock-w: 660px;
+   }
+   :root:lang(en) {
+     --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Songti SC", "Noto Serif SC", serif;
+@@ -95,8 +95,8 @@
+ 
+   header.topbar {
+     position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+-    height: calc(48px + var(--safe-t)); padding: var(--safe-t) 20px 0;
+-    display: flex; align-items: stretch; justify-content: space-between; gap: 16px;
++    height: calc(48px + var(--safe-t)); padding: var(--safe-t) 12px 0;
++    display: flex; align-items: stretch; justify-content: space-between; gap: 8px;
+     pointer-events: none;
+     background: linear-gradient(to bottom, rgba(var(--scrim), 0.58), rgba(var(--scrim), 0));
+     box-shadow: inset 0 -1px 0 var(--hair);
+@@ -122,21 +122,19 @@
+     pointer-events: auto; display: flex; align-items: stretch; min-width: 0; flex: 0 1 auto;
+     overflow-x: auto; overflow-y: hidden;
+     touch-action: pan-x; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+-    padding-right: 20px;
+-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+-    mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
++    padding-right: 6px;
+   }
+   #char-tabs::-webkit-scrollbar { display: none; }
+   #char-tabs button.btn {
+     flex: 0 0 auto; position: relative;
+     display: inline-flex; align-items: center;
+-    border: 0; border-radius: 0; padding: 0 12px;
+-    font: 500 13px/1 var(--sans); letter-spacing: 0.08em; color: var(--ink-3);
++    border: 0; border-radius: 0; padding: 0 7px;
++    font: 500 11.5px/1 var(--sans); letter-spacing: 0.02em; color: var(--ink-3);
+   }
+   #char-tabs button.btn:hover { color: var(--ink-2); }
+   #char-tabs button.btn.active { color: var(--ink); }
+   #char-tabs button.btn.active::after {
+-    content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1px; background: var(--gold);
++    content: ""; position: absolute; left: 7px; right: 7px; bottom: 0; height: 1px; background: var(--gold);
+   }
+   .tb-right button.btn { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; }
+   #btn-lang { font: 600 11.5px/1 var(--mono); letter-spacing: 0.06em; min-width: 40px; justify-content: center; }
+@@ -251,7 +249,7 @@
+   .more-row:has(.ctrl) .more-ctl > button.btn { padding: 7px 11px; }
+   #status {
+     flex: 1 1 auto; text-align: right;
+-    font: 10.5px/16px var(--mono); letter-spacing: 0.03em; color: var(--ink-3);
++    font: 10px/16px var(--mono); letter-spacing: 0.01em; color: var(--ink-3);
+     min-width: 0; font-variant-numeric: tabular-nums;
+     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+   }

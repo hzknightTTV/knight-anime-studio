@@ -34,7 +34,9 @@ OVERLAY = LAB / "forge"
 # from a clean upstream checkout
 ARCHIVE_GLOBS = [
     "stage/dev-archive/**/*",
+    "stage/expressions/**/*",
     "stage/voice_*.json",
+    "stage/compare_v1.html",
     "pages_dist/_qa/**/*",
     "scripts/qa_debug.mjs",
     "scripts/qa_render.mjs",
@@ -54,7 +56,11 @@ def sha256(path: Path) -> str:
 
 
 def git(*args: str) -> str:
-    r = subprocess.run(["git", "-C", str(FORGE), *args], capture_output=True, text=True)
+    # Decode explicitly as UTF-8: the stage assets contain bytes that are not
+    # valid in the Windows locale code page (cp1252), and text=True would
+    # otherwise fail in subprocess's reader thread and return None.
+    r = subprocess.run(["git", "-C", str(FORGE), *args], capture_output=True,
+                        encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip() or r.stdout.strip())
     return r.stdout

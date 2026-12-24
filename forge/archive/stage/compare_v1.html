@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Live2D Forge · V1 Baseline vs Current Comparison</title>
+<style>
+  :root {
+    --bg: #0f1116; --panel: #171a22; --border: #2a303e;
+    --text: #e6e9f2; --muted: #9aa4ba; --accent: #5eead4; --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  header {
+    padding: 12px 18px; border-bottom: 1px solid var(--border); background: var(--panel);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between;
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header h1 span { color: var(--accent); font-weight: 500; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select, a.btn {
+    background: #222735; color: var(--text); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; text-decoration: none;
+  }
+  button.active { background: #1e3a3a; border-color: var(--accent); color: var(--accent); }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px; padding: 14px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .card-head {
+    padding: 8px 12px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+  }
+  .badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: #262c3b; color: var(--muted); }
+  .badge.v1 { color: var(--accent); border: 1px solid #2b6b64; }
+  .badge.cur { color: var(--warn); border: 1px solid #755b1b; }
+  .viewport {
+    position: relative; width: 100%; height: 420px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bg-checker {
+    background-image:
+      linear-gradient(45deg, #2a2f3a 25%, transparent 25%),
+      linear-gradient(-45deg, #2a2f3a 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #2a2f3a 75%),
+      linear-gradient(-45deg, transparent 75%, #2a2f3a 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    background-color: #1b1f27;
+  }
+  .bg-black { background: #000; }
+  .bg-white { background: #fff; }
+  .viewport img, .viewport iframe {
+    width: 100%; height: 100%; object-fit: contain; border: 0;
+    transform-origin: center center; transition: transform 0.15s ease;
+  }
+  .meta { padding: 8px 12px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); line-height: 1.5; }
+  .note { padding: 10px 18px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Live2D Forge · <span>Original Dec 18 V1 Baseline vs Current</span></h1>
+  <div class="controls">
+    <select id="preset">
+      <option value="lilith">Compare: Lilith (Source · Current · V1 Baseline · Operator V1)</option>
+      <option value="vesper">Compare: Vesper (Source · Current · V1 Baseline · Operator V1)</option>
+      <option value="both">All 7 Targets</option>
+    </select>
+    <button data-bg="bg-checker" class="bg-btn active">Checker</button>
+    <button data-bg="bg-black" class="bg-btn">Black</button>
+    <button data-bg="bg-white" class="bg-btn">White</button>
+    <button data-zoom="1" class="zoom-btn active">Full Body</button>
+    <button data-zoom="2.2" class="zoom-btn">Head</button>
+    <button data-zoom="3.6" class="zoom-btn">Eyes/Hair</button>
+    <a class="btn" href="/stage/" target="_blank">Open Live Stage</a>
+  </div>
+</header>
+
+<div id="grid" class="grid"></div>
+
+<div class="note">
+  All stage characters are registered independently under <code>/stage/</code> without modifying active production bundles:
+  <code>lilith</code>, <code>lilith_v1_baseline</code>, <code>vesper</code>, <code>vesper_v1_baseline</code>, and archived <code>knight_operator</code> V1 (SHA256: <code>D91A24AAB2219DE97FAED514ABC504A0B3CDBF3BC3A03A6FC3946C3FAFB42AA1</code>).
+  Use <b>Open Live Stage</b> to compare live animation (blink, gaze, head tilt, mouth morph, hair physics).
+</div>
+
+<script>
+const ITEMS = {
+  op_v1: {
+    title: "Archived KNIGHT Operator V1",
+    badge: "3061ace V1",
+    cls: "v1",
+    type: "iframe",
+    src: "/stage/?char=knight_operator",
+    meta: "Dec 18 reference bundle · 2048×2048 · 31 layers · physics=1 · SHA256 D91A24AAB2..."
+  },
+  lilith_src: {
+    title: "Lilith — Original Source",
+    badge: "source",
+    cls: "",
+    type: "img",
+    src: "/stage/compare_assets/lilith_source.png",
+    meta: "inputs/Lillith · 768×1376 RGBA WebP (lossless PNG view) · SHA256 72EBF24888..."
+  },
+  lilith_cur: {
+    title: "Lilith — Current Production",
+    badge: "current",
+    cls: "cur",
+    type: "iframe",
+    src: "/stage/?char=lilith",
+    meta: "1024×1024 · 36 layers · physics=0 · post-V1 face/hair edits"
+  },
+  lilith_v1: {
+    title: "Lilith — Original V1 Baseline",
+    badge: "V1 baseline",
+    cls: "v1",
+    type: "iframe",
+    src: "/stage/?char=lilith_v1_baseline",
+    meta: "Fresh 3061ace dual-scale 1024/18 + head-14 · zero post-V1 modifications"
+  },
+  vesper_src: {
+    title: "Vesper — Original Source",
+    badge: "source",
+    cls: "",
+    type: "img",
+    src: "/stage/compare_assets/vesper_source.png",
+    meta: "inputs/Vesper.png · 768×1376 RGBA WebP (lossless PNG view) · SHA256 E78AC854B9..."
+  },
+  vesper_cur: {
+    title: "Vesper — Current Production",
+    badge: "current",
+    cls: "cur",
+    type: "iframe",
+    src: "/stage/?char=vesper",
+    meta: "2048×2048 · 37 layers · physics=0 · post-V1 face/hair edits"
+  },
+  vesper_v1: {
+    title: "Vesper — Original V1 Baseline",
+    badge: "V1 baseline",
+    cls: "v1",
+    type: "iframe",
+    src: "/stage/?char=vesper_v1_baseline",
+    meta: "Fresh 3061ace dual-scale 1024/18 + head-14 · zero post-V1 modifications"
+  }
+};
+
+let currentBg = "bg-checker";
+let currentZoom = 1;
+
+function render() {
+  const mode = document.getElementById("preset").value;
+  const keys = mode === "lilith"
+    ? ["lilith_src", "lilith_cur", "lilith_v1", "op_v1"]
+    : mode === "vesper"
+      ? ["vesper_src", "vesper_cur", "vesper_v1", "op_v1"]
+      : ["op_v1", "lilith_src", "lilith_cur", "lilith_v1", "vesper_src", "vesper_cur", "vesper_v1"];
+
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  for (const k of keys) {
+    const it = ITEMS[k];
+    const card = document.createElement("div");
+    card.className = "card";
+    const originY = currentZoom >= 3 ? "18%" : currentZoom >= 2 ? "14%" : "50%";
+    const inner = it.type === "img"
+      ? `<img src="${it.src}" style="transform:scale(${currentZoom});transform-origin:50% ${originY};" />`
+      : `<iframe src="${it.src}" loading="lazy"></iframe>`;
+    card.innerHTML = `
+      <div class="card-head">
+        <strong>${it.title}</strong>
+        <span class="badge ${it.cls}">${it.badge}</span>
+      </div>
+      <div class="viewport ${currentBg}">${inner}</div>
+      <div class="meta">${it.meta}</div>
+    `;
+    grid.appendChild(card);
+  }
+}
+
+document.getElementById("preset").addEventListener("change", render);
+document.querySelectorAll(".bg-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".bg-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentBg = btn.dataset.bg;
+    document.querySelectorAll(".viewport").forEach(v => {
+      v.classList.remove("bg-checker", "bg-black", "bg-white");
+      v.classList.add(currentBg);
+    });
+  });
+});
+document.querySelectorAll(".zoom-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".zoom-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentZoom = parseFloat(btn.dataset.zoom);
+    render();
+  });
+});
+
+render();
+</script>
+</body>
+</html>
