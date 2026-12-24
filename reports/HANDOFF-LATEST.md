@@ -1,10 +1,10 @@
 # KNIGHT Anime Studio - development handoff
 
-Generated: 2026-12-21 11:26:06
+Generated: 2026-12-24 14:22:10
 
 ## Repository
 
-- Branch: `main` at **`02b0261`**
+- Branch: `main` at **`8b974ca`**
 - Remote: https://github.com/hzknightTTV/knight-anime-studio.git
 - Working tree: DIRTY
 - Local vs origin/main: synchronized
@@ -24,24 +24,25 @@ Generated: 2026-12-21 11:26:06
 
 ### Worktrees
 
-- `D:/ChatGPT-Work/knight/knight-2d-lab 02b0261 [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab            8b974ca [main]`
+- `D:/ChatGPT-Work/knight/knight-2d-lab-v1-3061ace 3061ace (detached HEAD)`
 
 Recent commits:
 
-- `02b0261 Vesper facial diagnosis & repair (f69ee685af): eye symmetry, canonical draw order, missing parts, face-base holes/hair; mouth mesh diagnostic; reusable facial fixes`
-- `b94e005 Facial detail sheet: tight-crop and upscale layers so tiny eye/lid parts are inspectable`
-- `affbd44 Face reconstruction from source (Lilith 672cf0b08c), add Vesper end-to-end (7655e1c5cd), previewer upgrades`
-- `09eca2d Review workspace: fix horizontal overflow, add click-to-enlarge layer lightbox & session handoff`
-- `21e6d3f Lilith eyes: remove circular baked skin rings from irises (f6840e7453), tighten sclera & fix manifest labels`
+- `8b974ca forge: refresh tracked forge-src recovery overlay (9 tracked mods, 35 archived files)`
+- `477ac92 Document optional post-V1 eye halo & sclera feathering fix (V1 workflow unchanged)`
+- `c764d14 Add resolution-independent sclera_contour_guard.py and regression tests`
+- `df5acb5 Add claymore_v1_baseline manifest (Dec 18 V1 workflow, sha 8c4df96691)`
+- `ca070d7 Sync character manifests after V1 baseline recovery and disposable artifact cleanup`
 
 ## Services
 
 | Service | Port | State |
 |---|---|---|
-| ComfyUI | 8188 | UP |
-| Forge stage | 8798 | UP |
-| Workspace API | 8801 | UP |
-| InvokeAI | 9090 | UP |
+| ComfyUI | 8188 | down |
+| Forge stage | 8798 | down |
+| Workspace API | 8801 | down |
+| InvokeAI | 9090 | down |
 
 ## ALONSO
 
@@ -61,7 +62,7 @@ Recent commits:
 | lilith | yes | `5eb4fcb30b` | `5eb4fcb30b` |
 | oc_celeste | yes | `364eccf292` | `364eccf292` |
 | second_char | no active bundle | - | - |
-| vesper | yes | `7597bda51b` | `7597bda51b` |
+| vesper | yes | `f69ee685af` | `f69ee685af` |
 
 ## Current plan
 
@@ -403,37 +404,3 @@ python -m pytest scripts -q
 ```
 
 Workspace: http://127.0.0.1:8801/  · Stage: http://127.0.0.1:8798/stage/
-
-
-## Permanent Default Workflow Policy (2026-12-21): V1 FIRST → SAVE BASELINE → VERIFY → OPTIONAL NON-DESTRUCTIVE REFINEMENTS
-
-The recovered **December 18 V1 (`3061ace`)** workflow is now the **canonical default** for all new KNIGHT 2D Lab character models (`default_preset: legacy_v1_original_dec18` in `workflows/pipeline_registry.json`):
-
-1. **Prep (preserve aspect ratio & valid alpha)**
-   ```powershell
-   python scripts\legacy_v1_pipeline.py --id <id> --input <original_art>
-   ```
-2. **Decompose (exact `3061ace` harness on ALONSO RTX 2060 12GB, `CUDA_VISIBLE_DEVICES=1`)**
-   ```cmd
-   env-cuda\Scripts\python.exe scripts\run_decompose_v1_3061ace.py ^
-     --input studio\<id>\in\<id>.png --char-id <id> ^
-     --out-full studio\<id>\out\full --out-head studio\<id>\out\head ^
-     --resolution 1024 --steps 18 --head-steps 14 ^
-     --depth-resolution 512 --depth-steps 1 --group-offload --psd ^
-     --metrics-out studio\<id>\out\metrics.json
-   ```
-3. **Assemble, Package & Save Immutable Baseline (zero post-V1 stages)**
-   ```powershell
-   python scripts\legacy_v1_pipeline.py --id <id> --assemble-only
-   ```
-   Immutable outputs written to `outputs/studio/<id>/immutable_v1/`.
-4. **Verify** — Register in Live2D Forge and inspect side-by-side at `http://127.0.0.1:8798/stage/compare_v1.html`.
-5. **Optional Non-Destructive Refinements** — `hair_polish`, `hair_semantic_cut`, `face_reconstruct`, `rebuild_clean_back_hair`, `fix_face_alignment` are strictly **optional**, stage isolated candidates via `scripts/promotion_guard.py`, and require explicit SHA-matched approval before replacing active bundles.
-6. **Rollback** — Restore any `pre_*` backup or `immutable_v1/<id>.packaged.k2d` and re-run `studio.py register <id>` + `production_sheets.py --id <id>`.
-
-### Immutable V1 Quality References (SHA-256 Verified)
-- `outputs/studio/knight_operator/history/2026-12-19_v1/knight_operator.k2d`: `D91A24AAB2219DE97FAED514ABC504A0B3CDBF3BC3A03A6FC3946C3FAFB42AA1`
-- `outputs/studio/lilith_v1_baseline/immutable_v1/lilith_v1_baseline.packaged.k2d`: `C6ED01FA89F85DE4A2055B31016A7A1617B4752E49281C50E13AC5818D536EB4`
-- `outputs/studio/vesper_v1_baseline/immutable_v1/vesper_v1_baseline.packaged.k2d`: `928FE7EAB85A38D731FB07DEB71FEDEC1BDF1120BEC458455787AFCC1BAEDCC6`
-
-Full forensic report: `reports/V1-PIPELINE-REGRESSION-INVESTIGATION.md`
