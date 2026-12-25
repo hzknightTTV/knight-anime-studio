@@ -7,6 +7,9 @@ The lab spans two machines:
             torch. torch is imported lazily, only inside a function, only when
             ComfyUI is down; the env-seethrough interpreter is used as a
             fallback when the current interpreter has no torch.
+  hzknight-cuda  local NVIDIA node - RTX 2060 12 GB via the isolated G:-only
+            CUDA 12.6 environment (torch 2.14.1+cu126); telemetry comes from
+            nvidia-smi and runtime is verified lazily with the CUDA Python.
   alonso    remote node - RTX 2060 12 GB + RTX 4060 8 GB, queried over ssh
             with nvidia-smi (BatchMode, short timeout).
 
@@ -46,8 +49,11 @@ HYDRA_INVENTORY = Path(os.environ.get(
     "KNIGHT_HYDRA_GPU_INVENTORY",
     r"D:\ChatGPT-Work\KNIGHT-INFRA-WT-Main\config\hydra\gpu-inventory.json"))
 SEETHROUGH_PY = LAB / "env-seethrough" / "Scripts" / "python.exe"
+CUDA_PY = Path(os.environ.get("KNIGHT_CUDA_PY", r"G:\Grijalva Studio\tools\cuda126-venv\Scripts\python.exe"))
 
-NODE_ORDER = ("hzknight", "alonso")
+NODE_ORDER = ("hzknight", "hzknight-cuda", "alonso")
+
+_COMET_TIMEOUT = 3.0
 
 COMFY_TIMEOUT = 3.0          # seconds; connection refused is instant anyway
 SSH_TIMEOUT = 15            # seconds; ConnectTimeout below is shorter
@@ -276,6 +282,75 @@ def _probe_hzknight() -> dict:
     return _offline("hzknight", "; ".join(errors))
 
 
+_CUDA_RUNTIME_CACHE: dict | None = None
+
+
+def _verify_cuda_runtime() -> dict:
+    """Verify the isolated G: CUDA Python can see the local NVIDIA GPU (cached per process)."""
+    global _CUDA_RUNTIME_CACHE
+    if _CUDA_RUNTIME_CACHE is not None:
+        return _CUDA_RUNTIME_CACHE
+    if not CUDA_PY.exists():
+        _CUDA_RUNTIME_CACHE = {"ok": False, "error": f"CUDA env missing: {CUDA_PY}"}
+        return _CUDA_RUNTIME_CACHE
+    code = ("import json,torch;"
+            "d={'ok':bool(torch.cuda.is_available()),'torch':torch.__version__,"
+            "'cuda':torch.version.cuda,"
+            "'device':torch.cuda.get_device_name(0) if torch.cuda.is_available() else None};"
+            "print('KNIGHT_CUDA_JSON '+json.dumps(d))")
+    try:
+        result = _run([str(CUDA_PY), "-B", "-c", code], timeout=60)
+    except Exception as exc:
+        _CUDA_RUNTIME_CACHE = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        return _CUDA_RUNTIME_CACHE
+    if result.returncode != 0:
+        _CUDA_RUNTIME_CACHE = {"ok": False, "error": (result.stderr or "CUDA probe failed")[-300:]}
+        return _CUDA_RUNTIME_CACHE
+    for line in reversed((result.stdout or "").splitlines()):
+        if line.startswith("KNIGHT_CUDA_JSON "):
+            try:
+                _CUDA_RUNTIME_CACHE = json.loads(line[len("KNIGHT_CUDA_JSON "):])
+                return _CUDA_RUNTIME_CACHE
+            except ValueError:
+                break
+    _CUDA_RUNTIME_CACHE = {"ok": False, "error": "CUDA probe returned no JSON"}
+    return _CUDA_RUNTIME_CACHE
+
+
+def _probe_hzknight_cuda() -> dict:
+    """Probe the local RTX 2060 CUDA node without touching the AMD/ROCm node."""
+    cmd = ["nvidia-smi", "--query-gpu=index,name,memory.total,memory.free,utilization.gpu",
+           "--format=csv,noheader,nounits"]
+    try:
+        result = _run(cmd, timeout=8)
+    except subprocess.TimeoutExpired:
+        return _offline("hzknight-cuda", "nvidia-smi timed out")
+    except OSError as exc:
+        return _offline("hzknight-cuda", f"nvidia-smi failed: {exc}")
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "nvidia-smi exited nonzero").strip()[-300:]
+        return _offline("hzknight-cuda", detail)
+    gpus = parse_nvidia_smi(result.stdout or "", node="hzknight-cuda")
+    if not gpus:
+        return _offline("hzknight-cuda", "nvidia-smi returned no NVIDIA GPUs")
+    runtime = _verify_cuda_runtime()
+    for gpu in gpus:
+        gpu.update({"backend": "cuda", "runtime": "cu126",
+                    "env": str(CUDA_PY),
+                    "runtime_verified": bool(runtime.get("ok")),
+                    "runtime_device": runtime.get("device"),
+                    "reachable": bool(runtime.get("ok"))})
+    if not runtime.get("ok"):
+        for gpu in gpus:
+            gpu["error"] = runtime.get("error") or "CUDA runtime unavailable"
+        return {"node": "hzknight-cuda", "reachable": False, "source": "nvidia-smi",
+                "gpus": gpus, "error": f"CUDA runtime unavailable: {runtime.get('error')}",
+                "checked_at": _iso_now()}
+    return {"node": "hzknight-cuda", "reachable": True, "source": "nvidia-smi",
+            "backend": "cuda", "runtime": "cu126", "env": str(CUDA_PY),
+            "gpus": gpus, "error": None, "checked_at": _iso_now()}
+
+
 # --------------------------------------------------------------------------
 # remote node (alonso)
 # --------------------------------------------------------------------------
@@ -332,9 +407,9 @@ def _probe_alonso() -> dict:
 
 
 def probe_node(node: str) -> dict:
-    """Probe one node ('hzknight' | 'alonso'), never raising for offline nodes."""
+    """Probe one node ('hzknight' | 'hzknight-cuda' | 'alonso'), never raising for offline nodes."""
     key = str(node or "").strip().lower()
-    probes = {"hzknight": _probe_hzknight, "alonso": _probe_alonso}
+    probes = {"hzknight": _probe_hzknight, "hzknight-cuda": _probe_hzknight_cuda, "alonso": _probe_alonso}
     probe = probes.get(key)
     if probe is None:
         return _offline(key or "?", f"unknown node {node!r} (known: {', '.join(NODE_ORDER)})")
@@ -461,6 +536,9 @@ def rank_devices(job: dict, fleet: dict) -> list:
                 "vram_free_gb": free,
                 "util_pct": gpu.get("util_pct"),
                 "source": gpu.get("source"),
+                "backend": gpu.get("backend"),
+                "runtime": gpu.get("runtime"),
+                "env": gpu.get("env"),
                 "spare_gb": round(free - vram_gb, 2),
                 "score": round(score, 3),
             })
@@ -475,6 +553,10 @@ def rank_devices(job: dict, fleet: dict) -> list:
 def build_heartbeat(fleet: dict) -> dict:
     gpus = [g for probe in fleet.values() for g in (probe.get("gpus") or [])]
     free = [float(g["vram_free_gb"]) for g in gpus if g.get("vram_free_gb") is not None]
+    by_backend: dict[str, int] = {}
+    for gpu in gpus:
+        key = str(gpu.get("backend") or gpu.get("source") or "unknown")
+        by_backend[key] = by_backend.get(key, 0) + 1
     return {
         "schema": "knight-gpu-scheduler-heartbeat-v1",
         "generated": _iso_now(),
@@ -486,6 +568,7 @@ def build_heartbeat(fleet: dict) -> dict:
             "gpu_count": len(gpus),
             "free_vram_gb": round(sum(free), 2),
             "busy_gpus": sum(1 for g in gpus if (_to_float(g.get("util_pct")) or 0) >= 50),
+            "gpus_by_backend": by_backend,
         },
     }
 

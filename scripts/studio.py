@@ -374,6 +374,8 @@ def _candidate_policy_reject(cand: dict, job: dict) -> str | None:
     if node == RESERVED_LOCAL_NODE and any(
             token in name for token in ("amd", "radeon", "6700", "rocm")):
         return "RX 6700 XT is reserved - use --device local explicitly"
+    if node == "hzknight-cuda" and str(job.get("kind") or "") == "decompose":
+        return "local RTX 2060 CUDA env has no Hunyuan3D decompose runtime wired; ALONSO RTX 2060 remains decompose lane"
     total = cand.get("vram_total_gb")
     required = float(job.get("vram_gb") or 0.0)
     if total is not None and float(total) < required:

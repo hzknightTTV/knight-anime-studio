@@ -38,8 +38,11 @@
       "precision": "fp16",
       "attention": "pytorch",
       "vae_precision": "fp16",
-      "auto_enable": "gpu_discovery finds a CUDA torch runtime",
-      "notes": "Separate profile - never merge CUDA and ROCm settings. RTX 2060 12GB arrives on HZKNIGHT as local_cuda."
+      "auto_enable": "gpu_discovery finds the isolated G:-only CUDA torch runtime",
+      "notes": "Separate isolated G:-only CUDA 12.6 environment verified on RTX 2060 (driver 560.94, sm_75); never merge CUDA and ROCm settings. AMD RX 6700 XT ROCm envs (env-comfy/env-seethrough/hunyuan) remain untouched.",
+      "device": "NVIDIA GeForce RTX 2060 12GB (HZKNIGHT local)",
+      "runtime": "torch 2.14.1+cu126 / CUDA 12.6",
+      "env": "G:\\Grijalva Studio\\tools\\cuda126-venv\\Scripts\\python.exe"
     }
   },
   "providers": {
@@ -98,8 +101,11 @@
         "kind": "unlimited-local"
       },
       "models": {
-        "default": "cagliostrolab/animagine-xl-4.0"
-      }
+        "default": "G:/LocalLLM/comfy-models/checkpoints/dreamshaper-xl-lightning.safetensors"
+      },
+      "backend": "cuda",
+      "runtime": "torch 2.14.1+cu126 / CUDA 12.6",
+      "runtime_env": "G:\\Grijalva Studio\\tools\\cuda126-venv\\Scripts\\python.exe"
     },
     "illustrious": {
       "kind": "local",

@@ -19,6 +19,7 @@ Usage:
 """
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,8 @@ from pathlib import Path
 
 LAB = Path(__file__).resolve().parent.parent
 HARDWARE_PATH = LAB / "studio" / "hardware.json"
+# Isolated G:-only CUDA 12.6 environment for the local RTX 2060 (AMD/ROCm envs stay untouched).
+CUDA_ENV_PY = Path(os.environ.get("KNIGHT_CUDA_PY", r"G:\Grijalva Studio\tools\cuda126-venv\Scripts\python.exe"))
 
 # Known cards -> routing roles. Memory is a hint, the name is authoritative.
 KNOWN = {
@@ -111,9 +114,17 @@ def torch_devices(py: Path) -> list:
 
 
 def candidate_pythons() -> list:
-    return [LAB / "env-cuda" / "Scripts" / "python.exe",
-            LAB / "env-seethrough" / "Scripts" / "python.exe",
-            LAB / "env-comfy" / "Scripts" / "python.exe"]
+    candidates = [LAB / "env-cuda" / "Scripts" / "python.exe",
+                  CUDA_ENV_PY,
+                  LAB / "env-seethrough" / "Scripts" / "python.exe",
+                  LAB / "env-comfy" / "Scripts" / "python.exe"]
+    seen, out = set(), []
+    for py in candidates:
+        key = str(py).lower()
+        if key not in seen:
+            seen.add(key)
+            out.append(py)
+    return out
 
 
 def discover() -> dict:
@@ -128,7 +139,10 @@ def discover() -> dict:
     for py in candidate_pythons():
         for rt in torch_devices(py):
             if rt:
-                runtimes.append({"python": str(py), **rt})
+                runtime = {"python": str(py),
+                           "backend": "rocm" if rt.get("hip") else ("cuda" if rt.get("cuda") else "unknown"),
+                           **rt}
+                runtimes.append(runtime)
     # WMI AdapterRAM is 32-bit truncated (a 12GB card can read as 4.3GB); trust
     # the runtime's total_memory when the same card is visible to torch.
     for d in devices:
@@ -152,9 +166,12 @@ def discover() -> dict:
         },
         "routing": {
             "local_cuda": {"hardware": any(d.get("vendor") == "nvidia" for d in devices),
-                            "usable": cuda_runtime},
+                            "usable": cuda_runtime,
+                            "backend": "cuda",
+                            "python": str(CUDA_ENV_PY)},
             "local_rocm": {"hardware": any(d.get("arch") == "gfx1031" for d in devices),
-                            "usable": any(rt.get("hip") for rt in runtimes)},
+                            "usable": any(rt.get("hip") for rt in runtimes),
+                            "backend": "rocm"},
         },
     }
 
@@ -166,7 +183,7 @@ def summary(doc: dict) -> str:
                      f"{d.get('memory_gb')}GB  backend={d.get('backend')}  tier={d.get('tier')}  "
                      f"roles={','.join(d.get('roles', [])) or '-'}")
     for rt in doc["runtimes"]:
-        lines.append(f"  RT   {Path(rt['python']).parent.parent.name}  torch={rt.get('torch')}  "
+        lines.append(f"  RT   {Path(rt['python']).parent.parent.name}  backend={rt.get('backend')}  torch={rt.get('torch')}  "
                      f"hip={rt.get('hip')}  cuda={rt.get('cuda')}  devices={len(rt.get('devices', []))}")
     b = doc["backends"]
     lines.append(f"  backends cuda_hardware={b['cuda_hardware']} cuda_runtime={b['cuda_runtime']} "
@@ -177,7 +194,7 @@ def summary(doc: dict) -> str:
                  f"local_rocm usable={r['local_rocm']['usable']}")
     if b["cuda_hardware"] and not b["cuda_runtime"]:
         lines.append("  NOTE: NVIDIA card present but no CUDA torch runtime found - "
-                     "install a CUDA torch env (env-cuda) to activate the local_cuda provider.")
+                     "install a CUDA torch env (isolated G: cuda126-venv or KNIGHT_CUDA_PY) to activate the local_cuda provider.")
     return "\n".join(lines)
 
 

@@ -55,6 +55,7 @@ from pathlib import Path
 LAB = Path(__file__).resolve().parent.parent
 VENV_PY = LAB / "env-seethrough" / "Scripts" / "python.exe"
 COMFY_PY = LAB / "env-comfy" / "Scripts" / "python.exe"
+CUDA_ENV_PY = Path(os.environ.get("KNIGHT_CUDA_PY", r"G:\Grijalva Studio\tools\cuda126-venv\Scripts\python.exe"))
 CONFIG_PATH = LAB / "studio" / "router_config.json"
 STATE_DIR = LAB / "outputs" / "router"
 STATE_PATH = STATE_DIR / "state.json"
@@ -174,7 +175,7 @@ DEFAULT_CONFIG = {
             "kind": "local", "enabled": True, "quality": 9.2, "latency_sec": 25,
             "capabilities": ["txt2img", "img2img", "sdxl"],
             "quota": {"kind": "unlimited-local"},
-            "models": {"default": "cagliostrolab/animagine-xl-4.0"},
+            "models": {"default": "G:/LocalLLM/comfy-models/checkpoints/dreamshaper-xl-lightning.safetensors"},
         },
         "illustrious": {
             "kind": "local", "enabled": True, "quality": 8.0, "latency_sec": 240,
@@ -300,6 +301,7 @@ def provider_status(pid: str, cfg: dict, state: dict) -> dict:
         route = hw.get("routing", {}).get("local_cuda", {})
         if route.get("usable"):
             entry["status"] = "available"
+            entry["cuda_env"] = route.get("python") or str(CUDA_ENV_PY)
         elif route.get("hardware"):
             entry["status"] = "runtime_missing"  # card installed, no CUDA torch env yet
         else:
@@ -443,12 +445,20 @@ def gen_local_cuda(prompt: str, neg: str, width: int, height: int, seed: int, ou
         return {"ok": False, "tail": ["no CUDA torch interpreter discovered"]}
     cmd = [py, str(LAB / "scripts" / "gen_characters.py"), "--prompt", prompt,
            "--negative", neg, "--out", str(out), "--seed", str(seed),
-           "--model", model or "cagliostrolab/animagine-xl-4.0",
+           "--model", model or "G:/LocalLLM/comfy-models/checkpoints/dreamshaper-xl-lightning.safetensors",
            "--steps", str(steps), "--cfg", str(cfg_scale), "--scheduler", "dpmpp_2m_karras",
            "--width", str(width), "--height", str(height), "--decode", "gpu"]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+    env = dict(os.environ)
+    env.setdefault("HF_HUB_OFFLINE", "1")
+    env.setdefault("TRANSFORMERS_OFFLINE", "1")
+    env.setdefault("DIFFUSERS_OFFLINE", "1")
+    env.setdefault("HF_HOME", r"G:\LocalLLM\huggingface-cache")
+    env.setdefault("HF_HUB_CACHE", r"G:\LocalLLM\huggingface-cache\hub")
+    env.setdefault("TEMP", r"G:\Grijalva Studio\temp")
+    env.setdefault("TMP", env["TEMP"])
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, env=env)
     tail = (r.stdout or r.stderr or "").strip().splitlines()[-3:]
-    return {"ok": r.returncode == 0 and out.exists(), "tail": tail, "model": model or "animagine_xl4"}
+    return {"ok": r.returncode == 0 and out.exists(), "tail": tail, "model": model or "dreamshaper_xl_lightning"}
 
 
 def gen_ai_horde(prompt: str, neg: str, width: int, height: int, seed: int, out: Path,

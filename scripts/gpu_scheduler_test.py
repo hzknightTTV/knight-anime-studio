@@ -245,6 +245,8 @@ class FleetInventoryTests(unittest.TestCase):
         probes = {
             "hzknight": node(gpu("hzknight-gpu0", name="AMD Radeon RX 6700 XT (gfx1031)",
                                  total=None, free=9.0)),
+            "hzknight-cuda": node(gpu("hzknight-cuda-gpu0", name="NVIDIA GeForce RTX 2060",
+                                      total=12.0, free=10.0)),
             "alonso": node(gpu("alonso-gpu0", name="NVIDIA GeForce RTX 2060", total=12.0)),
         }
         with tempfile.TemporaryDirectory() as td:
@@ -262,14 +264,53 @@ class FleetInventoryTests(unittest.TestCase):
     def test_probe_fleet_without_inventory(self):
         with tempfile.TemporaryDirectory() as td:
             missing = Path(td) / "nope.json"
-            probes = {"hzknight": node(gpu("h")), "alonso": node(gpu("a"))}
+            probes = {"hzknight": node(gpu("h")), "hzknight-cuda": node(gpu("hc")), "alonso": node(gpu("a"))}
             with mock.patch.object(gs, "probe_node", side_effect=lambda n: probes[n]):
                 result = gs.probe_fleet(inventory_path=missing)
-        self.assertEqual(set(result), {"hzknight", "alonso"})
+        self.assertEqual(set(result), {"hzknight", "hzknight-cuda", "alonso"})
         self.assertEqual(result["hzknight"]["gpus"][0]["name"], "GPU h")
 
     def test_load_inventory_unreadable(self):
         self.assertEqual(gs.load_inventory(Path("does") / "not" / "exist.json"), {})
+
+
+class LocalCudaProbeTests(unittest.TestCase):
+    def test_local_cuda_probe_marks_backend_runtime_and_env(self):
+        ok = mock.Mock(returncode=0, stderr="",
+                       stdout="0, NVIDIA GeForce RTX 2060, 12288, 10327, 99\n")
+        with mock.patch.object(gs, "_run", return_value=ok), \
+                mock.patch.object(gs, "_verify_cuda_runtime",
+                                  return_value={"ok": True, "torch": "2.14.1+cu126",
+                                                "cuda": "12.6", "device": "NVIDIA GeForce RTX 2060"}):
+            probe = gs.probe_node("hzknight-cuda")
+        self.assertTrue(probe["reachable"])
+        self.assertEqual(probe["backend"], "cuda")
+        self.assertEqual(probe["runtime"], "cu126")
+        gpu = probe["gpus"][0]
+        self.assertEqual(gpu["id"], "hzknight-cuda-gpu0")
+        self.assertEqual(gpu["name"], "NVIDIA GeForce RTX 2060")
+        self.assertEqual(gpu["vram_free_gb"], 10.1)
+        self.assertEqual(gpu["backend"], "cuda")
+        self.assertTrue(gpu["runtime_verified"])
+        self.assertIn("cuda126-venv", gpu["env"])
+
+    def test_local_cuda_probe_unavailable_runtime(self):
+        ok = mock.Mock(returncode=0, stderr="",
+                       stdout="0, NVIDIA GeForce RTX 2060, 12288, 10327, 99\n")
+        with mock.patch.object(gs, "_run", return_value=ok), \
+                mock.patch.object(gs, "_verify_cuda_runtime",
+                                  return_value={"ok": False, "error": "missing env"}):
+            probe = gs.probe_node("hzknight-cuda")
+        self.assertFalse(probe["reachable"])
+        self.assertIn("CUDA runtime unavailable", probe["error"])
+        self.assertFalse(probe["gpus"][0]["reachable"])
+
+    def test_local_cuda_probe_no_nvidia(self):
+        ok = mock.Mock(returncode=0, stderr="", stdout="")
+        with mock.patch.object(gs, "_run", return_value=ok):
+            probe = gs.probe_node("hzknight-cuda")
+        self.assertFalse(probe["reachable"])
+        self.assertIn("no NVIDIA GPUs", probe["error"])
 
 
 class HeartbeatTests(unittest.TestCase):
