@@ -4,6 +4,7 @@ Run with the system python:
   python -B scripts/gpu_scheduler_test.py -v
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -272,6 +273,16 @@ class FleetInventoryTests(unittest.TestCase):
 
     def test_load_inventory_unreadable(self):
         self.assertEqual(gs.load_inventory(Path("does") / "not" / "exist.json"), {})
+
+
+class SshExeTests(unittest.TestCase):
+    def test_explicit_ssh_exe_override(self):
+        with mock.patch.dict(os.environ, {"KNIGHT_SSH_EXE": r"C:\custom\ssh.exe"}):
+            self.assertEqual(gs.find_ssh_exe(), r"C:\custom\ssh.exe")
+
+    def test_find_ssh_exe_returns_a_command(self):
+        with mock.patch.dict(os.environ, {"KNIGHT_SSH_EXE": ""}):
+            self.assertTrue(gs.find_ssh_exe())
 
 
 class LocalCudaProbeTests(unittest.TestCase):

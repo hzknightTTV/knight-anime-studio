@@ -27,6 +27,19 @@ OUT = LAB / "outputs" / "studio"
 ALONSO = "1@100.70.231.35"
 ALONSO_LAB = r"C:\Users\1\knight-anime-studio"
 ALONSO_WORKER = ALONSO_LAB + r"\studio\_worker\jobs"
+
+
+def find_ssh_tool(name: str) -> str:
+    """Prefer explicit override or Git's OpenSSH tools (System32 ssh.exe 9.5 hangs before connect on HZKNIGHT)."""
+    override = os.environ.get("KNIGHT_SSH_EXE" if name == "ssh" else "KNIGHT_SCP_EXE", "").strip()
+    if override:
+        return override
+    git_tool = Path(r"C:\Program Files\Git\usr\bin") / (name + ".exe")
+    return str(git_tool) if git_tool.exists() else name
+
+
+SSH_EXE = find_ssh_tool("ssh")
+SCP_EXE = find_ssh_tool("scp")
 # Persistent decomposition worker (warm models across characters).
 WORKER_JOBS = Path(os.environ.get("KNIGHT_DECOMPOSE_JOBS", str(OUT / "_worker" / "jobs")))
 
@@ -124,7 +137,7 @@ def run(cmd: list, cwd: Path = LAB, env: dict | None = None, timeout: int | None
 def ssh_reachable() -> bool:
     try:
         r = subprocess.run(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO, "echo OK"],
+            [SSH_EXE, "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO, "echo OK"],
             capture_output=True, text=True, timeout=30,
         )
         return "OK" in r.stdout
@@ -136,7 +149,7 @@ def alonso_gpu_free() -> list:
     """[(index, name, free_mib, util)] on ALONSO or [] when unreachable."""
     try:
         r = subprocess.run(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO,
+            [SSH_EXE, "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO,
              "nvidia-smi --query-gpu=index,name,memory.free,utilization.gpu --format=csv,noheader"],
             capture_output=True, text=True, timeout=30,
         )
@@ -164,7 +177,7 @@ def alonso_cuda_index(rows: list | None = None) -> str:
     try:
         probe = ("import torch,json;print('KNIGHT_CUDA_JSON '+json.dumps("
                  "[torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]))")
-        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO,
+        r = subprocess.run([SSH_EXE, "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO,
                             f"{ALONSO_LAB}\\env-cuda\\Scripts\\python.exe -c \"{probe}\""],
                            capture_output=True, text=True, timeout=180)
         for line in (r.stdout or "").splitlines():
@@ -180,7 +193,7 @@ def alonso_cuda_index(rows: list | None = None) -> str:
 
 
 def _ssh_script(script: str, timeout: int = 120) -> str:
-    r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO,
+    r = subprocess.run([SSH_EXE, "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", ALONSO,
                         "powershell -NoProfile -Command -"],
                        input=script, capture_output=True, text=True, timeout=timeout)
     return (r.stdout or "") + (r.stderr or "")
@@ -263,7 +276,7 @@ def _decompose_alonso_worker(cid: str, prof: dict, psd: bool) -> int:
     mk = (f"New-Item -ItemType Directory -Force -Path '{rdir}/in','{rdir}/out' | Out-Null\n"
           "Write-Output MK_OK\n")
     _ssh_script(mk)
-    subprocess.run(["scp", "-q", str(d / "rgba.png"), f"{ALONSO}:{rdir}/in/{cid}.png"], timeout=300)
+    subprocess.run([SCP_EXE, "-q", str(d / "rgba.png"), f"{ALONSO}:{rdir}/in/{cid}.png"], timeout=300)
     jid = f"{cid}-{int(time.time())}"
     tokens = ["--input", f"{rdir}/in/{cid}.png", "--char-id", cid,
               "--out-full", f"{rdir}/out/full", "--out-head", f"{rdir}/out/head",
@@ -312,8 +325,8 @@ def _decompose_alonso_worker(cid: str, prof: dict, psd: bool) -> int:
         target = d / sub
         if target.exists():
             shutil.rmtree(target)
-        subprocess.run(["scp", "-q", "-r", f"{ALONSO}:{rdir}/out/{sub}", str(d)], timeout=900)
-    subprocess.run(["scp", "-q", f"{ALONSO}:{rdir}/out/metrics.json", str(d / "metrics.json")], timeout=300)
+        subprocess.run([SCP_EXE, "-q", "-r", f"{ALONSO}:{rdir}/out/{sub}", str(d)], timeout=900)
+    subprocess.run([SCP_EXE, "-q", f"{ALONSO}:{rdir}/out/metrics.json", str(d / "metrics.json")], timeout=300)
     return 0
 
 
@@ -723,12 +736,12 @@ def _decompose_alonso(cid: str, prof: dict, psd: bool, structure_opt: bool = Fal
     rdir = f"{ALONSO_LAB}/studio/{cid}".replace("\\", "/")
     mk = (f"New-Item -ItemType Directory -Force -Path '{rdir}/in','{rdir}/out' | Out-Null\n"
           "Write-Output MK_OK\n")
-    subprocess.run(["ssh", ALONSO, "powershell -NoProfile -Command -"],
+    subprocess.run([SSH_EXE, ALONSO, "powershell -NoProfile -Command -"],
                    input=mk, capture_output=True, text=True, timeout=120)
     for _dep in ("run_decompose.py", "head_layers.py"):
-        subprocess.run(["scp", "-q", str(LAB / "scripts" / _dep),
+        subprocess.run([SCP_EXE, "-q", str(LAB / "scripts" / _dep),
                         f"{ALONSO}:{ALONSO_LAB}/scripts/{_dep}"], timeout=300)
-    subprocess.run(["scp", "-q", str(d / "rgba.png"), f"{ALONSO}:{rdir}/in/{cid}.png"], timeout=300)
+    subprocess.run([SCP_EXE, "-q", str(d / "rgba.png"), f"{ALONSO}:{rdir}/in/{cid}.png"], timeout=300)
     ps_flag = " --psd" if psd else ""
     extra = ""
     if structure_opt:
@@ -749,7 +762,7 @@ $env:PYTHONUNBUFFERED='1'
 & env-cuda\\Scripts\\python.exe scripts\\run_decompose.py --input {rdir}/in/{cid}.png --char-id {cid} --out-full {rdir}/out/full --out-head {rdir}/out/head --resolution {prof['resolution']} --steps {prof['steps']} --head-steps {prof['head_steps']} --depth-resolution {prof['depth_resolution']} --depth-steps {prof['depth_steps']} --group-offload --metrics-out {rdir}/out/metrics.json{ps_flag}{extra}
 Write-Output "REMOTE_EXIT=$LASTEXITCODE"
 """
-    r = subprocess.run(["ssh", ALONSO, "powershell -NoProfile -Command -"],
+    r = subprocess.run([SSH_EXE, ALONSO, "powershell -NoProfile -Command -"],
                        input=script, capture_output=True, text=True, timeout=7200)
     tail = "\n".join((r.stdout or "").splitlines()[-15:])
     print(tail, flush=True)
@@ -760,8 +773,8 @@ Write-Output "REMOTE_EXIT=$LASTEXITCODE"
         target = d / sub
         if target.exists():
             shutil.rmtree(target)
-        subprocess.run(["scp", "-q", "-r", f"{ALONSO}:{rdir}/out/{sub}", str(d)], timeout=900)
-    subprocess.run(["scp", "-q", f"{ALONSO}:{rdir}/out/metrics.json", str(d / "metrics.json")], timeout=300)
+        subprocess.run([SCP_EXE, "-q", "-r", f"{ALONSO}:{rdir}/out/{sub}", str(d)], timeout=900)
+    subprocess.run([SCP_EXE, "-q", f"{ALONSO}:{rdir}/out/metrics.json", str(d / "metrics.json")], timeout=300)
     return 0
 
 

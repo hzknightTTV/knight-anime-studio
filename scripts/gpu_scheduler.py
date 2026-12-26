@@ -51,6 +51,18 @@ HYDRA_INVENTORY = Path(os.environ.get(
 SEETHROUGH_PY = LAB / "env-seethrough" / "Scripts" / "python.exe"
 CUDA_PY = Path(os.environ.get("KNIGHT_CUDA_PY", r"G:\Grijalva Studio\tools\cuda126-venv\Scripts\python.exe"))
 
+
+def find_ssh_exe() -> str:
+    """Prefer an explicit override or Git's OpenSSH client (Windows System32 OpenSSH 9.5 hangs before connect on HZKNIGHT)."""
+    override = os.environ.get("KNIGHT_SSH_EXE", "").strip()
+    if override:
+        return override
+    git_ssh = r"C:\Program Files\Git\usr\bin\ssh.exe"
+    return git_ssh if os.path.exists(git_ssh) else "ssh"
+
+
+SSH_EXE = find_ssh_exe()
+
 NODE_ORDER = ("hzknight", "hzknight-cuda", "alonso")
 
 _COMET_TIMEOUT = 3.0
@@ -382,7 +394,7 @@ def parse_nvidia_smi(text: str, node: str = "alonso") -> list:
 
 
 def _probe_alonso() -> dict:
-    cmd = ["ssh",
+    cmd = [SSH_EXE,
            "-o", "BatchMode=yes",
            "-o", f"ConnectTimeout={SSH_CONNECT_TIMEOUT}",
            "-o", "StrictHostKeyChecking=accept-new",
